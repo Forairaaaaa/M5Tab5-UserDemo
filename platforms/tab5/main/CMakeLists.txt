@@ -21,9 +21,12 @@ idf_component_register(
 
 # Board variant for the app layer (see app/hal/board_variant.h). ESP32-P4 rev < 3.0 means Tab5,
 # rev >= 3.0 means Tab5X; the chip revision range in menuconfig is the single source of truth.
+include(../../../app/assets/images.cmake)
 if(CONFIG_ESP32P4_SELECTS_REV_LESS_V3)
+    tab5_embed_images(${COMPONENT_LIB} OFF)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE TAB5_BOARD_TAB5X=0)
 else()
+    tab5_embed_images(${COMPONENT_LIB} ON)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE TAB5_BOARD_TAB5X=1)
 endif()
 

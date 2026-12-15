@@ -18,20 +18,18 @@ using namespace smooth_ui_toolkit::lvgl_cpp;
 // Logo layout per board variant, as LV_ALIGN_TOP_MID offsets of the final frame. "TAB" rises from
 // below, then the model suffix ("5" or "5X") slides in from the right.
 #if TAB5_BOARD_TAB5X
-static const lv_image_dsc_t* const _logo_tab_src    = &logo_tab_tab5x;
-static const lv_image_dsc_t* const _logo_suffix_src = &logo_5x_tab5x;
 static constexpr int16_t _logo_tab_x                = -53;
 static constexpr int16_t _logo_tab_y                = 321;
 static constexpr int16_t _logo_suffix_x             = 82;
 static constexpr int16_t _logo_suffix_y             = 321;
 #else
-static const lv_image_dsc_t* const _logo_tab_src    = &logo_tab;
-static const lv_image_dsc_t* const _logo_suffix_src = &logo_5;
 static constexpr int16_t _logo_tab_x                = -46;
 static constexpr int16_t _logo_tab_y                = 309;
 static constexpr int16_t _logo_suffix_x             = 82;
 static constexpr int16_t _logo_suffix_y             = 308;
 #endif
+static const lv_image_dsc_t* const _logo_tab_src    = &logo_tab;
+static const lv_image_dsc_t* const _logo_suffix_src = &logo_suffix;
 // Start positions are off screen for both variants.
 static constexpr int16_t _logo_tab_start_y    = 785;
 static constexpr int16_t _logo_suffix_start_x = 700;

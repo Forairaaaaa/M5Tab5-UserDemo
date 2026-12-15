@@ -1,4 +1,4 @@
-cmake_minimum_required (VERSION 3.10)
+cmake_minimum_required(VERSION 3.21)
 project(DesktopBuild)
 
 cmake_policy(SET CMP0077 NEW)
@@ -59,6 +59,8 @@ file(GLOB_RECURSE APP_DESKTOP_BUILD_SRCS
     platforms/desktop/*.c
 )
 add_executable(app_desktop_build ${APP_DESKTOP_BUILD_SRCS} ${APP_LAYER_SRCS})
+include(app/assets/images.cmake)
+tab5_embed_images(app_desktop_build "${TAB5_BOARD_TAB5X}")
 target_include_directories(app_desktop_build PUBLIC ${APP_LAYER_INCS})
 target_link_libraries(app_desktop_build PUBLIC 
     mooncake 

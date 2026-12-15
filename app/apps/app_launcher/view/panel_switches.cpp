@@ -53,15 +53,6 @@ static constexpr OverlayPos_t _pos_usb_c_detect      = {-627, -22};
 static constexpr OverlayPos_t _pos_usb_a_detect      = {-627, -174};
 static constexpr OverlayPos_t _pos_hp_detect         = {-627, 102};
 
-static const lv_image_dsc_t* const _img_src_chg_on    = &sw_chg_on_tab5x;
-static const lv_image_dsc_t* const _img_src_chg_off   = &sw_chg_off_tab5x;
-static const lv_image_dsc_t* const _img_src_qc_on     = &sw_qc_on_tab5x;
-static const lv_image_dsc_t* const _img_src_qc_off    = &sw_qc_off_tab5x;
-static const lv_image_dsc_t* const _img_src_on        = &sw_on_tab5x;
-static const lv_image_dsc_t* const _img_src_off       = &sw_off_tab5x;
-static const lv_image_dsc_t* const _img_src_rf_h      = &sw_rf_h_tab5x;
-static const lv_image_dsc_t* const _img_src_rf_l      = &sw_rf_l_tab5x;
-static const lv_image_dsc_t* const _img_src_detect_on = &arrow_state_on_tab5x;
 #else
 static constexpr OverlayPos_t _pos_charge_en_sw      = {285, -73};
 static constexpr OverlayPos_t _pos_charge_qc_en_sw   = {285, -181};
@@ -72,6 +63,7 @@ static constexpr OverlayPos_t _pos_usb_c_detect      = {-627, 0};
 static constexpr OverlayPos_t _pos_usb_a_detect      = {-627, -175};
 static constexpr OverlayPos_t _pos_hp_detect         = {-627, 151};
 
+#endif
 static const lv_image_dsc_t* const _img_src_chg_on    = &sw_chg_on;
 static const lv_image_dsc_t* const _img_src_chg_off   = &sw_chg_off;
 static const lv_image_dsc_t* const _img_src_qc_on     = &sw_qc_on;
@@ -81,7 +73,6 @@ static const lv_image_dsc_t* const _img_src_off       = &sw_off;
 static const lv_image_dsc_t* const _img_src_rf_h      = &sw_rf_h;
 static const lv_image_dsc_t* const _img_src_rf_l      = &sw_rf_l;
 static const lv_image_dsc_t* const _img_src_detect_on = &arrow_state_on;
-#endif
 
 static const ui::Window::KeyFrame_t _kf_ap_msp_close = {-309, -187, 60, 60, 0};
 static const ui::Window::KeyFrame_t _kf_ap_msg_open  = {34, -70, 602, 332, 255};
@@ -379,7 +370,7 @@ void PanelSwitches::update_images()
     _img_usba_5v_en_sw->setSrc(GetHAL()->getUsb5vEnable() ? _img_src_on : _img_src_off);
     _img_ext_antenna_en_sw->setSrc(GetHAL()->getExtAntennaEnable() ? _img_src_rf_h : _img_src_rf_l);
 #if TAB5_BOARD_TAB5X
-    _img_ext_port1_en_sw->setSrc(GetHAL()->getExtPort1PowerEnable() ? &sw_s_on_tab5x : &sw_s_off_tab5x);
+    _img_ext_port1_en_sw->setSrc(GetHAL()->getExtPort1PowerEnable() ? &sw_s_on : &sw_s_off);
 #endif
 }
 
