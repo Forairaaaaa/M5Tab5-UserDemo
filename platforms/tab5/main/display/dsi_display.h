@@ -1,0 +1,29 @@
+#pragma once
+
+#include "scanout.h"
+#include <driver/ppa.h>
+#include <esp_lcd_types.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
+
+namespace tab5 {
+class DsiDisplay final : public Scanout {
+public:
+    ~DsiDisplay() override;
+    esp_err_t open(esp_lcd_panel_handle_t panel);
+    render::Surface surface() const;
+
+private:
+    esp_err_t enablePpa();
+    void releasePpa();
+    bool start(int slot, const uint16_t* pixels, render::Rect target) override;
+    bool wait(int slot) override;
+    bool sync(int firstRow, int rows) override;
+
+    uint16_t* frame_            = nullptr;
+    uint16_t* raster_           = nullptr;
+    ppa_client_handle_t client_ = nullptr;
+    std::array<SemaphoreHandle_t, 2> done_{};
+    std::array<uint16_t*, 2> staging_{};
+};
+}  // namespace tab5

@@ -116,3 +116,21 @@ done
 | Tab5X | 301–399 | 128 B | 324,880 | 无旧库 |
 
 现有两套完整固件仍由主应用绑定旧视图。构建回归覆盖这个过渡入口，旧依赖清零按 2.5 和 8.1 另行验收。
+
+## 4.2 · 横屏分条传输
+
+`6304590` 的分条队列接到 ESP32-P4 PPA 和 BSP 的单个 DSI 扫描帧。逻辑点 (x, y) 落在物理点 (y, 1279 − x)。每条最多 32 行，最后一条 16 行。绘制区和两个独立 DMA 槽共占 240 KiB，复制一次以隔离超时后不可阻止的下一次光栅写入。启动时检查对齐，硬件传输沿用 IDF 5.5.5 SRM 的输入回写和输出失效，CPU 路径显式同步改动行。
+
+- CTest `scanout` 为每行编码，核对 921,600 个像素，覆盖两条并发、末条、带行间填充的 2×3 右下角更新、越界、拒绝、等待失败、缓存同步失败和全量恢复。模拟传输到完成时才读取数据，期间逐槽检查内容。主机也执行和测试固件相同的[方向图](../../../tests/panel/main/pattern.h)，首帧 23 条，第二帧只送一块。Release、Debug 内存检查和移除旧库的独立目录均通过 12 项。
+- 单槽等待 500 ms 后报错，未确认的槽继续保留到完成通知，后续尝试先等待再全量重绘。提交被拒后等其余槽全部完成才使用 CPU。若销毁时仍无法确认，保留 DMA 缓冲、回调信号量与客户端，避免迟到的中断访问已释放内存。
+- 在 4.1 的同一环境中，用下面命令构建。Tab5 和 Tab5X 镜像分别为 467,360、470,528 字节。编译及链接可见 MooncakeUI、DsiDisplay 和 PPA，无旧图形库。实机方向、PPA 吞吐、触摸和相机并用仍待 4.4、5.3。
+
+```sh
+cd tests/panel
+export IDF_TARGET=esp32p4
+for board in tab5 tab5x; do
+    out="$PWD/build/$board-display"
+    idf.py -B "$out" -D TEST_SCANOUT=ON -D SDKCONFIG="$out/sdkconfig" \
+        -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.$board;sdkconfig.scanout" build || exit 1
+done
+```

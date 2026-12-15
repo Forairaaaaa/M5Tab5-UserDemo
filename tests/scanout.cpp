@@ -1,4 +1,5 @@
 #include <display/scanout.h>
+#include "panel/main/pattern.h"
 #include <algorithm>
 #include <memory>
 #include <vector>
@@ -138,4 +139,12 @@ int main()
         panel->EndFrame();
         if (panel->presented() || panel->frame != expected) return 10;
     }
+
+    Panel diagnostic;
+    renderer = std::make_unique<ui::Renderer>(diagnostic, surface);
+    if (!drawPattern(*renderer) || diagnostic.bad || diagnostic.submissions != 24) return 13;
+    const auto& pixels = diagnostic.frame;
+    if (pixels[1279 * 720] != 0xf800 || pixels[0] != 0x07e0 || pixels.back() != 0x001f || pixels[719] != 0 ||
+        pixels[716] != 0xffff)
+        return 14;
 }
