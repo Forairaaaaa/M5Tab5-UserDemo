@@ -23,8 +23,8 @@ and writes aligned arrays and MooncakeUI surface views into the build tree.
 To change an image, replace its packed pixels and update its dimensions in
 the filename and test. Reconfigure after adding or renaming files.
 
-From the project root, run the standalone tests with SDL2 installed and MooncakeUI present
-in `dependencies/mooncake-ui`.
+From the project root, run the standalone tests with SDL2 installed and both Mooncake and MooncakeUI present
+under `dependencies/`.
 
 ```sh
 cmake -S tests -B build/tests
@@ -52,3 +52,8 @@ monochrome masks in `file_icons.h`, drawn in the list's blue and yellow.
 The standalone `fonts` test accepts an optional output path for a 960 × 432
 RGB565 preview. It uses only compiled glyphs, including for the long file name
 and serial log samples.
+
+For an interactive SDL2 preview of the migrated boot, launcher readouts,
+brightness and volume controls, run `build/tests/runtime_tab5x --preview`
+or `build/tests/runtime_tab5 --preview`. The preview uses a simulated board.
+No network is started and no system volume is changed.

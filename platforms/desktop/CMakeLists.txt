@@ -1,8 +1,7 @@
 # Board variant for the app layer (see app/hal/board_variant.h): ON previews Tab5X, OFF previews Tab5.
 option(TAB5_BOARD_TAB5X "Build the Tab5X launcher layout" ON)
 
-set(MOONCAKE_BUILD_EXAMPLE OFF)
-add_subdirectory(dependencies/mooncake)
+include(app/mooncake.cmake)
 set(SMOOTH_UI_TOOLKIT_BUILD_EXAMPLE OFF)
 add_subdirectory(dependencies/smooth_ui_toolkit)
 find_package(SDL2 REQUIRED)

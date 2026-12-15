@@ -1,0 +1,150 @@
+#include <ui/runtime.h>
+#include <assets/images.h>
+#include <sdl_display.h>
+#include <apps/utils/audio/audio.h>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+
+void audio::play_tone_from_midi(int, double)
+{
+}
+
+struct Board final : hal::Devices {
+    uint32_t now   = 0;
+    uint8_t volume = 0, light = 100;
+    std::string events;
+    uint32_t millis() override
+    {
+        return now;
+    }
+    void setSpeakerVolume(uint8_t level) override
+    {
+        volume = level;
+        events += std::to_string(level) + " ";
+    }
+    void playStartupSfx() override
+    {
+        events += "sfx ";
+    }
+    void startWifiAp() override
+    {
+        events += "ap ";
+    }
+    uint8_t getSpeakerVolume() override
+    {
+        return volume;
+    }
+    void setDisplayBrightness(uint8_t value) override
+    {
+        light = value;
+    }
+    uint8_t getDisplayBrightness() override
+    {
+        return light;
+    }
+    bool getChargeEnable() override
+    {
+        return true;
+    }
+    bool getExt5vEnable() override
+    {
+        return true;
+    }
+    bool getUsb5vEnable() override
+    {
+        return true;
+    }
+    int getCpuTemp() override
+    {
+        return 45;
+    }
+    void updatePowerMonitorData() override
+    {
+        powerMonitorData.busVoltage   = 7.86f;
+        powerMonitorData.shuntCurrent = -0.48f;
+    }
+};
+
+static void quit()
+{
+    SDL_Event e{};
+    e.type = SDL_QUIT;
+    SDL_PushEvent(&e);
+}
+
+static int exercise(bool preview, const char* output)
+{
+    SdlDisplay display;
+    if (!display.open()) return 1;
+    auto renderer = std::make_unique<ui::Renderer>(display, display.surface());
+    Board board;
+    if (!preview) {
+        ui::Runtime early(board, display, *renderer);
+        if (!early.update()) return 2;
+        quit();
+        if (early.update() || !board.events.empty()) return 3;
+    }
+
+    ui::Runtime app(board, display, *renderer);
+    if (preview) {
+        do {
+            board.now = SDL_GetTicks();
+            SDL_Delay(4);
+        } while (app.update());
+        return 0;
+    }
+    uint32_t ap = 0;
+    bool moving = false, suffix = false;
+    for (uint32_t ms = 0; ms < 6000; ms += 10) {
+        board.now = 0xffffff00u + ms;
+        if (!app.update()) return 4;
+        if (ms < 400 && (!board.events.empty() || app.runningHome())) return 5;
+        const auto surface = display.surface();
+        auto colored       = [&](int x, int y, int w, int h) {
+            for (int row = y; row < y + h; ++row)
+                for (int col = x; col < x + w; ++col)
+                    if (surface.pixels[row * surface.stride_px + col] != 0xffff) return true;
+            return false;
+        };
+        if (ms == 600) moving = colored(495, 425, 185, 294);
+        if (moving && !suffix && board.events.empty()) suffix = colored(790, 300, 450, 115);
+        if (board.events == "80 sfx ap " && !ap) {
+            ap = ms;
+            if (!moving || !suffix || app.runningHome()) return 6;
+            if (output) {
+                auto* file = std::fopen(output, "wb");
+                if (!file) return 7;
+                std::fwrite(surface.pixels, 2, ui::screen.Area(), file);
+                std::fclose(file);
+            }
+        }
+        if (app.runningHome()) {
+            if (board.events != "80 sfx ap 60 " || !ap || ms < ap + 1000 || ms > ap + 1040) return 8;
+            if (surface.pixels[0] != static_cast<const uint16_t*>(assets::launcher_bg.data)[0]) return 9;
+            std::printf("AP %u ms, home %u ms\n", ap, ms);
+            for (auto type : {SDL_MOUSEBUTTONDOWN, SDL_MOUSEBUTTONUP}) {
+                SDL_Event e{};
+                e.type          = type;
+                e.button.button = SDL_BUTTON_LEFT;
+                e.button.x      = 1239;
+                e.button.y      = 536;
+                SDL_PushEvent(&e);
+            }
+            if (!app.update() || board.light != 80) return 10;
+            board.now += 1500;
+            if (!app.update() || board.events != "80 sfx ap 60 ") return 11;
+            quit();
+            return app.update() ? 12 : 0;
+        }
+    }
+    return 13;
+}
+
+int main(int argc, char** argv)
+{
+    const bool preview = argc == 2 && !std::strcmp(argv[1], "--preview");
+    const int result   = exercise(preview, argc == 2 && !preview ? argv[1] : nullptr);
+    if (result) std::fprintf(stderr, "Runtime test failed at step %d\n", result);
+    return result;
+}

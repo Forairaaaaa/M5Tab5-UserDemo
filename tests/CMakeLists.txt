@@ -33,12 +33,18 @@ target_link_libraries(renderer PRIVATE assets_tab5)
 add_test(NAME renderer COMMAND renderer)
 
 find_package(SDL2 REQUIRED)
+include("${root}/app/mooncake.cmake")
 foreach(board IN ITEMS tab5 tab5x)
-    add_executable(home_${board} home.cpp
+    add_library(desktop_${board} STATIC
         "${root}/app/ui/home.cpp"
         "${root}/platforms/desktop/sdl_display.cpp")
-    target_include_directories(home_${board} PRIVATE "${root}/platforms/desktop")
-    target_link_libraries(home_${board} PRIVATE assets_${board} mcui::core SDL2::SDL2)
+    target_include_directories(desktop_${board} PUBLIC "${root}/platforms/desktop")
+    target_link_libraries(desktop_${board} PUBLIC assets_${board} mcui::core SDL2::SDL2)
+    add_executable(runtime_${board} runtime.cpp "${root}/app/ui/runtime.cpp")
+    target_link_libraries(runtime_${board} PRIVATE desktop_${board} mooncake)
+    add_test(NAME runtime_${board} COMMAND runtime_${board})
+    add_executable(home_${board} home.cpp)
+    target_link_libraries(home_${board} PRIVATE desktop_${board})
     add_test(NAME home_${board} COMMAND home_${board})
-    set_tests_properties(home_${board} PROPERTIES ENVIRONMENT "TZ=Asia/Shanghai;SDL_VIDEODRIVER=dummy")
+    set_tests_properties(home_${board} runtime_${board} PROPERTIES ENVIRONMENT "TZ=Asia/Shanghai;SDL_VIDEODRIVER=dummy")
 endforeach()
