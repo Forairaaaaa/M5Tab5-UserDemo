@@ -61,4 +61,6 @@ private:
 
 using PanelPtr = std::unique_ptr<Panel>;
 PanelPtr rtcPanel(hal::HalBase&, Notices&, uint32_t now);
+enum class PowerAction { Off, Touch, Shake, Alarm };
+PanelPtr powerPanel(hal::HalBase&, Notices&, uint32_t now, PowerAction);
 }  // namespace ui

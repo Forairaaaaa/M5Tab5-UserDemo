@@ -33,6 +33,10 @@ private:
         Port1,
         Wifi,
         Rtc,
+        Off,
+        Touch,
+        Shake,
+        Alarm,
         ControlCount
     };
     struct Readout {

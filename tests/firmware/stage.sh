@@ -31,6 +31,7 @@ set(APP_LAYER_SRCS
     ui/runtime.cpp
     ui/overlay.cpp
     ui/switches.cpp
+    ui/power.cpp
     ui/panel.cpp
     ui/rtc.cpp
     ui/home.cpp)

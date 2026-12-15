@@ -29,6 +29,10 @@ Home::Home(hal::HalBase& devices) : devices_(devices)
     hits_.Register({Port1, centered(-495, 150, 100, 60)});
 #endif
     hits_.Register({Rtc, centered(422, -228, 103, 95)});
+    hits_.Register({Off, centered(562, -319, 146, 70)});
+    hits_.Register({Touch, centered(562, -245, 146, 70)});
+    hits_.Register({Shake, centered(562, -172, 146, 70)});
+    hits_.Register({Alarm, centered(562, -98, 146, 70)});
     brightness_.text = std::to_string(devices_.getDisplayBrightness());
     volume_.text     = std::to_string(devices_.getSpeakerVolume());
     panel_ic_        = "LCD IC: " + devices_.getDisplayPanelIc();
@@ -62,6 +66,8 @@ bool Home::input(const hal::Input& event)
             if (std::exchange(down_, None) == hit && hit != None) {
                 if (hit == Rtc)
                     panel_ = rtcPanel(devices_, notices_, event.time_ms);
+                else if (hit >= Off && hit <= Alarm)
+                    panel_ = powerPanel(devices_, notices_, event.time_ms, static_cast<PowerAction>(hit - Off));
                 else if (hit >= Charge)
                     toggle(hit, event.time_ms);
                 else

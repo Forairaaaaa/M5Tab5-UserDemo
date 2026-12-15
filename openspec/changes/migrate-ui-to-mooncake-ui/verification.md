@@ -208,3 +208,9 @@ CTest `overlay` 从毫秒回绕前开始，检查窗口中间尺寸、快速重�
 基于 `ebf8f22`。`TZ=Asia/Shanghai build/tests/rtc_tab5 build/tab5` 和 `rtc_tab5x` 验证关闭放弃、更改年月、2024 年闰日、非闰年回退到 28 日、23→0、59→0、0→59、一次 Apply 一次写入、重复松手无效。按 RX8130 的两位年份加 2000 的读回规则，年份选择覆盖 2000–2099。桌面在进程内模拟设置并确认宿主时钟不变。两版截图对齐日历、选中框和按钮，局部与完整重绘相同。18 项 Release 和 Debug 内存检查全过，预览固件 4,336,720 / 4,367,328 字节。硬件持久化留待 8.4。
 
 [tab5 rtc](previews/tab5-rtc.webp) · [tab5x rtc](previews/tab5x-rtc.webp)
+
+## 7.2 · 电源确认
+
+基于 `8c76040`。`power_tab5`、`power_tab5x` 从毫秒回绕附近开始，模拟 15 秒到 0，15,999 ms 取消、16,000 ms 触发、背景退出、按下未释放、连续确认、四种命令与关闭音。各次动作记录符合预期，桌面无宿主机电源操作。20 项 Release 测试通过，唤醒硬件留待 8.4。
+
+[tab5 power](previews/tab5-power.webp) · [tab5x power](previews/tab5x-power.webp)
