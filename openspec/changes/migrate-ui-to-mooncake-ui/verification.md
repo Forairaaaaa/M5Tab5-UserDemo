@@ -148,3 +148,32 @@ done
 从 `8adeba9` 抽出固件与主机测试共用的 `CameraSession`。开始、接入帧池、停止、收尾由同一会话号关联。采集任务只在当前会话可运行时开始初始化或继续取帧。请求停止会立即禁止交付，重复请求没有副作用。采集任务退出循环后先停止发布，完成驱动和 PPA 清理后再结束会话，UI 无需等帧归还。已借出的只读帧保留自己的槽，不能用于下一次会话的发布。
 
 两版现有固件重建成功。CTest `camera` 注入启动前取消、分配不完整、处理失败、旧会话迟到的停止和结束、持帧时取消另一线程正在写入的帧。重开 20 次均取到新会话第一帧，最终缓冲计数为零。13 项 Release 与 Debug 内存检查通过。测试使用同步点模拟传输结束，未对真实驱动的释放和 PPA 中断作结论。
+
+## 2.5、4.3 · 独立开机与主页固件
+
+在 `607ce98` 的基础上，将开机渐变的上限显式设为毫秒计数类型，修复 RISC-V 工具链中 `uint32_t` 与 `unsigned int` 不一致导致的模板推导错误。用[测试入口](../../../tests/firmware/app_main.cpp)连接真实设备服务、两个 Mooncake 应用、指针队列、分条显示和独立资源。绘制历史分配在 PSRAM，首帧提交后点亮背光。此固件若在硬件上运行会播放开机音并启动 AP。
+
+[构建脚本](../../../tests/firmware/stage.sh)只在临时目录准备已移植的源码与组件，保留正式主组件的硬件版本约束、板型和 ESP-Hosted 检查。从仓库根目录在已激活的 IDF 5.5.5 环境中运行，两个板型分开构建。
+
+```sh
+set -eu
+demo=$(tests/firmware/stage.sh)
+cd "$demo"
+export IDF_TARGET=esp32p4
+printf 'CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y\n' > tab5.defaults
+for board in tab5 tab5x; do
+    defaults=sdkconfig.defaults
+    if [ "$board" = tab5 ]; then defaults="$defaults;tab5.defaults"; fi
+    out="$demo/build/$board"
+    idf.py -B "$out" -D SDKCONFIG="$out/sdkconfig" -D "SDKCONFIG_DEFAULTS=$defaults" build
+    if grep -ilE 'lvgl|smooth_ui_toolkit|mooncake_log|/fmt/' dependencies.lock \
+        "$out/project_description.json" "$out/compile_commands.json" "$out/m5stack_tab5.map"; then exit 1; fi
+done
+```
+
+| 预览固件 | 修订范围 | 缓存行 | ESP-Hosted | 镜像字节数 |
+| --- | --- | --- | --- | ---: |
+| Tab5 | 100–199 | 64 B | PSRAM | 4,323,632 |
+| Tab5X | 301–399 | 128 B | 内部 RAM | 4,354,336 |
+
+两版检查均未找到旧库，链接映射包含 `Runtime::update`、`HalEsp32::init`、`DsiDisplay::start` 和 `DeviceInput::poll`。无刷写或真机运行结果。该验证覆盖预览入口，正式应用仍待迁移其余窗口并移除旧依赖。

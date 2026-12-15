@@ -58,7 +58,7 @@ public:
                 return;
             case Tab:
                 tab_.Step(delta, spring(0.6f));
-                fade_ = 255 - 255 * std::min(elapsed, 600u) / 600;
+                fade_ = 255 - 255 * std::min<uint32_t>(elapsed, 600) / 600;
                 if (!tab_.active) {
                     phase_ = Suffix;
                     fade_  = 0;
