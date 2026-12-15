@@ -31,3 +31,14 @@ set_tests_properties(fonts PROPERTIES ENVIRONMENT "FONTCONFIG_FILE=/dev/null;FON
 add_executable(renderer renderer.cpp)
 target_link_libraries(renderer PRIVATE assets_tab5)
 add_test(NAME renderer COMMAND renderer)
+
+find_package(SDL2 REQUIRED)
+foreach(board IN ITEMS tab5 tab5x)
+    add_executable(home_${board} home.cpp
+        "${root}/app/ui/home.cpp"
+        "${root}/platforms/desktop/sdl_display.cpp")
+    target_include_directories(home_${board} PRIVATE "${root}/platforms/desktop")
+    target_link_libraries(home_${board} PRIVATE assets_${board} mcui::core SDL2::SDL2)
+    add_test(NAME home_${board} COMMAND home_${board})
+    set_tests_properties(home_${board} PROPERTIES ENVIRONMENT "TZ=Asia/Shanghai;SDL_VIDEODRIVER=dummy")
+endforeach()

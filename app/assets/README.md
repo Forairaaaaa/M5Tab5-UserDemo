@@ -23,7 +23,7 @@ and writes aligned arrays and MooncakeUI surface views into the build tree.
 To change an image, replace its packed pixels and update its dimensions in
 the filename and test. Reconfigure after adding or renaming files.
 
-From the project root, run the standalone tests with just MooncakeUI present
+From the project root, run the standalone tests with SDL2 installed and MooncakeUI present
 in `dependencies/mooncake-ui`.
 
 ```sh

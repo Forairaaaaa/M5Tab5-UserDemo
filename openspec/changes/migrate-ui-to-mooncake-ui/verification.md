@@ -39,3 +39,25 @@
 在 `9ba3bd1` 上先准备两平台切换所需的合成器。独立 CTest `renderer` 用同一组输入驱动 1280 × 720 全帧重绘和两块 1280 × 37 缓冲的局部更新，逐帧比较最终的 RGB565 画面。首帧、静止两帧、移动和移除前景、同地址不同版本图像、256 与 4096 字节文字、模拟传输失败及帧空间不足后的恢复均通过。静止帧未提交，两个失败场景均返回失败并在恢复时提交全帧。
 
 四项 Release 测试通过。另用 Debug、AddressSanitizer、LeakSanitizer 和 UndefinedBehaviorSanitizer 运行同组测试通过。因上游禁用 RTTI，未启用 vptr 检查。独立合成验证不覆盖设备传输时序与应用生命周期。
+
+## 2.5、3.1 至 3.4 · 两版主页的独立桌面路径
+
+`51dc39f` 将应用与两个宿主的源码改为显式清单并要求 C++20，`4652f7f` 拆出无图形依赖的设备服务、时间戳输入和 SDL2 显示。两种桌面配置均通过构建。强制重编依赖 HAL 头的固件对象后，Tab5 和 Tab5X 的应用镜像分别为 5,460,256 和 5,491,904 字节。这两套固件仍使用原视图。2.5、3.1 与 3.2 等待旧视图、相机画布及开机路径退出正式构建。
+
+独立测试使用新的 `Home`、MooncakeUI 合成器和 SDL2 主线程后端，输入来自 SDL 事件队列。对照基准时只排除原文字框（左右各放宽 3 像素）和 IMU 圆点。每个板型的主页和双 100 画面分别核对 903,985 和 903,715 个像素，差异均为零。新字体与原版存在字距及抗锯齿差异。目检两种底图的 IC 标签、亮度和音量均留有间隙。
+
+| 画面 | Tab5 | Tab5X |
+| --- | --- | --- |
+| 主页 | [新](previews/tab5-home.webp) · [基准](baseline/tab5/launcher.webp) | [新](previews/tab5x-home.webp) · [基准](baseline/tab5x/launcher.webp) |
+| 亮度与音量 100 | [新](previews/tab5-max.webp) · [基准](baseline/tab5/controls_max.webp) | [新](previews/tab5x-max.webp) · [基准](baseline/tab5x/controls_max.webp) |
+
+按[独立测试说明](../../../app/assets/README.md)构建，以下命令回放两版并保存原始 RGB565 帧。
+
+```sh
+TZ=Asia/Shanghai SDL_VIDEODRIVER=dummy build/tests/home_tab5 build/tab5
+TZ=Asia/Shanghai SDL_VIDEODRIVER=dummy build/tests/home_tab5x build/tab5x
+```
+
+- 以 100 亮度点击 (1105,494)，上限只发提示音。点击 (1279,578) 五次，四次写入后停在 20。点击 (1145,536) 五次，四次写入后回到 100。单独松手、拖出再松手、失焦、两键之间 (1186,536) 均无写入。
+- 从 60 点击 (1145,674) 三次到 100，再点击 (1239,674) 六次到 0，共七次写入。模拟亮度请求 80、回读 75，整帧与直接初始化为 75 时相同。另绘制 ST7121 与 ST7123 读数，验证 SDL 退出并释放显示。
+- 六个 Release 和六个 Debug 内存检查用例均通过，检查范围与 3.3 相同。这里覆盖独立桌面窗口的亮度、音量和定时读数。其余开关交互、窗口和设备测试仍在对应任务中。
