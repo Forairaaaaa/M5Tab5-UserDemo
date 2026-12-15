@@ -214,3 +214,9 @@ CTest `overlay` 从毫秒回绕前开始，检查窗口中间尺寸、快速重�
 基于 `8c76040`。`power_tab5`、`power_tab5x` 从毫秒回绕附近开始，模拟 15 秒到 0，15,999 ms 取消、16,000 ms 触发、背景退出、按下未释放、连续确认、四种命令与关闭音。各次动作记录符合预期，桌面无宿主机电源操作。20 项 Release 测试通过，唤醒硬件留待 8.4。
 
 [tab5 power](previews/tab5-power.webp) · [tab5x power](previews/tab5x-power.webp)
+
+## 7.3 · SD 根目录
+
+基于 `0c9b0fd`。`sd_tab5`、`sd_tab5x` 固定目录与基准一致。两版检查无卡不扫描、空卡、65 行、253 字节长文件名横向滑到最后一个字节、末页限位、关闭重开不留旧数据。硬件 HAL 原挂载检查固定返回成功，现以实际挂载结果区分缺卡和空卡，扫描返回后统一卸载。只提交可见行，完整重绘与局部帧一致。22 项 Release 通过。
+
+[tab5 sd](previews/tab5-sd.webp) · [tab5x sd](previews/tab5x-sd.webp) · [tab5 sd_empty](previews/tab5-sd_empty.webp) · [tab5x sd_empty](previews/tab5x-sd_empty.webp)

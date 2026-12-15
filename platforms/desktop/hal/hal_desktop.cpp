@@ -163,7 +163,7 @@ bool HalDesktop::getExtAntennaEnable()
 /* -------------------------------------------------------------------------- */
 /*                                   SD card                                  */
 /* -------------------------------------------------------------------------- */
-bool HalDesktop::isSdCardMounted()
+bool HalDesktop::mountSdCard()
 {
     return true;
 }

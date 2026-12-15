@@ -230,23 +230,20 @@ void HalEsp32::update_system_time()
 #include <dirent.h>
 #include <sys/types.h>
 
-bool HalEsp32::isSdCardMounted()
+bool HalEsp32::mountSdCard()
 {
-    return true;
+    return bsp_sdcard_init("/sd", 25) == ESP_OK;
+}
+
+void HalEsp32::unmountSdCard()
+{
+    bsp_sdcard_deinit("/sd");
 }
 
 std::vector<hal::HalBase::FileEntry_t> HalEsp32::scanSdCard(const std::string& dirPath)
 {
     std::vector<hal::HalBase::FileEntry_t> file_entries;
-
-    ESP_LOGI(_tag, "init sd card");
-    if (bsp_sdcard_init("/sd", 25) != ESP_OK) {
-        ESP_LOGE(_tag, "failed to mount sd card");
-        return file_entries;
-    }
-
-    std::string target_path = "/sd/" + dirPath;
-
+    std::string target_path = "/sd" + dirPath;
     DIR* dir = opendir(target_path.c_str());
     if (dir == nullptr) {
         ESP_LOGE(_tag, "failed to open directory: %s", target_path.c_str());
@@ -266,9 +263,6 @@ std::vector<hal::HalBase::FileEntry_t> HalEsp32::scanSdCard(const std::string& d
     }
 
     closedir(dir);
-
-    ESP_LOGI(_tag, "deinit sd card");
-    bsp_sdcard_deinit("/sd");
 
     return file_entries;
 }

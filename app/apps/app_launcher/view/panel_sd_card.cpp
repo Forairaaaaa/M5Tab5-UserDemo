@@ -45,12 +45,7 @@ public:
         _label_msg = std::make_unique<Label>(_window->get());
         _label_msg->align(LV_ALIGN_CENTER, 0, -24);
         _label_msg->setTextFont(&lv_font_montserrat_24);
-        if (GetHAL()->isSdCardMounted()) {
-            _label_msg->setText("Scanning SD Card ...");
-        } else {
-            _label_msg->setTextColor(lv_color_hex(0xFD4444));
-            _label_msg->setText("SD Card not mounted.\n\nPlease insert SD Card and reboot.");
-        }
+        _label_msg->setText("Scanning SD Card ...");
     }
 
     void onUpdate() override
@@ -59,9 +54,15 @@ public:
             return;
         }
 
-        if (GetHAL()->isSdCardMounted() && !_is_scanned) {
+        if (!_is_scanned) {
             _is_scanned       = true;
+            if (!GetHAL()->mountSdCard()) {
+                _label_msg->setTextColor(lv_color_hex(0xFD4444));
+                _label_msg->setText("SD Card not mounted.\n\nPlease insert SD Card and reboot.");
+                return;
+            }
             auto file_entries = GetHAL()->scanSdCard("/");
+            GetHAL()->unmountSdCard();
             if (file_entries.empty()) {
                 _label_msg->setText("No files found on SD Card.");
                 return;

@@ -81,7 +81,8 @@ public:
     bool getExtAntennaEnable() override;
     void startWifiAp() override;
 
-    bool isSdCardMounted() override;
+    bool mountSdCard() override;
+    void unmountSdCard() override;
     std::vector<FileEntry_t> scanSdCard(const std::string& dirPath) override;
 
     bool usbCDetect() override;

@@ -283,9 +283,12 @@ public:
         std::string name;
         bool isDir;
     };
-    virtual bool isSdCardMounted()
+    virtual bool mountSdCard()
     {
         return false;
+    }
+    virtual void unmountSdCard()
+    {
     }
     virtual std::vector<FileEntry_t> scanSdCard(const std::string& dirPath)
     {

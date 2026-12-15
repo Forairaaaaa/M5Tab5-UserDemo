@@ -37,6 +37,7 @@ private:
         Touch,
         Shake,
         Alarm,
+        Sd,
         ControlCount
     };
     struct Readout {
