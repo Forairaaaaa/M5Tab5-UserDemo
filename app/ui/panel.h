@@ -70,4 +70,5 @@ PanelPtr powerPanel(hal::HalBase&, Notices&, uint32_t now, PowerAction);
 PanelPtr sdPanel(hal::HalBase&, Notices&, uint32_t now);
 PanelPtr i2cPanel(hal::HalBase&, Notices&, uint32_t now);
 PanelPtr gpioPanel(hal::HalBase&, Notices&, uint32_t now);
+PanelPtr serialPanel(hal::HalBase&, Notices&, uint32_t now);
 }  // namespace ui

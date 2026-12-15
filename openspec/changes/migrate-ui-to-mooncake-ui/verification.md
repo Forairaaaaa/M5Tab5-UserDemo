@@ -232,3 +232,9 @@ CTest `overlay` 从毫秒回绕前开始，检查窗口中间尺寸、快速重�
 基于 `26fbab9`。`gpio_tab5`、`gpio_tab5x` 记录 24 个引脚复位、初始化及 LOW 的顺序。分别翻动两窗并切换 G49、G17、G18、G53、G16、G51，命令与 87/84 音阶只对应目标按钮。点击两窗之间后联动退出，两组各复位一次，主页帧恢复原状。销毁未关闭的窗口也释放全部已初始化引脚。26 项 Release 通过。
 
 [tab5 gpio](previews/tab5-gpio.webp) · [tab5x gpio](previews/tab5x-gpio.webp)
+
+## 7.6 · RS485 监视器
+
+基于 `dff31a3`。`serial_tab5`、`serial_tab5x` 检查单次点击只发送一次 `Hello M5Stack!` 及 LF，CRLF 收到的文字和同一条回显一致。连续 35 行能上下滚动。按设备接收队列方式保留最近 4096 字符，验证第 4097 字符、超长连续换行和关闭重开。端口、波特率、正文和发送键对照基准。28 项 Release 通过。
+
+[tab5 rs485](previews/tab5-rs485.webp) · [tab5x rs485](previews/tab5x-rs485.webp)

@@ -40,6 +40,7 @@ private:
         Sd,
         I2c,
         Gpio,
+        Serial,
         ControlCount
     };
     struct Readout {
