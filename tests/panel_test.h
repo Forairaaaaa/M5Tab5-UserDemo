@@ -2,6 +2,7 @@
 #include <ui/home.h>
 #include <ui/renderer.h>
 #include <apps/utils/audio/audio.h>
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 
@@ -32,6 +33,10 @@ struct PanelBoard : hal::HalBase {
     {
         return true;
     }
+    bool getUsb5vEnable() override
+    {
+        return true;
+    }
     bool getChargeEnable() override
     {
         return true;
@@ -59,6 +64,10 @@ struct Replay final : ui::Display {
     using Surface                = mcui::render::Surface;
     std::vector<uint16_t> pixels = std::vector<uint16_t>(ui::screen.Area());
     std::unique_ptr<ui::Renderer> renderer;
+    std::vector<uint16_t> partial = std::vector<uint16_t>(ui::screen.Area());
+    std::vector<uint16_t> strip   = std::vector<uint16_t>(1280 * 32);
+    std::unique_ptr<ui::Renderer> strips;
+    uint32_t peak = 0;
     ui::Home home;
     uint32_t now     = 0;
     std::time_t wall = 1797300516;
@@ -67,10 +76,19 @@ struct Replay final : ui::Display {
     {
         auto surface = Surface::FromBytes(pixels.data(), 1280, 720, 2560, mcui::render::PixelFormat::kRgb565);
         renderer     = std::make_unique<ui::Renderer>(*this, surface);
+        auto scratch = Surface::FromBytes(strip.data(), 1280, 32, 2560, mcui::render::PixelFormat::kRgb565);
+        strips       = std::make_unique<ui::Renderer>(*this, scratch);
         advance(0);
     }
-    void Present(const Rect&, const Surface&) override
+    ~Replay() override
     {
+        std::printf("Peak commands %u\n", peak);
+    }
+    void Present(const Rect& area, const Surface& src) override
+    {
+        if (src.pixels == pixels.data()) return;
+        for (int y = 0; y < area.height; ++y)
+            std::copy_n(src.pixels + y * src.stride_px, area.width, partial.data() + (area.y + y) * 1280 + area.x);
     }
     bool presented() const override
     {
@@ -80,7 +98,17 @@ struct Replay final : ui::Display {
     {
         now += ms;
         home.update(now, wall);
-        if (!renderer->frame([&](auto& c) { return home.draw(c); })) std::abort();
+        auto draw = [&](auto& c) { return home.draw(c); };
+        // Compare device-style partial strips with a fresh, full desktop frame,
+        // including transitions, bound camera frames and overlapping notices.
+        renderer->invalidate();
+        if (!renderer->frame(draw) || !strips->frame(draw)) std::abort();
+        peak = std::max(peak, strips->stats().cmd_count);
+        if (partial != pixels) {
+            auto pos = std::mismatch(partial.begin(), partial.end(), pixels.begin()).first - partial.begin();
+            std::fprintf(stderr, "Strip mismatch at %ld,%ld after %u ms\n", long(pos % 1280), long(pos / 1280), now);
+            std::abort();
+        }
     }
     void event(hal::Input::Kind kind, int x, int y)
     {

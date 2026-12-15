@@ -56,9 +56,11 @@ int main(int, char** argv)
         r.advance(1);
         if (b.external != 2) return 4;
         r.tap(72, 215);
-        for (int i = 0; i < 100; ++i) r.advance(50);
+        for (int i = 0; i < 100; ++i) {
+            r.advance(50);
+            if (i == 27) r.save("i2c_power_off");
+        }
         if (b.writes != 1 || b.power || b.external != 2) return 5;
-        r.save("i2c_power_off");
         r.tap(72, 215);
         if (!b.power || b.writes != 2 || b.external != 3) return 6;
         r.tap(384, 216);

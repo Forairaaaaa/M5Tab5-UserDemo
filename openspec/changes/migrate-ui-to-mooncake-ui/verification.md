@@ -264,3 +264,19 @@ CTest `overlay` 从毫秒回绕前开始，检查窗口中间尺寸、快速重�
 ## 2.5 · 正式构建和旧视图清理
 
 `62e1d7b` 将两端切到 C++20、Mooncake 与 MooncakeUI 的 core 和 render，并移除过渡期固件入口。随后删除旧启动和主页实现、工具包封装、显示锁、资源描述符和配置头。两端统一使用项目内深色主题与 Montserrat 22，保留两个 SDK 补丁。README 同步依赖获取、升级、分板型配置和回放命令。资源文档仍保留原始字库来源与许可，生成过程只用仓库内的字体和已固定的烘焙器。过渡期 `tests/firmware` 的复现说明适用于 `6a5b8a6`，后续以正式目标为准。
+
+## 8.2 · 两版完整桌面回放
+
+以 `881b9f0` 为应用基线。[34 组原版与新版对照](previews/README.md)覆盖开机、15 个面板、不同供电与文件列表状态。对齐开关初值和提示显示时机后，34 组全屏归一化平均绝对误差均低于 1%。字体栅格化、文件图标、圆角及波形线条有小幅差异。该指标仅用于排查明显错位，行为与可读性按 6、7 两节分别核对。
+
+`tests/panel_test.h` 在每次状态推进后分别走 32 行分条局部刷新和整屏强制重绘，两张 RGB565 帧逐像素相同。两版外设回放的峰值分别为 468 和 469 条命令，均为双麦场景，容量 512。所有回放提交成功，无意外文本截断，渲染器单测另行注入容量不足和显示失败并检查恢复。34 项 Release 及 Debug ASan、UBSan、LSan 检查通过，按上文约定关闭依赖不支持的 vptr 检查。
+
+在仓库根目录按 README 构建后，以下命令复现外设帧和峰值计数。开机、主页及 Wi-Fi 见第 6 节。
+
+```sh
+for board in tab5 tab5x; do
+    for panel in rtc power sd i2c gpio serial mic music preview; do
+        TZ=Asia/Shanghai "build/tests/${panel}_${board}" "build/$board"
+    done
+done
+```
