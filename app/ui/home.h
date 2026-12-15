@@ -1,5 +1,6 @@
 #pragma once
 
+#include "overlay.h"
 #include <hal/devices.h>
 #include <hal/input.h>
 #include <mooncake_ui/core/hit_test.h>
@@ -18,7 +19,20 @@ public:
     bool draw(mcui::render::Canvas& canvas) const;
 
 private:
-    enum Control : uint32_t { None, Brighter, Dimmer, Louder, Quieter };
+    enum Control : uint32_t {
+        None,
+        Brighter,
+        Dimmer,
+        Louder,
+        Quieter,
+        Charge,
+        QuickCharge,
+        External5V,
+        Usb5V,
+        Antenna,
+        Port1,
+        Wifi
+    };
     struct Readout {
         std::string text;
         uint32_t changed = 0;
@@ -28,10 +42,14 @@ private:
         bool step(uint32_t now);
     };
     void adjust(Control control, uint32_t now);
-    void readSwitches();
+    void readSwitches(uint32_t now);
+    void toggle(Control control, uint32_t now);
+    bool drawWifi(mcui::render::Canvas& canvas) const;
+    Popup wifi_;
+    Notices notices_;
 
     hal::HalBase& devices_;
-    std::array<mcui::core::HitEntry, 4> buttons_{};
+    std::array<mcui::core::HitEntry, 11> buttons_{};
     mcui::core::HitRegistry hits_{buttons_.data(), buttons_.size()};
     Control down_ = None;
     Readout brightness_, volume_;

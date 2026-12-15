@@ -18,15 +18,33 @@ Home::Home(hal::HalBase& devices) : devices_(devices)
     hits_.Register({Dimmer, {1199, 494, 81, 85}});
     hits_.Register({Louder, {1105, 632, 81, 85}});
     hits_.Register({Quieter, {1199, 632, 81, 85}});
+    constexpr int newer = TAB5_BOARD_TAB5X;
+    hits_.Register({Charge, centered(285, -73 + newer, 130, 75)});
+    hits_.Register({QuickCharge, centered(285, -181 + 2 * newer, 130, 75)});
+    hits_.Register({External5V, centered(-107, 64 + newer, 130, 75)});
+    hits_.Register({Usb5V, centered(-202, -27 + 2 * newer, 130, 75)});
+    hits_.Register({Antenna, centered(-383, -191 + newer, 130, 75)});
+    hits_.Register({Wifi, centered(-309, -187, 60, 60)});
+#if TAB5_BOARD_TAB5X
+    hits_.Register({Port1, centered(-495, 150, 100, 60)});
+#endif
     brightness_.text = std::to_string(devices_.getDisplayBrightness());
     volume_.text     = std::to_string(devices_.getSpeakerVolume());
     panel_ic_        = "LCD IC: " + devices_.getDisplayPanelIc();
-    readSwitches();
+    readSwitches(0);
 }
 
 bool Home::input(const hal::Input& event)
 {
     const auto hit = static_cast<Control>(hits_.HitTest({event.x, event.y}));
+    if (notices_.intercept(event) || wifi_.intercept(event, hit == Antenna)) {
+        down_ = None;
+        return true;
+    }
+    if (wifi_.state() != Popup::Closed && hit != Antenna) {
+        down_ = None;
+        return false;
+    }
     switch (event.kind) {
         case hal::Input::Down:
             down_ = hit;
@@ -36,7 +54,10 @@ bool Home::input(const hal::Input& event)
             break;
         case hal::Input::Up:
             if (std::exchange(down_, None) == hit && hit != None) {
-                adjust(hit, event.time_ms);
+                if (hit >= Charge)
+                    toggle(hit, event.time_ms);
+                else
+                    adjust(hit, event.time_ms);
                 return true;
             }
             break;
@@ -85,19 +106,6 @@ void Home::adjust(Control control, uint32_t now)
     label.text = std::to_string(light ? devices_.getDisplayBrightness() : devices_.getSpeakerVolume());
 }
 
-void Home::readSwitches()
-{
-    charge_enabled_   = devices_.getChargeEnable();
-    quick_charge_     = devices_.getChargeQcEnable();
-    ext_5v_           = devices_.getExt5vEnable();
-    usb_5v_           = devices_.getUsb5vEnable();
-    external_antenna_ = devices_.getExtAntennaEnable();
-    ext_port1_        = TAB5_BOARD_TAB5X && devices_.getExtPort1PowerEnable();
-    usb_c_            = devices_.usbCDetect();
-    usb_a_            = devices_.usbADetect();
-    headphone_        = devices_.headPhoneDetect();
-}
-
 void Home::Motion::target(int position, uint32_t now)
 {
     if (to == position) return;
@@ -115,7 +123,9 @@ bool Home::Motion::step(uint32_t now)
 
 bool Home::update(uint32_t now, std::time_t wall_time)
 {
-    bool changed = brightness_.step(now);
+    bool changed = wifi_.update(now);
+    changed |= notices_.update(now);
+    changed |= brightness_.step(now);
     changed |= volume_.step(now);
     changed |= x_.step(now);
     changed |= y_.step(now);
@@ -148,7 +158,7 @@ bool Home::update(uint32_t now, std::time_t wall_time)
         changed      = true;
     }
     if (initial_ || now - switches_at_ >= 200) {
-        if (!initial_) readSwitches();
+        if (!initial_) readSwitches(now);
         switches_at_ = now;
         changed      = true;
     }
@@ -190,6 +200,6 @@ bool Home::draw(Canvas& c) const
     if (usb_c_) ok &= c.BlitSurface(22, assets::arrow_state_on, {4, newer ? 325 : 347});
     if (usb_a_) ok &= c.BlitSurface(23, assets::arrow_state_on, {4, newer ? 173 : 172});
     if (headphone_) ok &= c.BlitSurface(24, assets::arrow_state_on, {4, newer ? 449 : 498});
-    return ok;
+    return ok && drawWifi(c) && notices_.draw(c);
 }
 }  // namespace ui

@@ -7,6 +7,12 @@
 #include <cstdio>
 
 static std::vector<int> tones;
+void audio::play_random_tone(int, double)
+{
+}
+void audio::play_melody(const std::vector<int>&, double)
+{
+}
 void audio::play_tone_from_midi(int midi, double)
 {
     tones.push_back(midi);
