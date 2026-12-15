@@ -167,7 +167,7 @@ MIPI DSI PHY reference clock from this revision configuration automatically.
 The configuration is saved in the project's `sdkconfig`. The defaults use Size
 (`-Os`) optimization.
 
-The [shared theme](app/ui/theme.h) provides dark surfaces and Montserrat 22.
+The [shared theme](app/ui/widgets/theme.h) provides dark surfaces and Montserrat 22.
 Images and bitmap fonts are compiled into the application. The display
 uses RGB565 strips and a separate pair of transfer buffers. Keep the main
 task stack at the project default of 24 KiB when moving custom settings

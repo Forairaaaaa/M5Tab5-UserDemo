@@ -1,7 +1,7 @@
 #include <hal/hal_desktop.h>
 #include <sdl_display.h>
-#include <ui/runtime.h>
-#include <apps/utils/audio/audio.h>
+#include <ui/core/runtime.h>
+#include <audio/tones.h>
 #include <algorithm>
 #include <memory>
 

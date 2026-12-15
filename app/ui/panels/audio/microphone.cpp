@@ -1,4 +1,5 @@
-#include "wave.h"
+#include <ui/panels/panel.h>
+#include "waveform.h"
 
 namespace ui {
 namespace {

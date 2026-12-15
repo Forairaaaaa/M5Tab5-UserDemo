@@ -1,6 +1,6 @@
-#include "panel.h"
-#include "scroll.h"
-#include <apps/utils/audio/audio.h>
+#include <ui/panels/panel.h>
+#include <ui/widgets/scroll.h>
+#include <audio/tones.h>
 
 namespace ui {
 namespace {

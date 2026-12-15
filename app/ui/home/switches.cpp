@@ -1,7 +1,7 @@
 #include "home.h"
-#include "text.h"
-#include "theme.h"
-#include <apps/utils/audio/audio.h>
+#include <ui/widgets/text.h>
+#include <ui/widgets/theme.h>
+#include <audio/tones.h>
 
 namespace ui {
 using namespace mcui::render;

@@ -1,7 +1,7 @@
-#include <ui/home.h>
-#include <ui/theme.h>
+#include <ui/home/home.h>
+#include <ui/widgets/theme.h>
 #include <algorithm>
-#include <apps/utils/audio/audio.h>
+#include <audio/tones.h>
 #include <sdl_display.h>
 #include <memory>
 #include <cstdio>

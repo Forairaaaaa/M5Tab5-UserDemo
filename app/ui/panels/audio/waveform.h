@@ -1,5 +1,6 @@
 #pragma once
-#include "panel.h"
+#include <mooncake_ui/render/canvas.h>
+#include <array>
 #include <span>
 
 namespace ui {

@@ -1,5 +1,5 @@
-#include "panel.h"
-#include "scroll.h"
+#include <ui/panels/panel.h>
+#include <ui/widgets/scroll.h>
 #include <assets/file_icons.h>
 
 namespace ui {

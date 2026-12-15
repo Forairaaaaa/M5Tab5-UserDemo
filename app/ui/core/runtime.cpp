@@ -1,5 +1,5 @@
 #include "runtime.h"
-#include "home.h"
+#include <ui/home/home.h>
 #include <assets/images.h>
 #include <diagnostics.h>
 

@@ -3,7 +3,7 @@
  *
  * SPDX-License-Identifier: MIT
  */
-#include <vector>
+#include "tones.h"
 #include <cmath>
 #include <cstdlib>
 #include <cstdint>
@@ -67,7 +67,7 @@ void play_tone(int frequency, double durationSec)
     GetHAL()->audioPlay(buffer);
 }
 
-void play_melody(const std::vector<int>& midiList, double durationSec = 0.1)
+void play_melody(const std::vector<int>& midiList, double durationSec)
 {
     if (GetHAL()->getSpeakerVolume() <= 0) {
         return;
@@ -115,7 +115,7 @@ void play_tone_from_midi(int midi, double durationSec)
     play_tone(static_cast<int>(freq), durationSec);
 }
 
-void play_random_tone(int semitoneShift = 0, double durationSec = 0.15)
+void play_random_tone(int semitoneShift, double durationSec)
 {
     if (GetHAL()->getSpeakerVolume() <= 0) {
         return;

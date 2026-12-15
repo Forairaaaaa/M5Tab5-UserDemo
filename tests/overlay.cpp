@@ -1,5 +1,5 @@
-#include <ui/overlay.h>
-#include <ui/renderer.h>
+#include <ui/widgets/overlay.h>
+#include <ui/core/renderer.h>
 #include <algorithm>
 #include <memory>
 #include <vector>

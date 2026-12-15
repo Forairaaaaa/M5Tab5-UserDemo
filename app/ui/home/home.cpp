@@ -1,8 +1,8 @@
 #include "home.h"
-#include "text.h"
-#include "theme.h"
-#include <apps/utils/audio/audio.h>
-#include <apps/utils/ui/format.h>
+#include <ui/widgets/text.h>
+#include <ui/widgets/theme.h>
+#include <audio/tones.h>
+#include <ui/widgets/format.h>
 #include <assets/images.h>
 #include <algorithm>
 #include <cmath>

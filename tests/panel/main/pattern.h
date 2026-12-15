@@ -1,6 +1,6 @@
 #pragma once
-#include <ui/renderer.h>
-#include <ui/theme.h>
+#include <ui/core/renderer.h>
+#include <ui/widgets/theme.h>
 #include <cstdio>
 
 inline bool drawPattern(ui::Renderer& renderer)

@@ -1,27 +1,24 @@
 set(TAB5_UI_SRCS
-    ui/boot.cpp
-    ui/gpio.cpp
-    ui/home.cpp
-    ui/i2c.cpp
-    ui/mic.cpp
-    ui/music.cpp
-    ui/overlay.cpp
-    ui/panel.cpp
-    ui/power.cpp
-    ui/preview.cpp
-    ui/rtc.cpp
-    ui/sd.cpp
-    ui/serial.cpp
-    ui/switches.cpp
+    ui/core/boot.cpp
+    ui/core/runtime.cpp
+    ui/widgets/overlay.cpp
+    ui/home/home.cpp
+    ui/home/switches.cpp
+    ui/panels/panel.cpp
+    ui/panels/audio/microphone.cpp
+    ui/panels/audio/music.cpp
+    ui/panels/media/camera.cpp
+    ui/panels/media/sd_card.cpp
+    ui/panels/ports/gpio.cpp
+    ui/panels/ports/i2c.cpp
+    ui/panels/ports/rs485.cpp
+    ui/panels/system/power.cpp
+    ui/panels/system/rtc.cpp
 )
 set(TAB5_SERVICE_SRCS
-    apps/utils/audio/audio.cpp
+    audio/tones.cpp
     hal/hal.cpp
 )
 list(TRANSFORM TAB5_UI_SRCS PREPEND "${CMAKE_CURRENT_LIST_DIR}/")
 list(TRANSFORM TAB5_SERVICE_SRCS PREPEND "${CMAKE_CURRENT_LIST_DIR}/")
-set(APP_LAYER_SRCS
-    ${TAB5_UI_SRCS}
-    ${TAB5_SERVICE_SRCS}
-    "${CMAKE_CURRENT_LIST_DIR}/ui/runtime.cpp"
-)
+set(APP_LAYER_SRCS ${TAB5_UI_SRCS} ${TAB5_SERVICE_SRCS})

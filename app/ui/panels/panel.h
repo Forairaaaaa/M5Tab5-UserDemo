@@ -1,7 +1,7 @@
 #pragma once
-#include "overlay.h"
-#include "text.h"
-#include "theme.h"
+#include <ui/widgets/overlay.h>
+#include <ui/widgets/text.h>
+#include <ui/widgets/theme.h>
 #include <hal/devices.h>
 #include <cstdlib>
 #include <memory>

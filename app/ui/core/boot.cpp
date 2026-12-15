@@ -1,7 +1,7 @@
 #include "boot.h"
 #include "renderer.h"
-#include "text.h"
-#include "theme.h"
+#include <ui/widgets/text.h>
+#include <ui/widgets/theme.h>
 #include <assets/images.h>
 #include <algorithm>
 #include <cmath>

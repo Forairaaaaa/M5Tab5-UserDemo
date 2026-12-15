@@ -1,5 +1,5 @@
 #include "panel.h"
-#include <apps/utils/audio/audio.h>
+#include <audio/tones.h>
 
 namespace ui {
 Panel::Panel(hal::HalBase& devices, Notices& notices, PopupStyle style, uint32_t now, const char* title, bool closeTone)

@@ -1,5 +1,5 @@
-#include <ui/renderer.h>
-#include <ui/theme.h>
+#include <ui/core/renderer.h>
+#include <ui/widgets/theme.h>
 #include <assets/images.h>
 #include <algorithm>
 #include <cstdio>

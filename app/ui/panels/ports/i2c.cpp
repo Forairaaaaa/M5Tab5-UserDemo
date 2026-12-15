@@ -1,6 +1,6 @@
-#include "panel.h"
-#include <apps/utils/audio/audio.h>
-#include <apps/utils/ui/format.h>
+#include <ui/panels/panel.h>
+#include <audio/tones.h>
+#include <ui/widgets/format.h>
 #include <assets/images.h>
 #include <bitset>
 

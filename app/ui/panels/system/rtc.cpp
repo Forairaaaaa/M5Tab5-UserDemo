@@ -1,5 +1,5 @@
-#include "panel.h"
-#include <apps/utils/ui/format.h>
+#include <ui/panels/panel.h>
+#include <ui/widgets/format.h>
 #include <algorithm>
 #include <chrono>
 

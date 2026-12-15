@@ -1,4 +1,4 @@
-#include "panel.h"
+#include <ui/panels/panel.h>
 
 namespace ui {
 namespace {

@@ -1,7 +1,7 @@
 #pragma once
 
 #include <hal/input.h>
-#include <ui/renderer.h>
+#include <ui/core/renderer.h>
 #include <SDL2/SDL.h>
 #include <vector>
 

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "panel.h"
+#include <ui/panels/panel.h>
 #include <hal/devices.h>
 #include <hal/input.h>
 #include <mooncake_ui/core/hit_test.h>

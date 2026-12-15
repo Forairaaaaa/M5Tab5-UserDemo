@@ -5,7 +5,7 @@
  */
 #include "hal/hal_desktop.h"
 #include "sdl_display.h"
-#include <ui/runtime.h>
+#include <ui/core/runtime.h>
 #include <memory>
 
 int main()

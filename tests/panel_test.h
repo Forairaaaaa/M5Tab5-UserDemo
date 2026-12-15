@@ -1,7 +1,7 @@
 #pragma once
-#include <ui/home.h>
-#include <ui/renderer.h>
-#include <apps/utils/audio/audio.h>
+#include <ui/home/home.h>
+#include <ui/core/renderer.h>
+#include <audio/tones.h>
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>

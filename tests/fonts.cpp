@@ -1,5 +1,5 @@
 #include <assets/file_icons.h>
-#include <ui/theme.h>
+#include <ui/widgets/theme.h>
 #include <mooncake_ui/render/compositor.h>
 #include <mooncake_ui/render/frame_arena.h>
 #include <mooncake_ui/render/software_rasterizer.h>

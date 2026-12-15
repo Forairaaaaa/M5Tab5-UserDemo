@@ -7,7 +7,7 @@
 #include <display/dsi_display.h>
 #include <hal/hal_esp32.h>
 #include <input/device.h>
-#include <ui/runtime.h>
+#include <ui/core/runtime.h>
 #include <esp_heap_caps.h>
 #include <esp_system.h>
 #include <freertos/FreeRTOS.h>
