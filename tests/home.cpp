@@ -7,6 +7,9 @@
 #include <cstdio>
 
 static std::vector<int> tones;
+void audio::play_next_tone_progression(double)
+{
+}
 void audio::play_random_tone(int, double)
 {
 }

@@ -39,6 +39,8 @@ foreach(board IN ITEMS tab5 tab5x)
         "${root}/app/ui/home.cpp"
         "${root}/app/ui/overlay.cpp"
         "${root}/app/ui/switches.cpp"
+        "${root}/app/ui/panel.cpp"
+        "${root}/app/ui/rtc.cpp"
         "${root}/platforms/desktop/sdl_display.cpp")
     target_include_directories(desktop_${board} PUBLIC "${root}/platforms/desktop")
     target_link_libraries(desktop_${board} PUBLIC assets_${board} mcui::core SDL2::SDL2)
@@ -56,6 +58,12 @@ foreach(board IN ITEMS tab5 tab5x)
     target_link_libraries(services_${board}_test PRIVATE services_${board} mooncake)
     add_test(NAME services_${board} COMMAND services_${board}_test)
     set_tests_properties(services_${board} PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")
+    foreach(panel IN ITEMS rtc)
+        add_executable(${panel}_${board} ${panel}.cpp)
+        target_link_libraries(${panel}_${board} PRIVATE desktop_${board})
+        add_test(NAME ${panel}_${board} COMMAND ${panel}_${board})
+        set_tests_properties(${panel}_${board} PROPERTIES ENVIRONMENT "TZ=Asia/Shanghai")
+    endforeach()
     add_executable(switches_${board} switches.cpp)
     target_link_libraries(switches_${board} PRIVATE desktop_${board})
     add_test(NAME switches_${board} COMMAND switches_${board})

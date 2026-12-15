@@ -165,6 +165,10 @@ public:
     }
 
     /* ----------------------------------- RTC ---------------------------------- */
+    virtual std::time_t wallTime()
+    {
+        return std::time(nullptr);
+    }
     virtual void getRtcTime(tm* time)
     {
     }

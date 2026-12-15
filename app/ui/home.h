@@ -1,6 +1,6 @@
 #pragma once
 
-#include "overlay.h"
+#include "panel.h"
 #include <hal/devices.h>
 #include <hal/input.h>
 #include <mooncake_ui/core/hit_test.h>
@@ -31,7 +31,9 @@ private:
         Usb5V,
         Antenna,
         Port1,
-        Wifi
+        Wifi,
+        Rtc,
+        ControlCount
     };
     struct Readout {
         std::string text;
@@ -47,9 +49,10 @@ private:
     bool drawWifi(mcui::render::Canvas& canvas) const;
     Popup wifi_;
     Notices notices_;
+    PanelPtr panel_;
 
     hal::HalBase& devices_;
-    std::array<mcui::core::HitEntry, 11> buttons_{};
+    std::array<mcui::core::HitEntry, ControlCount - 1> buttons_{};
     mcui::core::HitRegistry hits_{buttons_.data(), buttons_.size()};
     Control down_ = None;
     Readout brightness_, volume_;

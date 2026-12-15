@@ -132,7 +132,7 @@ public:
     }
     void onRunning() override
     {
-        app_.redraw_ |= home.update(app_.now_, std::time(nullptr));
+        app_.redraw_ |= home.update(app_.now_, app_.devices_.wallTime());
     }
     Home home;
 

@@ -47,6 +47,8 @@ public:
     void setExtPort1PowerEnable(bool enable) override;
     bool getExtPort1PowerEnable() override;
 
+    std::time_t wallTime() override;
+    void setRtcTime(tm time) override;
     void updateImuData() override;
 
     void setExtAntennaEnable(bool enable) override;
@@ -64,6 +66,7 @@ public:
     void uartMonitorSend(std::string msg, bool newLine = true) override;
 
 private:
+    std::time_t _rtc_offset = 0;
     uint32_t _audio_device  = 0;
     bool _audio_initialized = false;
     std::optional<uint32_t> _record_started;

@@ -28,6 +28,7 @@ Home::Home(hal::HalBase& devices) : devices_(devices)
 #if TAB5_BOARD_TAB5X
     hits_.Register({Port1, centered(-495, 150, 100, 60)});
 #endif
+    hits_.Register({Rtc, centered(422, -228, 103, 95)});
     brightness_.text = std::to_string(devices_.getDisplayBrightness());
     volume_.text     = std::to_string(devices_.getSpeakerVolume());
     panel_ic_        = "LCD IC: " + devices_.getDisplayPanelIc();
@@ -38,6 +39,11 @@ bool Home::input(const hal::Input& event)
 {
     const auto hit = static_cast<Control>(hits_.HitTest({event.x, event.y}));
     if (notices_.intercept(event) || wifi_.intercept(event, hit == Antenna)) {
+        down_ = None;
+        return true;
+    }
+    if (panel_) {
+        panel_->input(event);
         down_ = None;
         return true;
     }
@@ -54,7 +60,9 @@ bool Home::input(const hal::Input& event)
             break;
         case hal::Input::Up:
             if (std::exchange(down_, None) == hit && hit != None) {
-                if (hit >= Charge)
+                if (hit == Rtc)
+                    panel_ = rtcPanel(devices_, notices_, event.time_ms);
+                else if (hit >= Charge)
                     toggle(hit, event.time_ms);
                 else
                     adjust(hit, event.time_ms);
@@ -124,6 +132,10 @@ bool Home::Motion::step(uint32_t now)
 bool Home::update(uint32_t now, std::time_t wall_time)
 {
     bool changed = wifi_.update(now);
+    if (panel_) {
+        changed |= panel_->update(now, wall_time);
+        if (panel_->finished()) panel_.reset();
+    }
     changed |= notices_.update(now);
     changed |= brightness_.step(now);
     changed |= volume_.step(now);
@@ -200,6 +212,6 @@ bool Home::draw(Canvas& c) const
     if (usb_c_) ok &= c.BlitSurface(22, assets::arrow_state_on, {4, newer ? 325 : 347});
     if (usb_a_) ok &= c.BlitSurface(23, assets::arrow_state_on, {4, newer ? 173 : 172});
     if (headphone_) ok &= c.BlitSurface(24, assets::arrow_state_on, {4, newer ? 449 : 498});
-    return ok && drawWifi(c) && notices_.draw(c);
+    return ok && drawWifi(c) && (!panel_ || panel_->draw(c)) && notices_.draw(c);
 }
 }  // namespace ui

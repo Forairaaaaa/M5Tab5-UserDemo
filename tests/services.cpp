@@ -28,6 +28,10 @@ static int exercise()
         board.tick += 40;
     }
     if (!app.runningHome() || board.getSpeakerVolume() != 60) return 3;
+    const auto original = std::time(nullptr);
+    const auto tomorrow = original + 86400;
+    board.setRtcTime(*std::localtime(&tomorrow));
+    if (std::abs(board.wallTime() - tomorrow) > 2 || std::abs(std::time(nullptr) - original) > 2) return 11;
     board.startDualMicRecordTest();
     board.startPlayMusicTest();
     board.uartMonitorSend("Hello M5Stack!");

@@ -14,6 +14,9 @@ static std::vector<int> melody;
 void audio::play_tone_from_midi(int, double)
 {
 }
+void audio::play_next_tone_progression(double)
+{
+}
 void audio::play_random_tone(int, double)
 {
     ++tones;
