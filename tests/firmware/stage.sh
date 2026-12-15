@@ -37,6 +37,7 @@ set(APP_LAYER_SRCS
     ui/gpio.cpp
     ui/serial.cpp
     ui/mic.cpp
+    ui/music.cpp
     ui/panel.cpp
     ui/rtc.cpp
     ui/home.cpp)

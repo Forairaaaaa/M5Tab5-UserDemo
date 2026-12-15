@@ -43,6 +43,7 @@ private:
         Serial,
         Mic,
         Headphone,
+        Music,
         ControlCount
     };
     struct Readout {

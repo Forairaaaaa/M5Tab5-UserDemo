@@ -244,3 +244,9 @@ CTest `overlay` 从毫秒回绕前开始，检查窗口中间尺寸、快速重�
 基于 `8df7fbf`。`mic_tab5`、`mic_tab5x` 注入不同的四路数据和不完整帧，读回波形像素，双麦对应 0 / 2，耳机对应 3。验证录音与回放禁重入、离开后不再采样、重新打开仍反映设备状态、耳机插拔和恢复录音。两版 30 项 Release 通过。原版 512 点历史按图表有效宽度绘制，曲线抗锯齿略有差异。真实录放时长和硬件通道由 8.5 验证。
 
 [tab5 microphone](previews/tab5-microphone.webp) · [tab5x microphone](previews/tab5x-microphone.webp) · [tab5 headphone](previews/tab5-headphone.webp) · [tab5x headphone](previews/tab5x-headphone.webp)
+
+## 7.8 · 音乐和扬声器回采
+
+基于 `b187520`。`music_tab5`、`music_tab5x` 验证打开时一次增益 20，19 ms 不取样、20 ms 取通道 1，启动中取消、正常停止、停止中重复点击、失败重试、退出与重开状态。保留常态布局，STARTING 和 STOPPING 使用 16 号和较宽的圆按钮，避免压字。32 项 Release 通过。
+
+[tab5 music](previews/tab5-music.webp) · [tab5x music](previews/tab5x-music.webp)
