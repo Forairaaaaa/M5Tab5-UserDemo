@@ -6,7 +6,7 @@
 #include "hal/hal_esp32.h"
 #include <cstdio>
 #include <inttypes.h>
-#include <mutex>
+#include <hal/camera_session.h>
 #include <string.h>
 #include <fcntl.h>
 #include <unistd.h>
@@ -65,47 +65,7 @@ typedef enum {
     EXAMPLE_VIDEO_FMT_YUV420 = V4L2_PIX_FMT_YUV420,
 } example_fmt_t;
 
-enum class CameraState {
-    CLOSED,
-    STARTING,
-    STREAMING,
-    STOPPING,
-    ERROR,
-};
-
-struct CameraContext {
-    std::mutex mutex;
-    CameraState state      = CameraState::CLOSED;
-    bool video_initialized = false;
-    uint32_t session       = 0;
-    std::unique_ptr<hal::CameraFrames> frames;
-};
-
-static CameraContext camera_ctx;
-
-static const char* camera_state_name(CameraState state)
-{
-    switch (state) {
-        case CameraState::CLOSED:
-            return "CLOSED";
-        case CameraState::STARTING:
-            return "STARTING";
-        case CameraState::STREAMING:
-            return "STREAMING";
-        case CameraState::STOPPING:
-            return "STOPPING";
-        case CameraState::ERROR:
-            return "ERROR";
-        default:
-            return "UNKNOWN";
-    }
-}
-
-static bool camera_stop_requested()
-{
-    std::lock_guard<std::mutex> lock(camera_ctx.mutex);
-    return camera_ctx.state == CameraState::STOPPING;
-}
+static hal::CameraSession capture;
 
 static int app_video_open(const char* dev, example_fmt_t init_fmt)
 {
@@ -312,12 +272,9 @@ static esp_err_t new_cam(int cam_fd, cam_t** ret_camera)
 
 static esp_err_t ensure_video_initialized()
 {
-    {
-        std::lock_guard<std::mutex> lock(camera_ctx.mutex);
-        if (camera_ctx.video_initialized) {
-            return ESP_OK;
-        }
-    }
+    // Only the current producer enters this function.
+    static bool initialized = false;
+    if (initialized) return ESP_OK;
 
     static esp_video_init_csi_config_t csi_config = {
         .sccb_config =
@@ -337,10 +294,7 @@ static esp_err_t ensure_video_initialized()
 
     ESP_LOGI(TAG, "Initializing esp_video");
     esp_err_t ret = esp_video_init_with_flags(&camera_config, ESP_VIDEO_INIT_FLAGS_ISP | ESP_VIDEO_INIT_FLAGS_MIPI_CSI);
-    if (ret == ESP_OK) {
-        std::lock_guard<std::mutex> lock(camera_ctx.mutex);
-        camera_ctx.video_initialized = true;
-    }
+    if (ret == ESP_OK) initialized = true;
     return ret;
 }
 
@@ -448,8 +402,9 @@ static void legacy_p4_clear_sensor_black_level()
 }
 #endif
 
-static void app_camera_display(void*)
+static void camera_capture(void* context)
 {
+    const uint32_t id = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(context));
     esp_err_t result                 = ESP_OK;
     esp_err_t cleanup_result         = ESP_OK;
     cam_t* camera                    = nullptr;
@@ -460,12 +415,13 @@ static void app_camera_display(void*)
     const size_t expected_frame_size = hal::CameraFrame::bytes;
 
     do {
+        if (capture.stopping(id)) break;
         result = ensure_video_initialized();
         if (result != ESP_OK) {
             ESP_LOGE(TAG, "Camera initialization failed: %s", esp_err_to_name(result));
             break;
         }
-        if (camera_stop_requested()) {
+        if (capture.stopping(id)) {
             break;
         }
 
@@ -512,7 +468,7 @@ static void app_camera_display(void*)
                 break;
             }
         }
-        if (result != ESP_OK || camera_stop_requested()) {
+        if (result != ESP_OK || capture.stopping(id)) {
             break;
         }
 
@@ -539,16 +495,10 @@ static void app_camera_display(void*)
             ESP_LOGE(TAG, "Failed to register PPA client: %s", esp_err_to_name(result));
             break;
         }
-        {
-            std::lock_guard lock(camera_ctx.mutex);
-            if (camera_ctx.state == CameraState::STOPPING) break;
-            camera_ctx.frames =
-                std::make_unique<hal::CameraFrames>(camera_ctx.session, std::move(first), std::move(second));
-            frames           = camera_ctx.frames.get();
-            camera_ctx.state = CameraState::STREAMING;
-        }
+        frames = capture.stream(id, std::move(first), std::move(second));
+        if (!frames) break;
 
-        while (!camera_stop_requested()) {
+        while (!capture.stopping(id)) {
             struct v4l2_buffer buf = {};
             buf.type               = V4L2_BUF_TYPE_VIDEO_CAPTURE;
             buf.memory             = MEMORY_TYPE;
@@ -649,7 +599,7 @@ static void app_camera_display(void*)
         }
     } while (false);
 
-    if (frames) frames->stop();
+    capture.stop(id);
     if (camera != nullptr) {
         cleanup_result = camera_stream_off(camera);
         if (result == ESP_OK && cleanup_result != ESP_OK) {
@@ -673,55 +623,42 @@ static void app_camera_display(void*)
         result = cleanup_result;
     }
 
-    {
-        std::lock_guard lock(camera_ctx.mutex);
-        camera_ctx.frames.reset();
-        camera_ctx.state = result == ESP_OK ? CameraState::CLOSED : CameraState::ERROR;
-        ESP_LOGI(TAG, "Camera session %" PRIu32 " finished: %s", camera_ctx.session, esp_err_to_name(result));
-    }
+    capture.finish(id, result == ESP_OK);
+    ESP_LOGI(TAG, "Camera session %" PRIu32 " finished: %s", id, esp_err_to_name(result));
     vTaskDelete(nullptr);
 }
 
 void HalEsp32::startCameraCapture()
 {
-    std::lock_guard lock(camera_ctx.mutex);
-    if (camera_ctx.state != CameraState::CLOSED && camera_ctx.state != CameraState::ERROR) {
-        ESP_LOGW(TAG, "Camera start ignored in state %s", camera_state_name(camera_ctx.state));
+    const uint32_t id = capture.start();
+    if (!id) {
+        ESP_LOGW(TAG, "Camera already starting, running or stopping");
         return;
     }
-
-    ++camera_ctx.session;
-    camera_ctx.state = CameraState::STARTING;
-    if (xTaskCreatePinnedToCore(app_camera_display, "cam", CAMERA_TASK_STACK_SIZE, nullptr, CAMERA_TASK_PRIORITY,
+    auto* context = reinterpret_cast<void*>(static_cast<uintptr_t>(id));
+    if (xTaskCreatePinnedToCore(camera_capture, "cam", CAMERA_TASK_STACK_SIZE, context, CAMERA_TASK_PRIORITY,
                                 nullptr, 0) != pdPASS) {
-        camera_ctx.state = CameraState::ERROR;
+        capture.finish(id, false);
         ESP_LOGE(TAG, "Failed to create camera task");
     }
 }
 
 hal::CameraFrame HalEsp32::takeCameraFrame()
 {
-    std::lock_guard lock(camera_ctx.mutex);
-    if (camera_ctx.state != CameraState::STREAMING) return {};
-    return camera_ctx.frames->take();
+    return capture.take();
 }
 
 void HalEsp32::stopCameraCapture()
 {
-    std::lock_guard lock(camera_ctx.mutex);
-    if (camera_ctx.state != CameraState::STARTING && camera_ctx.state != CameraState::STREAMING) return;
-    camera_ctx.state = CameraState::STOPPING;
-    if (camera_ctx.frames) camera_ctx.frames->stop();
+    capture.stop();
 }
 
 bool HalEsp32::isCameraCapturing()
 {
-    std::lock_guard lock(camera_ctx.mutex);
-    return camera_ctx.state != CameraState::CLOSED && camera_ctx.state != CameraState::ERROR;
+    return capture.active();
 }
 
 bool HalEsp32::cameraFailed()
 {
-    std::lock_guard lock(camera_ctx.mutex);
-    return camera_ctx.state == CameraState::ERROR;
+    return capture.failed();
 }

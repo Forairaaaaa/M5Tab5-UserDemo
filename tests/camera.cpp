@@ -1,4 +1,5 @@
-#include <hal/camera.h>
+#include <hal/camera_session.h>
+#include <latch>
 #include <algorithm>
 #include <atomic>
 #include <thread>
@@ -27,6 +28,61 @@ static bool solid(const CameraFrame& frame)
 {
     return std::all_of(frame.pixels(), frame.pixels() + CameraFrame::bytes / 2,
                        [&](auto v) { return v == frame.sequence(); });
+}
+
+static int lifecycle()
+{
+    CameraSession camera;
+    auto first = camera.start();
+    if (!first || !camera.active() || camera.start() || camera.take()) return 20;
+    if (!camera.stop() || camera.stop() || camera.start() || !camera.stopping(first)) return 21;
+    if (camera.stream(first, buffer(), buffer())) return 22;
+    if (allocated || !camera.finish(first, true) || camera.active()) return 35;
+
+    auto failed = camera.start();
+    if (camera.stream(failed, buffer(), CameraBuffer(nullptr, std::free))) return 23;
+    if (!camera.finish(failed, false) || !camera.failed() || camera.active() || allocated) return 24;
+
+    auto retry   = camera.start();
+    auto* stream = camera.stream(retry, buffer(), buffer());
+    if (camera.failed() || !stream || !write(*stream, 1)) return 25;
+    auto held = camera.take();
+    if (!held || held.session() != retry || !solid(held)) return 26;
+    // The UI stops while the producer still owns the second slot. Neither
+    // waits for the borrowed frame or the delayed mirror operation.
+    std::latch writing(1), complete(1);
+    bool late = true;
+    std::thread producer([&] {
+        auto* data = stream->beginWrite();
+        writing.count_down();
+        complete.wait();
+        if (!data) return;
+        data[0] = 42;
+        late    = stream->publish();
+    });
+    writing.wait();
+    bool stopped = camera.stop() && !camera.stop() && !camera.start() && !camera.take();
+    complete.count_down();
+    producer.join();
+    if (!stopped || late || !camera.finish(retry, true) || !solid(held) || allocated != 1) return 27;
+
+    auto next = camera.start();
+    if (next == retry || camera.finish(retry, false) || camera.stop(retry) || camera.stopping(next)) return 28;
+    stream = camera.stream(next, buffer(), buffer());
+    if (!stream || !stream->beginWrite() || camera.take()) return 29;
+    // Simulate a failed PPA write. Its unfinished slot must not be delivered.
+    if (!camera.stop(next) || camera.take() || !camera.finish(next, false) || !camera.failed()) return 30;
+    if (!solid(held) || held.session() != retry || allocated != 1) return 31;
+    held = {};
+
+    for (int i = 0; i < 20; ++i) {
+        auto id = camera.start();
+        stream  = camera.stream(id, buffer(), buffer());
+        if (!stream || !write(*stream, 1)) return 32;
+        auto fresh = camera.take();
+        if (!fresh || !solid(fresh) || fresh.session() != id || !camera.stop() || !camera.finish(id, true)) return 33;
+    }
+    return allocated || camera.active() || camera.failed() ? 34 : 0;
 }
 
 int main()
@@ -83,5 +139,5 @@ int main()
         producer.join();
         if (!valid || last != 120) return 13;
     }
-    return allocated ? 14 : 0;
+    return allocated ? 14 : lifecycle();
 }
