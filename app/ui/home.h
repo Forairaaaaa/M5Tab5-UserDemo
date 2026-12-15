@@ -39,6 +39,7 @@ private:
         Alarm,
         Sd,
         I2c,
+        Gpio,
         ControlCount
     };
     struct Readout {

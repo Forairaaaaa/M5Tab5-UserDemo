@@ -24,7 +24,7 @@ void Panel::close(uint32_t now)
 void Panel::input(const hal::Input& event)
 {
     auto before = popup_.state();
-    if (popup_.intercept(event)) {
+    if (popup_.intercept(event, additionalBody(event))) {
         if (before == Popup::Open && popup_.state() == Popup::Closing) dismiss(event.time_ms);
         return;
     }

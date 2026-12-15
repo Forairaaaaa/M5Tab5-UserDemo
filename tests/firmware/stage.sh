@@ -34,6 +34,7 @@ set(APP_LAYER_SRCS
     ui/power.cpp
     ui/sd.cpp
     ui/i2c.cpp
+    ui/gpio.cpp
     ui/panel.cpp
     ui/rtc.cpp
     ui/home.cpp)

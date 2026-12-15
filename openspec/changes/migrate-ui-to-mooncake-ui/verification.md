@@ -226,3 +226,9 @@ CTest `overlay` 从毫秒回绕前开始，检查窗口中间尺寸、快速重�
 基于 `b60de87`。`i2c_tab5`、`i2c_tab5x` 以基准地址和重复、越界地址回放。内部页点击 (72,215) 无声音、写入或画面变化。切到 Port A 后核对 299 / 300 ms 边界，停电 5 秒无外部扫描、再供电恢复，页面与主页回读同一开关。切回内部页并等待提示退出后逐像素还原。主动关闭与直接销毁各释放一次。24 项 Release 和 Debug 内存检查通过。
 
 [tab5 i2c_internal](previews/tab5-i2c_internal.webp) · [tab5x i2c_internal](previews/tab5x-i2c_internal.webp) · [tab5 i2c_port_a](previews/tab5-i2c_port_a.webp) · [tab5x i2c_port_a](previews/tab5x-i2c_port_a.webp) · [tab5 i2c_power_off](previews/tab5-i2c_power_off.webp) · [tab5x i2c_power_off](previews/tab5x-i2c_power_off.webp)
+
+## 7.5 · GPIO 双窗口
+
+基于 `26fbab9`。`gpio_tab5`、`gpio_tab5x` 记录 24 个引脚复位、初始化及 LOW 的顺序。分别翻动两窗并切换 G49、G17、G18、G53、G16、G51，命令与 87/84 音阶只对应目标按钮。点击两窗之间后联动退出，两组各复位一次，主页帧恢复原状。销毁未关闭的窗口也释放全部已初始化引脚。26 项 Release 通过。
+
+[tab5 gpio](previews/tab5-gpio.webp) · [tab5x gpio](previews/tab5x-gpio.webp)

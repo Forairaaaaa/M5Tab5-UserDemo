@@ -37,6 +37,10 @@ protected:
     {
         return false;
     }
+    virtual bool additionalBody(const hal::Input&) const
+    {
+        return false;
+    }
     virtual void press(const hal::Input& event)
     {
     }
@@ -65,4 +69,5 @@ enum class PowerAction { Off, Touch, Shake, Alarm };
 PanelPtr powerPanel(hal::HalBase&, Notices&, uint32_t now, PowerAction);
 PanelPtr sdPanel(hal::HalBase&, Notices&, uint32_t now);
 PanelPtr i2cPanel(hal::HalBase&, Notices&, uint32_t now);
+PanelPtr gpioPanel(hal::HalBase&, Notices&, uint32_t now);
 }  // namespace ui
