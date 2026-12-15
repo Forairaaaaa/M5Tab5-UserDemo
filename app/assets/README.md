@@ -31,3 +31,24 @@ cmake -S tests -B build/tests
 cmake --build build/tests -j
 ctest --test-dir build/tests --output-on-failure
 ```
+
+## Text and file icons
+
+Montserrat Medium is by [the Montserrat Project authors](https://github.com/JulietaUla/Montserrat).
+The unmodified TTF and its [SIL Open Font License](fonts/OFL.txt) are bundled
+in `fonts/`. The source matches the typeface used for the baseline, distributed
+in `scripts/built_in_font` at LVGL commit
+`85aa60d18b3d5e5588d7b247abf90198f07c8a63`. The baker verifies its SHA-256.
+
+The checked-in bitmap headers are sufficient for normal builds. To regenerate
+them with the pinned MooncakeUI font baker, use Python 3.12 with Pillow 12.2.0
+(FreeType 2.14.3) and run `python3 tools/bake_fonts.py`. The script preserves
+the baseline line heights and baselines for sizes 16, 18, 22, 24, 28 and 36.
+Each size contains printable ASCII plus ° ± µ × Ω … at 4 bits per pixel.
+Characters outside this set fall back to a question mark. The default text
+style is Montserrat 22 on a dark panel. The file and folder icons are original
+monochrome masks in `file_icons.h`, drawn in the list's blue and yellow.
+
+The standalone `fonts` test accepts an optional output path for a 960 × 432
+RGB565 preview. It uses only compiled glyphs, including for the long file name
+and serial log samples.
