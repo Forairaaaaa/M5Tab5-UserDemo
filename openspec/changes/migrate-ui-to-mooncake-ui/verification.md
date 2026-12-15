@@ -90,3 +90,29 @@ TZ=Asia/Shanghai SDL_VIDEODRIVER=dummy build/tests/home_tab5x build/tab5x
 在 `12c45b4` 上将交互预览接到桌面 HAL，音效使用 SDL 队列，录放、音乐和串口模拟由主循环时钟推进。串口读取先取得接收内容，再交给视图。无参数的开机回放仍使用命令记录，交互预览可以播放开机音，热点只模拟启动。
 
 `services_tab5` 和 `services_tab5x` 用例均使用 SDL 虚拟音视频设备，检查时钟回绕、录放阶段、串口数据，以及播放、录音和串口活动时退出后重新启动。Release 和 Debug 内存检查各 11 项通过，两版完整桌面和固件构建通过。旧视图的后台刷新仍随正式入口一起替换，3.2 保持待完成。
+
+## 4.1 · BSP 独立构建
+
+在 `30ba399` 上拆除 BSP 的图形库绑定、类型、配置开关和触摸全局变量。沿用原 DSI 时序、单扫描帧、背光和触摸复位。面板和触摸构造函数共用一次识别结果，GT911 使用备用地址和退出休眠，0x55 分支保留 ST7121、ST7123 固件号判断与回退。未接硬件，探测与触摸的实际结果仍待 4.4 确认。
+
+[最小程序](../../../tests/panel/main/panel.c)只初始化硬件和查询扫描帧，使用与原版相同的 IDF 5.5.5 环境。从项目根目录执行以下命令，分别使用空构建目录和独立配置。
+
+```sh
+cd tests/panel
+export IDF_TARGET=esp32p4
+for board in tab5 tab5x; do
+    out="$PWD/build/$board"
+    idf.py -B "$out" -D SDKCONFIG="$out/sdkconfig" \
+        -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.$board" build || exit 1
+    grep -E 'ESP32P4_REV_(MIN|MAX)_FULL=|L2_CACHE_LINE_SIZE=' "$out/sdkconfig"
+    if grep -ilE 'lvgl|smooth_ui_toolkit|mooncake_log' "$out/project_description.json" \
+         "$out/compile_commands.json" "$out/panel_test.map"; then exit 1; fi
+done
+```
+
+| 最小程序 | 芯片修订范围 | L2 缓存行 | 镜像字节数 | 组件、编译及链接检查 |
+| --- | --- | --- | ---: | --- |
+| Tab5 | 100–199 | 64 B | 322,656 | 无旧库 |
+| Tab5X | 301–399 | 128 B | 324,880 | 无旧库 |
+
+现有两套完整固件仍由主应用绑定旧视图。构建回归覆盖这个过渡入口，旧依赖清零按 2.5 和 8.1 另行验收。

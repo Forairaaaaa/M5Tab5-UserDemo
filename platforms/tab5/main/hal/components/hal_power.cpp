@@ -12,6 +12,7 @@
 #include <esp_sleep.h>
 #include <esp_check.h>
 #include <esp_pm.h>
+#include <esp_lvgl_port.h>
 
 static constexpr char _tag[] = "power";
 
@@ -109,44 +110,28 @@ void HalEsp32::powerOff()
     bsp_generate_poweroff_signal();
 }
 
-extern esp_lcd_touch_handle_t _lcd_touch_handle;
-
 void HalEsp32::sleepAndTouchWakeup()
 {
     ESP_LOGI(_tag, "sleep and touch wakeup");
 
-    bsp_display_lock(0);
+    lvgl_port_lock(0);
     auto brightness = getDisplayBrightness();
     setDisplayBrightness(0);
 
-    uint16_t touch_x[1];
-    uint16_t touch_y[1];
-    uint16_t touch_strength[1];
-    uint8_t touch_cnt = 0;
-
-    while (1) {
-        esp_lcd_touch_read_data(_lcd_touch_handle);
-        bool touchpad_pressed =
-            esp_lcd_touch_get_coordinates(_lcd_touch_handle, touch_x, touch_y, touch_strength, &touch_cnt, 1);
-        if (!touchpad_pressed) {
-            break;
-        }
+    const auto pressed = [this] {
+        esp_lcd_touch_point_data_t point{};
+        uint8_t count = 0;
+        return esp_lcd_touch_read_data(_touch) == ESP_OK &&
+               esp_lcd_touch_get_data(_touch, &point, &count, 1) == ESP_OK && count != 0;
+    };
+    while (pressed()) {
+        delay(100);
+    }
+    while (!pressed()) {
         delay(100);
     }
 
-    while (1) {
-        esp_lcd_touch_read_data(_lcd_touch_handle);
-        bool touchpad_pressed =
-            esp_lcd_touch_get_coordinates(_lcd_touch_handle, touch_x, touch_y, touch_strength, &touch_cnt, 1);
-        if (touchpad_pressed) {
-            break;
-        }
-        delay(100);
-    }
-
-    // esp_restart();
-
-    bsp_display_unlock();
+    lvgl_port_unlock();
     delay(500);
     setDisplayBrightness(brightness);
 }

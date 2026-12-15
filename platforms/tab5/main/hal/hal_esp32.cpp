@@ -14,6 +14,9 @@ extern "C" {
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #include <bsp/m5stack_tab5.h>
+#include <bsp/touch.h>
+#include <esp_lvgl_port.h>
+#include <cstring>
 #include <apps/utils/ui/lock.h>
 
 static constexpr char _tag[] = "hal";
@@ -73,26 +76,54 @@ void HalEsp32::init()
 
     ESP_LOGI(_tag, "display init");
     bsp_reset_tp();
-    bsp_display_cfg_t cfg = {.lvgl_port_cfg = ESP_LVGL_PORT_INIT_CONFIG(),
-                             .buffer_size   = BSP_LCD_H_RES * BSP_LCD_V_RES,
-                             .double_buffer = true,
-                             .flags         = {
-#if CONFIG_BSP_LCD_COLOR_FORMAT_RGB888
-                                 .buff_dma = false,
-#else
-                                 .buff_dma = true,
-#endif
-                                 .buff_spiram = true,
-                                 .sw_rotate   = true,
-                             }};
-    auto* lvDisp = bsp_display_start_with_config(&cfg);
-    // The LVGL task is already running here and the start call does not take the port lock.
-    // Hold it for every LVGL call below (rotation, HID cursor objects); unlocked calls race
-    // with the LVGL task and can corrupt LVGL's global event list.
-    // Released by bsp_display_unlock() at the end of init().
-    bsp_display_lock(0);
+    const lvgl_port_cfg_t port = ESP_LVGL_PORT_INIT_CONFIG();
+    ESP_ERROR_CHECK(lvgl_port_init(&port));
+    bsp_lcd_handles_t lcd{};
+    ESP_ERROR_CHECK(bsp_display_new_with_handles(nullptr, &lcd));
+    lvgl_port_display_cfg_t cfg{};
+    cfg.io_handle         = lcd.io;
+    cfg.panel_handle      = lcd.panel;
+    cfg.control_handle    = lcd.control;
+    cfg.buffer_size       = BSP_LCD_H_RES * BSP_LCD_V_RES;
+    cfg.double_buffer     = true;
+    cfg.hres              = BSP_LCD_H_RES;
+    cfg.vres              = BSP_LCD_V_RES;
+    cfg.color_format      = LV_COLOR_FORMAT_RGB565;
+    cfg.flags.buff_dma    = true;
+    cfg.flags.buff_spiram = true;
+    cfg.flags.sw_rotate   = true;
+    const lvgl_port_display_dsi_cfg_t dsi{};
+    auto* lvDisp = lvgl_port_add_disp_dsi(&cfg, &dsi);
+    ESP_ERROR_CHECK(lvDisp ? ESP_OK : ESP_FAIL);
+
+    ESP_ERROR_CHECK(bsp_touch_new(nullptr, &_touch));
+    LvglLockGuard lock;
+    if (std::strcmp(bsp_display_get_panel_ic(), "ILI9881C") == 0) {
+        // GT911 uses polling. ST712x boards use the port's interrupt-driven input.
+        auto* input = lv_indev_create();
+        ESP_ERROR_CHECK(input ? ESP_OK : ESP_ERR_NO_MEM);
+        lv_indev_set_type(input, LV_INDEV_TYPE_POINTER);
+        lv_indev_set_driver_data(input, _touch);
+        lv_indev_set_read_cb(input, [](lv_indev_t* device, lv_indev_data_t* data) {
+            auto touch = static_cast<esp_lcd_touch_handle_t>(lv_indev_get_driver_data(device));
+            esp_lcd_touch_point_data_t point{};
+            uint8_t count = 0;
+            data->state   = LV_INDEV_STATE_RELEASED;
+            if (esp_lcd_touch_read_data(touch) == ESP_OK &&
+                esp_lcd_touch_get_data(touch, &point, &count, 1) == ESP_OK && count) {
+                data->state = LV_INDEV_STATE_PRESSED;
+                data->point = {point.x, point.y};
+            }
+        });
+        lv_indev_set_display(input, lvDisp);
+    } else {
+        lvgl_port_touch_cfg_t input{};
+        input.disp   = lvDisp;
+        input.handle = _touch;
+        ESP_ERROR_CHECK(lvgl_port_add_touch(&input) ? ESP_OK : ESP_FAIL);
+    }
     lv_display_set_rotation(lvDisp, LV_DISPLAY_ROTATION_90);
-    bsp_display_backlight_on();
+    ESP_ERROR_CHECK(bsp_display_backlight_on());
 
     ESP_LOGI(_tag, "usb host init");
     bsp_usb_host_start(BSP_USB_HOST_POWER_MODE_USB_DEV, true);
@@ -105,8 +136,6 @@ void HalEsp32::init()
 
     ESP_LOGI(_tag, "set gpio output capability");
     set_gpio_output_capability();
-
-    bsp_display_unlock();
 }
 
 static const gpio_num_t _driver_gpios[] = {
