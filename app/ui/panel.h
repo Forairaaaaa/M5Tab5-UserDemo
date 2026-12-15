@@ -73,4 +73,5 @@ PanelPtr gpioPanel(hal::HalBase&, Notices&, uint32_t now);
 PanelPtr serialPanel(hal::HalBase&, Notices&, uint32_t now);
 PanelPtr micPanel(hal::HalBase&, Notices&, uint32_t now, bool headphone);
 PanelPtr musicPanel(hal::HalBase&, Notices&, uint32_t now);
+PanelPtr cameraPanel(hal::HalBase&, Notices&, uint32_t now);
 }  // namespace ui

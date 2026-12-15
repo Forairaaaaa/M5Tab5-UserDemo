@@ -250,3 +250,9 @@ CTest `overlay` 从毫秒回绕前开始，检查窗口中间尺寸、快速重�
 基于 `b187520`。`music_tab5`、`music_tab5x` 验证打开时一次增益 20，19 ms 不取样、20 ms 取通道 1，启动中取消、正常停止、停止中重复点击、失败重试、退出与重开状态。保留常态布局，STARTING 和 STOPPING 使用 16 号和较宽的圆按钮，避免压字。32 项 Release 通过。
 
 [tab5 music](previews/tab5-music.webp) · [tab5x music](previews/tab5x-music.webp)
+
+## 7.9 · 相机窗口
+
+基于 `cde28ba`。`preview_tab5`、`preview_tab5x` 验证展开时取消、首帧前关闭、延迟停止、重复点击、故障、重开与无残影。原版画布继承图像的默认居中对齐，按源 (260,140) 到 (1019,579) 的两个角标记核对小窗，按对角标记核对全屏。往返只启动一次，八次交替写入两槽均能看到新序号的内容。34 项 Release 和 Debug 内存检查通过。实拍方向、PPA 并发和内存留待 5.3 与 8.6。
+
+[tab5 camera_opening](previews/tab5-camera_opening.webp) · [tab5x camera_opening](previews/tab5x-camera_opening.webp)

@@ -40,6 +40,7 @@ Home::Home(hal::HalBase& devices) : devices_(devices)
     hits_.Register({Mic, centered(-154, -311, 103, 95)});
     hits_.Register({Headphone, centered(-310, 301, 100, 100)});
     hits_.Register({Music, centered(225, 279, 100, 100)});
+    hits_.Register({Camera, centered(598, 10, 83, 97)});
     brightness_.text = std::to_string(devices_.getDisplayBrightness());
     volume_.text     = std::to_string(devices_.getSpeakerVolume());
     panel_ic_        = "LCD IC: " + devices_.getDisplayPanelIc();
@@ -87,6 +88,8 @@ bool Home::input(const hal::Input& event)
                     panel_ = micPanel(devices_, notices_, event.time_ms, hit == Headphone);
                 else if (hit == Music)
                     panel_ = musicPanel(devices_, notices_, event.time_ms);
+                else if (hit == Camera)
+                    panel_ = cameraPanel(devices_, notices_, event.time_ms);
                 else if (hit >= Charge)
                     toggle(hit, event.time_ms);
                 else

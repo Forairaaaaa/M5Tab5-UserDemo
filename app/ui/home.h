@@ -44,6 +44,7 @@ private:
         Mic,
         Headphone,
         Music,
+        Camera,
         ControlCount
     };
     struct Readout {
