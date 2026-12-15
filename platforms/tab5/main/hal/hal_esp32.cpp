@@ -14,9 +14,9 @@ extern "C" {
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #include <bsp/m5stack_tab5.h>
-#include <bsp/touch.h>
+#include <input/device.h>
 #include <esp_lvgl_port.h>
-#include <cstring>
+#include <assets/assets.h>
 #include <apps/utils/ui/lock.h>
 
 static constexpr char _tag[] = "hal";
@@ -96,33 +96,44 @@ void HalEsp32::init()
     auto* lvDisp = lvgl_port_add_disp_dsi(&cfg, &dsi);
     ESP_ERROR_CHECK(lvDisp ? ESP_OK : ESP_FAIL);
 
-    ESP_ERROR_CHECK(bsp_touch_new(nullptr, &_touch));
+    ESP_ERROR_CHECK(tab5::input().open());
     LvglLockGuard lock;
-    if (std::strcmp(bsp_display_get_panel_ic(), "ILI9881C") == 0) {
-        // GT911 uses polling. ST712x boards use the port's interrupt-driven input.
-        auto* input = lv_indev_create();
-        ESP_ERROR_CHECK(input ? ESP_OK : ESP_ERR_NO_MEM);
-        lv_indev_set_type(input, LV_INDEV_TYPE_POINTER);
-        lv_indev_set_driver_data(input, _touch);
-        lv_indev_set_read_cb(input, [](lv_indev_t* device, lv_indev_data_t* data) {
-            auto touch = static_cast<esp_lcd_touch_handle_t>(lv_indev_get_driver_data(device));
-            esp_lcd_touch_point_data_t point{};
-            uint8_t count = 0;
-            data->state   = LV_INDEV_STATE_RELEASED;
-            if (esp_lcd_touch_read_data(touch) == ESP_OK &&
-                esp_lcd_touch_get_data(touch, &point, &count, 1) == ESP_OK && count) {
-                data->state = LV_INDEV_STATE_PRESSED;
-                data->point = {point.x, point.y};
-            }
-        });
-        lv_indev_set_display(input, lvDisp);
-    } else {
-        lvgl_port_touch_cfg_t input{};
-        input.disp   = lvDisp;
-        input.handle = _touch;
-        ESP_ERROR_CHECK(lvgl_port_add_touch(&input) ? ESP_OK : ESP_FAIL);
-    }
     lv_display_set_rotation(lvDisp, LV_DISPLAY_ROTATION_90);
+
+    // Only the remaining widget views need native coordinates. The device and
+    // MooncakeUI both exchange landscape events.
+    auto* cursor = lv_image_create(lv_layer_top());
+    lv_image_set_src(cursor, &mouse_cursor);
+    lv_obj_add_flag(cursor, LV_OBJ_FLAG_HIDDEN);
+    auto* input = lv_indev_create();
+    ESP_ERROR_CHECK(input ? ESP_OK : ESP_ERR_NO_MEM);
+    lv_indev_set_type(input, LV_INDEV_TYPE_POINTER);
+    lv_indev_set_driver_data(input, cursor);
+    lv_indev_set_display(input, lvDisp);
+    lv_timer_set_period(lv_indev_get_read_timer(input), 10);
+    lv_indev_set_read_cb(input, [](lv_indev_t* device, lv_indev_data_t* data) {
+        auto* cursor = static_cast<lv_obj_t*>(lv_indev_get_driver_data(device));
+        data->state = lv_indev_get_state(device);
+        hal::Input event{};
+        while (tab5::input().poll(event)) {
+            if (event.kind == hal::Input::Cursor) {
+                lv_obj_set_pos(cursor, event.x, event.y);
+                lv_obj_remove_flag(cursor, LV_OBJ_FLAG_HIDDEN);
+            } else if (event.kind == hal::Input::HideCursor) {
+                lv_obj_add_flag(cursor, LV_OBJ_FLAG_HIDDEN);
+            } else {
+                if (event.kind == hal::Input::Cancel) {
+                    lv_indev_reset(device, nullptr);
+                    data->state = LV_INDEV_STATE_RELEASED;
+                } else {
+                    data->state = event.kind == hal::Input::Up ? LV_INDEV_STATE_RELEASED : LV_INDEV_STATE_PRESSED;
+                    data->point = {event.y, 1279 - event.x};
+                }
+                data->continue_reading = true;
+                break;
+            }
+        }
+    });
     ESP_ERROR_CHECK(bsp_display_backlight_on());
 
     ESP_LOGI(_tag, "usb host init");

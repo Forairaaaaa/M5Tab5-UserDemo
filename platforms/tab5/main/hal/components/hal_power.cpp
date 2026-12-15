@@ -12,7 +12,7 @@
 #include <esp_sleep.h>
 #include <esp_check.h>
 #include <esp_pm.h>
-#include <esp_lvgl_port.h>
+#include <input/device.h>
 
 static constexpr char _tag[] = "power";
 
@@ -114,24 +114,9 @@ void HalEsp32::sleepAndTouchWakeup()
 {
     ESP_LOGI(_tag, "sleep and touch wakeup");
 
-    lvgl_port_lock(0);
-    auto brightness = getDisplayBrightness();
+    const auto brightness = getDisplayBrightness();
     setDisplayBrightness(0);
-
-    const auto pressed = [this] {
-        esp_lcd_touch_point_data_t point{};
-        uint8_t count = 0;
-        return esp_lcd_touch_read_data(_touch) == ESP_OK &&
-               esp_lcd_touch_get_data(_touch, &point, &count, 1) == ESP_OK && count != 0;
-    };
-    while (pressed()) {
-        delay(100);
-    }
-    while (!pressed()) {
-        delay(100);
-    }
-
-    lvgl_port_unlock();
+    tab5::input().waitForWake();
     delay(500);
     setDisplayBrightness(brightness);
 }

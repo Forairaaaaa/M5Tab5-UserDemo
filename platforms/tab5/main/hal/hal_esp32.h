@@ -6,7 +6,6 @@
 #pragma once
 #include <hal/hal.h>
 #include <ina226.hpp>
-#include <esp_lcd_touch.h>
 #include "utils/rx8130/rx8130.h"
 
 class HalEsp32 : public hal::HalBase {
@@ -98,7 +97,6 @@ private:
     void imu_init();
     void update_system_time();
 
-    esp_lcd_touch_handle_t _touch  = nullptr;
     uint8_t _current_lcd_brightness = 100;
     bool _charge_qc_enable          = false;
     bool _charge_enable             = true;

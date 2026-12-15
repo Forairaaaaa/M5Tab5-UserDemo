@@ -195,16 +195,6 @@ public:
         return false;
     }
 
-    /* ---------------------------------- USB-A --------------------------------- */
-    struct HidMouseData_t {
-        std::mutex mutex;
-        int x         = 0;
-        int y         = 0;
-        bool btnLeft  = false;
-        bool btnRight = false;
-    };
-    HidMouseData_t hidMouseData;
-
     /* ---------------------------------- Audio --------------------------------- */
     virtual void setSpeakerVolume(uint8_t volume)
     {
