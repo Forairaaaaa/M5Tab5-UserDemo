@@ -1,34 +1,18 @@
 #include <ui/widgets/overlay.h>
-#include <ui/core/renderer.h>
-#include <algorithm>
-#include <memory>
-#include <vector>
+#include "screen.h"
+#include <string>
 
 using namespace ui;
 using hal::Input;
 using namespace mcui::render;
-using Pixels = std::vector<uint16_t>;
-
-struct Screen : Display {
-    Pixels pixels = Pixels(screen.Area());
-    void Present(const Rect&, const Surface&) override
-    {
-    }
-    bool presented() const override
-    {
-        return true;
-    }
-};
 
 int main()
 {
-    Screen display;
-    auto surface  = Surface::FromBytes(display.pixels.data(), 1280, 720, 2560, PixelFormat::kRgb565);
-    auto renderer = std::make_unique<Renderer>(display, surface);
+    TestScreen display;
     Popup popup;
     Notices notices;
     auto draw = [&] {
-        return renderer->frame(
+        return display.renderer->frame(
             [&](auto& c) { return c.Clear(1, Color::FromHex(0x123456)) && popup.draw(c, 10) && notices.draw(c); });
     };
     uint32_t now = 0xffffff00u;

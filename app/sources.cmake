@@ -2,7 +2,8 @@ set(TAB5_UI_SRCS
     ui/core/boot.cpp
     ui/core/runtime.cpp
     ui/widgets/overlay.cpp
-    ui/home/home.cpp
+    ui/home/presenter.cpp
+    ui/home/view.cpp
     ui/home/switches.cpp
     ui/panels/panel.cpp
     ui/panels/audio/microphone.cpp

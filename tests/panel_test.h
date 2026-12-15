@@ -1,5 +1,5 @@
 #pragma once
-#include <ui/home/home.h>
+#include <ui/home/presenter.h>
 #include <ui/core/renderer.h>
 #include <audio/tones.h>
 #include <algorithm>
@@ -68,7 +68,7 @@ struct Replay final : ui::Display {
     std::vector<uint16_t> strip   = std::vector<uint16_t>(1280 * 32);
     std::unique_ptr<ui::Renderer> strips;
     uint32_t peak = 0;
-    ui::Home home;
+    ui::HomePresenter home;
     uint32_t now     = 0;
     std::time_t wall = 1797300516;
     const char* prefix;

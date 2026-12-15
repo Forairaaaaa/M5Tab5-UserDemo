@@ -1,5 +1,5 @@
 #include "runtime.h"
-#include <ui/home/home.h>
+#include <ui/home/presenter.h>
 #include <assets/images.h>
 #include <diagnostics.h>
 
@@ -34,7 +34,7 @@ bool Runtime::update()
         const auto result = boot_.update(now, devices_);
         if (result == Boot::Result::Finished) {
             devices_.setSpeakerVolume(60);
-            home_ = std::make_unique<Home>(devices_);
+            home_ = std::make_unique<HomePresenter>(devices_);
             renderer_.invalidate();
             redraw_ = true;
         } else if (result == Boot::Result::Redraw) {

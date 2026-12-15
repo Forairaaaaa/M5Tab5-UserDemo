@@ -1,21 +1,19 @@
-#include "home.h"
-#include <ui/widgets/text.h>
-#include <ui/widgets/theme.h>
+#include "presenter.h"
 #include <audio/tones.h>
 
 namespace ui {
-using namespace mcui::render;
+using enum HomeView::Control;
 
-void Home::readSwitches(uint32_t now)
+void HomePresenter::readSwitches(uint32_t now)
 {
-    charge_enabled_   = devices_.getChargeEnable();
-    quick_charge_     = devices_.getChargeQcEnable();
-    ext_5v_           = devices_.getExt5vEnable();
-    usb_5v_           = devices_.getUsb5vEnable();
-    external_antenna_ = devices_.getExtAntennaEnable();
-    ext_port1_        = TAB5_BOARD_TAB5X && devices_.getExtPort1PowerEnable();
-    usb_c_            = devices_.usbCDetect();
-    const auto detect = [&](bool& last, bool present, const char* name) {
+    state_.charge_enabled   = devices_.getChargeEnable();
+    state_.quick_charge     = devices_.getChargeQcEnable();
+    state_.ext_5v           = devices_.getExt5vEnable();
+    state_.usb_5v           = devices_.getUsb5vEnable();
+    state_.external_antenna = devices_.getExtAntennaEnable();
+    state_.ext_port1        = TAB5_BOARD_TAB5X && devices_.getExtPort1PowerEnable();
+    state_.usb_c            = devices_.usbCDetect();
+    const auto detect       = [&](bool& last, bool present, const char* name) {
         if (!initial_ && last != present) {
             notices_.show(std::string(name) + (present ? " connected" : " disconnected"), now);
             if (present)
@@ -25,11 +23,11 @@ void Home::readSwitches(uint32_t now)
         }
         last = present;
     };
-    detect(usb_a_, devices_.usbADetect(), "USB-A");
-    detect(headphone_, devices_.headPhoneDetect(), "Headphone");
+    detect(state_.usb_a, devices_.usbADetect(), "USB-A");
+    detect(state_.headphone, devices_.headPhoneDetect(), "Headphone");
 }
 
-void Home::toggle(Control control, uint32_t now)
+void HomePresenter::toggle(Control control, uint32_t now)
 {
     using Board = hal::HalBase;
     audio::play_random_tone();
@@ -61,7 +59,7 @@ void Home::toggle(Control control, uint32_t now)
                 devices_.getExtAntennaEnable() ? "Switched to external antenna" : "Switched to internal antenna", now);
             [[fallthrough]];
         case Wifi:
-            wifi_.open({centered(-309, -187, 60, 60), centered(34, -70, 602, 332), 0x483333, 0, true, false}, now);
+            state_.wifi.open(HomeView::wifi_style, now);
             break;
         default:
             return;
@@ -69,30 +67,4 @@ void Home::toggle(Control control, uint32_t now)
     readSwitches(now);
 }
 
-bool Home::drawWifi(Canvas& c) const
-{
-    if (!wifi_.draw(c, 100)) return false;
-    if (wifi_.state() == Popup::Closed || wifi_.state() == Popup::Closing) return true;
-    const auto box = wifi_.bounds();
-    if (!c.PushClip({int16_t(box.x + 1), int16_t(box.y + 1), int16_t(box.width - 2), int16_t(box.height - 2)}))
-        return false;
-    const int x      = box.x + box.width / 2;
-    const int y      = box.y + box.height / 2;
-    const auto field = Color::FromHex(0x725151);
-    bool ok          = label(c, 102, box.x + 33, y - 80, "Connect to:", Montserrat24, 0xffffff, Align::Left);
-    ok &= label(c, 103, box.x + 33, y, "And open url:", Montserrat24, 0xffffff, Align::Left);
-    ok &= c.RoundRect(104, {int16_t(x - 103), int16_t(y - 105), 379, 51}, 22, field);
-    ok &= c.RoundRect(105, {int16_t(x - 64), int16_t(y - 25), 336, 51}, 22, field);
-    ok &= c.RoundRect(106, {int16_t(x - 274), int16_t(y + 58), 547, 77}, 22, Color::FromHex(0x5a4141));
-    ok &= label(c, 107, x + 87, y - 80, TAB5_BOARD_WIFI_AP_SSID, Montserrat24, 0xffffff);
-    ok &= label(c, 108, x + 105, y, "http://192.168.4.1", Montserrat24, 0xffffff);
-    if (external_antenna_) {
-        ok &= label(c, 109, x, y + 83, "Using external antenna", theme::body, 0xffffff);
-        ok &= label(c, 110, x, y + 109, "please make sure it's connected.", theme::body, 0xffffff);
-    } else {
-        ok &= label(c, 109, x, y + 96, "Using internal antenna.", theme::body, 0xffffff);
-    }
-    c.PopClip();
-    return ok;
-}
 }  // namespace ui

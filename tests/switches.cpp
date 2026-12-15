@@ -1,13 +1,11 @@
-#include <ui/home/home.h>
-#include <ui/core/renderer.h>
+#include <ui/home/presenter.h>
+#include "screen.h"
 #include <audio/tones.h>
-#include <algorithm>
 #include <cstdio>
-#include <memory>
+#include <cstdlib>
 #include <vector>
 
 using namespace mcui::render;
-using Pixels = std::vector<uint16_t>;
 static int tones;
 static std::vector<int> melody;
 
@@ -25,26 +23,6 @@ void audio::play_melody(const std::vector<int>& notes, double)
 {
     melody.insert(melody.end(), notes.begin(), notes.end());
 }
-
-struct Screen : ui::Display {
-    Pixels pixels = Pixels(ui::screen.Area());
-    void Present(const Rect&, const Surface&) override
-    {
-    }
-    bool presented() const override
-    {
-        return true;
-    }
-    Pixels region(Rect box)
-    {
-        Pixels image;
-        for (int row = box.y; row < box.Bottom(); ++row) {
-            const auto first = pixels.begin() + row * 1280 + box.x;
-            image.insert(image.end(), first, first + box.width);
-        }
-        return image;
-    }
-};
 
 struct Board : hal::HalBase {
     bool charge = true, quick = false, ext = true, usb = true, port = false, antenna = false;
@@ -143,15 +121,13 @@ int main(int argc, char** argv)
     Board board;
     board.powerMonitorData.busVoltage   = 7.86f;
     board.powerMonitorData.shuntCurrent = -0.48f;
-    ui::Home home(board);
-    Screen screen;
-    auto surface  = Surface::FromBytes(screen.pixels.data(), 1280, 720, 2560, PixelFormat::kRgb565);
-    auto renderer = std::make_unique<ui::Renderer>(screen, surface);
-    uint32_t now  = 0;
-    auto advance  = [&](unsigned delta) {
+    ui::HomePresenter home(board);
+    TestScreen screen;
+    uint32_t now = 0;
+    auto advance = [&](unsigned delta) {
         now += delta;
         home.update(now, 1797300516);
-        if (!renderer->frame([&](auto& c) { return home.draw(c); })) std::abort();
+        if (!screen.renderer->frame([&](auto& c) { return home.draw(c); })) std::abort();
     };
     auto tap = [&](int16_t x, int16_t y) {
         home.input({hal::Input::Down, now, x, y});

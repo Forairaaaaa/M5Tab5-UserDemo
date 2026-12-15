@@ -8,7 +8,7 @@
 
 namespace ui {
 
-class Home;
+class HomePresenter;
 
 // The platform owns the devices, input source and renderer for the entire session.
 class Runtime {
@@ -29,7 +29,7 @@ private:
     hal::InputSource& input_;
     Renderer& renderer_;
     Boot boot_;
-    std::unique_ptr<Home> home_;
+    std::unique_ptr<HomePresenter> home_;
     render::Point cursor_{};
     bool cursor_visible_ = false;
     bool redraw_         = true;

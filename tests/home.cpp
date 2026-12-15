@@ -1,4 +1,4 @@
-#include <ui/home/home.h>
+#include <ui/home/presenter.h>
 #include <ui/widgets/theme.h>
 #include <algorithm>
 #include <audio/tones.h>
@@ -101,11 +101,11 @@ static bool instruments(ui::Renderer& renderer, const ui::render::Surface& scree
     const Rect light{1195, 446, 85, 43}, volume{1216, 589, 64, 36}, ic{1105, 424, 175, 20};
     const Rect clock{912, 99, 130, 25}, date{912, 126, 130, 25}, temperature{598, 430, 32, 24};
     const Rect arrow{916, 69, 22, 23}, voltage{749, 12, 91, 27}, current{749, 44, 91, 27};
-    const auto draw = [&](ui::Home& page) { return renderer.frame([&](auto& c) { return page.draw(c); }); };
+    const auto draw = [&](ui::HomePresenter& page) { return renderer.frame([&](auto& c) { return page.draw(c); }); };
     std::vector<uint16_t> lastIc, fullLight, fullVolume;
     for (const char* model : {"ILI9881C", "ST7121", "ST7123"}) {
         board.ic = model;
-        ui::Home page(board);
+        ui::HomePresenter page(board);
         if (!page.update(0, wall) || !draw(page) || capture(ic) == lastIc) return false;
         lastIc = capture(ic);
         if (!fullLight.empty() && (capture(light) != fullLight || capture(volume) != fullVolume)) return false;
@@ -117,7 +117,7 @@ static bool instruments(ui::Renderer& renderer, const ui::render::Surface& scree
             return false;
     }
     board.samples = board.temperature_reads = board.imu_reads = 0;
-    ui::Home page(board);
+    ui::HomePresenter page(board);
     const uint32_t begin = 0xffffff00U;
     auto step            = [&](uint32_t ms) { return page.update(begin + ms, wall + 1) && draw(page); };
     if (!page.update(begin, wall) || !draw(page)) return false;
@@ -172,7 +172,7 @@ static int exercise(const char* path)
     Devices devices;
     devices.powerMonitorData.busVoltage   = 7.86f;
     devices.powerMonitorData.shuntCurrent = -0.48f;
-    ui::Home home(devices);
+    ui::HomePresenter home(devices);
     auto draw = [&] { return renderer->frame([&](auto& canvas) { return home.draw(canvas); }); };
     auto pump = [&]() {
         hal::Input event{};
@@ -229,7 +229,7 @@ static int exercise(const char* path)
     if (!draw()) return 16;
     const auto actual = display.surface();
     const std::vector<uint16_t> pixels(actual.pixels, actual.pixels + ui::screen.Area());
-    ui::Home readback(devices);
+    ui::HomePresenter readback(devices);
     readback.update(0, wall);
     renderer->invalidate();
     if (!renderer->frame([&](auto& canvas) { return readback.draw(canvas); }) ||
@@ -237,7 +237,7 @@ static int exercise(const char* path)
         return 17;
     for (const char* ic : {"ST7121", "ST7123"}) {
         devices.ic = ic;
-        ui::Home alternate(devices);
+        ui::HomePresenter alternate(devices);
         alternate.update(0, wall);
         if (!renderer->frame([&](auto& canvas) { return alternate.draw(canvas); })) return 18;
     }
