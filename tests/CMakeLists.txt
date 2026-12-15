@@ -44,6 +44,7 @@ foreach(board IN ITEMS tab5 tab5x)
         "${root}/app/ui/i2c.cpp"
         "${root}/app/ui/gpio.cpp"
         "${root}/app/ui/serial.cpp"
+        "${root}/app/ui/mic.cpp"
         "${root}/app/ui/panel.cpp"
         "${root}/app/ui/rtc.cpp"
         "${root}/platforms/desktop/sdl_display.cpp")
@@ -63,7 +64,7 @@ foreach(board IN ITEMS tab5 tab5x)
     target_link_libraries(services_${board}_test PRIVATE services_${board} mooncake)
     add_test(NAME services_${board} COMMAND services_${board}_test)
     set_tests_properties(services_${board} PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")
-    foreach(panel IN ITEMS power sd i2c gpio serial rtc)
+    foreach(panel IN ITEMS power sd i2c gpio serial mic rtc)
         add_executable(${panel}_${board} ${panel}.cpp)
         target_link_libraries(${panel}_${board} PRIVATE desktop_${board})
         add_test(NAME ${panel}_${board} COMMAND ${panel}_${board})

@@ -41,6 +41,8 @@ private:
         I2c,
         Gpio,
         Serial,
+        Mic,
+        Headphone,
         ControlCount
     };
     struct Readout {

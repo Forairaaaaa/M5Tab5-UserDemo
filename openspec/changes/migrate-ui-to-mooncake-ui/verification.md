@@ -238,3 +238,9 @@ CTest `overlay` 从毫秒回绕前开始，检查窗口中间尺寸、快速重�
 基于 `dff31a3`。`serial_tab5`、`serial_tab5x` 检查单次点击只发送一次 `Hello M5Stack!` 及 LF，CRLF 收到的文字和同一条回显一致。连续 35 行能上下滚动。按设备接收队列方式保留最近 4096 字符，验证第 4097 字符、超长连续换行和关闭重开。端口、波特率、正文和发送键对照基准。28 项 Release 通过。
 
 [tab5 rs485](previews/tab5-rs485.webp) · [tab5x rs485](previews/tab5x-rs485.webp)
+
+## 7.7 · 麦克风和耳机
+
+基于 `8df7fbf`。`mic_tab5`、`mic_tab5x` 注入不同的四路数据和不完整帧，读回波形像素，双麦对应 0 / 2，耳机对应 3。验证录音与回放禁重入、离开后不再采样、重新打开仍反映设备状态、耳机插拔和恢复录音。两版 30 项 Release 通过。原版 512 点历史按图表有效宽度绘制，曲线抗锯齿略有差异。真实录放时长和硬件通道由 8.5 验证。
+
+[tab5 microphone](previews/tab5-microphone.webp) · [tab5x microphone](previews/tab5x-microphone.webp) · [tab5 headphone](previews/tab5-headphone.webp) · [tab5x headphone](previews/tab5x-headphone.webp)
