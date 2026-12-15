@@ -66,3 +66,8 @@ target_include_directories(camera PRIVATE "${root}/app")
 target_link_libraries(camera PRIVATE Threads::Threads)
 add_test(NAME camera COMMAND camera)
 set_tests_properties(camera PROPERTIES TIMEOUT 15)
+
+add_executable(scanout scanout.cpp)
+target_include_directories(scanout PRIVATE "${root}/platforms/tab5/main")
+target_link_libraries(scanout PRIVATE assets_tab5)
+add_test(NAME scanout COMMAND scanout)
