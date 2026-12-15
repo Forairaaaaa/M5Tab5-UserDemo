@@ -1,27 +1,27 @@
-set(APP_LAYER_SRCS
-    app.cpp
-    apps/app_launcher/app_launcher.cpp
-    apps/app_launcher/view/panel_camera.cpp
-    apps/app_launcher/view/panel_com_monitor.cpp
-    apps/app_launcher/view/panel_dual_mic.cpp
-    apps/app_launcher/view/panel_gpio.cpp
-    apps/app_launcher/view/panel_headphone.cpp
-    apps/app_launcher/view/panel_i2c_scan.cpp
-    apps/app_launcher/view/panel_imu.cpp
-    apps/app_launcher/view/panel_lcd_backlight.cpp
-    apps/app_launcher/view/panel_music.cpp
-    apps/app_launcher/view/panel_power.cpp
-    apps/app_launcher/view/panel_power_monitor.cpp
-    apps/app_launcher/view/panel_rtc.cpp
-    apps/app_launcher/view/panel_sd_card.cpp
-    apps/app_launcher/view/panel_spk_volume.cpp
-    apps/app_launcher/view/panel_switches.cpp
-    apps/app_launcher/view/view.cpp
-    apps/app_startup_anim/app_startup_anim.cpp
-    apps/app_template/app_template.cpp
-    apps/utils/audio/audio.cpp
-    apps/utils/ui/toast.cpp
-    apps/utils/ui/window.cpp
-    hal/hal.cpp
+set(TAB5_UI_SRCS
+    ui/gpio.cpp
+    ui/home.cpp
+    ui/i2c.cpp
+    ui/mic.cpp
+    ui/music.cpp
+    ui/overlay.cpp
+    ui/panel.cpp
+    ui/power.cpp
+    ui/preview.cpp
+    ui/rtc.cpp
+    ui/sd.cpp
+    ui/serial.cpp
+    ui/switches.cpp
 )
-list(TRANSFORM APP_LAYER_SRCS PREPEND "${CMAKE_CURRENT_LIST_DIR}/")
+set(TAB5_SERVICE_SRCS
+    apps/utils/audio/audio.cpp
+    hal/hal.cpp
+    # Generated application sources
+)
+list(TRANSFORM TAB5_UI_SRCS PREPEND "${CMAKE_CURRENT_LIST_DIR}/")
+list(TRANSFORM TAB5_SERVICE_SRCS PREPEND "${CMAKE_CURRENT_LIST_DIR}/")
+set(APP_LAYER_SRCS
+    ${TAB5_UI_SRCS}
+    ${TAB5_SERVICE_SRCS}
+    "${CMAKE_CURRENT_LIST_DIR}/ui/runtime.cpp"
+)

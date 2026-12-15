@@ -7,6 +7,19 @@
 
 class ClockedDesktop final : public HalDesktop {
 public:
+    bool camera = false;
+    void startCameraCapture() override
+    {
+        camera = true;
+    }
+    void stopCameraCapture() override
+    {
+        camera = false;
+    }
+    bool isCameraCapturing() override
+    {
+        return camera;
+    }
     uint32_t tick = 0xfffffff0u;
     uint32_t millis() override
     {
@@ -54,6 +67,20 @@ static int exercise()
     board.uartMonitorSend("Hello M5Stack!");
     audio::play_tone_from_midi(88);
     if (!SDL_WasInit(SDL_INIT_AUDIO)) return 10;
+    // Interrupt an active peripheral through the same SDL close path as the application.
+    for (auto type : {SDL_MOUSEBUTTONDOWN, SDL_MOUSEBUTTONUP}) {
+        SDL_Event click{};
+        click.type          = type;
+        click.button.button = SDL_BUTTON_LEFT;
+        click.button.x      = 1238;
+        click.button.y      = 370;
+        SDL_PushEvent(&click);
+    }
+    for (int i = 0; i < 40 && !board.camera; i++) {
+        board.tick += 40;
+        if (!app.update()) return 13;
+    }
+    if (!board.camera) return 14;
     SDL_Event event{};
     event.type = SDL_QUIT;
     SDL_PushEvent(&event);
@@ -64,6 +91,7 @@ int main()
 {
     for (int i = 0; i < 2; ++i) {
         const auto result = exercise();
+        if (!result && static_cast<ClockedDesktop*>(GetHAL())->camera) return 15;
         hal::Destroy();
         if (result) return result;
         if (hal::Check() || SDL_WasInit(SDL_INIT_VIDEO | SDL_INIT_AUDIO)) return 12;

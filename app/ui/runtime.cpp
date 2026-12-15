@@ -2,6 +2,7 @@
 #include "home.h"
 #include "text.h"
 #include "theme.h"
+#include <apps/app_installer.h>
 #include <assets/images.h>
 #include <diagnostics.h>
 #include <mooncake_ui/core/animator.h>
@@ -175,6 +176,7 @@ bool Runtime::update()
         apps_.uninstallApp(startup_id_);
         startup_ = nullptr;
         apps_.installApp(std::make_unique<Launcher>(*this));
+        install_user_apps(apps_);
         return true;
     }
     if (redraw_ && (startup_ || home_)) {

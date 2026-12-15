@@ -8,6 +8,7 @@ set(MY_HAL_SRCS
     hal/components/hal_usb.cpp
     hal/components/hal_wifi.cpp
     hal/hal_esp32.cpp
+    display/dsi_display.cpp
     input/device.cpp
     hal/utils/rx8130/rx8130.cpp
 )

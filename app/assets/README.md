@@ -53,7 +53,6 @@ The standalone `fonts` test accepts an optional output path for a 960 × 432
 RGB565 preview. It uses only compiled glyphs, including for the long file name
 and serial log samples.
 
-For an interactive SDL2 preview of the migrated boot, launcher readouts,
-brightness and volume controls, run `build/tests/runtime_tab5x --preview`
-or `build/tests/runtime_tab5 --preview`. The preview uses a simulated board.
-No network is started and no system volume is changed.
+For the interactive SDL2 demo, follow the [desktop build instructions](../../README.md#desktop-build).
+Both layouts use the same compiled bitmap fonts, including the calendar,
+file browser and serial monitor.

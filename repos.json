@@ -8,15 +8,5 @@
         "url": "https://github.com/Forairaaaaa/mooncake-ui.git",
         "path": "dependencies/mooncake-ui",
         "commit": "38d4fe32c47649fe7b9d2b7941e51c7337fb7708"
-    },
-    {
-        "url": "https://github.com/lvgl/lvgl.git",
-        "path": "dependencies/lvgl",
-        "commit": "85aa60d18b3d5e5588d7b247abf90198f07c8a63"
-    },
-    {
-        "url": "https://github.com/Forairaaaaa/smooth_ui_toolkit.git",
-        "path": "dependencies/smooth_ui_toolkit",
-        "commit": "3cfe6a373edee2e325b8490491f921ecc71b29e6"
     }
 ]

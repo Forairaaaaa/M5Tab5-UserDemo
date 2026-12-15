@@ -36,7 +36,7 @@ def checkInputValid(input):
     # 检查字符是否有效
     if input == "":
         return False
-    if not re.match("^[a-zA-Z_\s]+$", input):
+    if not re.match(r"^[a-zA-Z_\s]+$", input):
         return False
     if input == "template":
         return False
@@ -157,7 +157,15 @@ def installApp(appName):
     # 添加应用安装语句
     app_install_tag = "/* Install app locator (Don't remove) */"
     content_app_install_cb_file = content_app_install_cb_file.replace(
-        app_install_tag, "mooncake::GetMooncake().installApp(std::make_unique<{}>());\n    {}".format(appName, app_install_tag))
+        app_install_tag, "manager.installApp(std::make_unique<{}>());\n    {}".format(appName, app_install_tag))
+
+    sources = os.path.join(script_directory, "..", "sources.cmake")
+    with open(sources, encoding="utf-8") as source_file:
+        source_list = source_file.read()
+    marker = "    # Generated application sources"
+    entry = "    apps/{0}/{0}.cpp".format(toSnakeCase(appName))
+    with open(sources, "w", encoding="utf-8") as source_file:
+        source_file.write(source_list.replace(marker, entry + "\n" + marker))
 
     # 写入应用安装回调
     app_install_cb_file = open(script_directory + "app_installer.h", mode='w+')

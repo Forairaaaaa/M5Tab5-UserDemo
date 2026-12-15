@@ -256,3 +256,7 @@ CTest `overlay` 从毫秒回绕前开始，检查窗口中间尺寸、快速重�
 基于 `cde28ba`。`preview_tab5`、`preview_tab5x` 验证展开时取消、首帧前关闭、延迟停止、重复点击、故障、重开与无残影。原版画布继承图像的默认居中对齐，按源 (260,140) 到 (1019,579) 的两个角标记核对小窗，按对角标记核对全屏。往返只启动一次，八次交替写入两槽均能看到新序号的内容。34 项 Release 和 Debug 内存检查通过。实拍方向、PPA 并发和内存留待 5.3 与 8.6。
 
 [tab5 camera_opening](previews/tab5-camera_opening.webp) · [tab5x camera_opening](previews/tab5x-camera_opening.webp)
+
+## 3.2 · 两平台共用启动和主页入口
+
+基于 `6a5b8a6` 切换正式目标。桌面与真机共用 `app/sources.cmake` 和 `ui::Runtime`，显示与输入分别由 SDL2 和板上 DSI、触屏、HID 实现。两种桌面程序在含旧依赖的工作区使用 Release 构建，SDL dummy 视频、音频运行 5 秒，均记录音量 80 和 60，向各自进程发送 SIGTERM 转为 SDL 退出，返回值均为 0。34 项 Release 回放验证开机、主页和相机窗口内退出，重复建立和释放 SDL、音频和应用状态。临时目录运行应用生成器生成 Demo Check，链接产物含 `AppDemoCheck` 各生命周期方法。

@@ -3,6 +3,8 @@ project(tab5_tests LANGUAGES CXX)
 enable_testing()
 
 set(root "${CMAKE_CURRENT_SOURCE_DIR}/..")
+set(MCUI_ENABLE_KIT OFF)
+include("${root}/app/sources.cmake")
 add_subdirectory("${root}/dependencies/mooncake-ui" mcui)
 include("${root}/app/assets/images.cmake")
 
@@ -36,28 +38,15 @@ find_package(SDL2 REQUIRED)
 include("${root}/app/mooncake.cmake")
 foreach(board IN ITEMS tab5 tab5x)
     add_library(desktop_${board} STATIC
-        "${root}/app/ui/home.cpp"
-        "${root}/app/ui/overlay.cpp"
-        "${root}/app/ui/switches.cpp"
-        "${root}/app/ui/power.cpp"
-        "${root}/app/ui/sd.cpp"
-        "${root}/app/ui/i2c.cpp"
-        "${root}/app/ui/gpio.cpp"
-        "${root}/app/ui/serial.cpp"
-        "${root}/app/ui/mic.cpp"
-        "${root}/app/ui/music.cpp"
-        "${root}/app/ui/preview.cpp"
-        "${root}/app/ui/panel.cpp"
-        "${root}/app/ui/rtc.cpp"
+        ${TAB5_UI_SRCS}
         "${root}/platforms/desktop/sdl_display.cpp")
     target_include_directories(desktop_${board} PUBLIC "${root}/platforms/desktop")
     target_link_libraries(desktop_${board} PUBLIC assets_${board} mcui::core SDL2::SDL2)
     add_library(services_${board} OBJECT
-        "${root}/app/hal/hal.cpp"
-        "${root}/app/apps/utils/audio/audio.cpp"
+        ${TAB5_SERVICE_SRCS}
         "${root}/platforms/desktop/hal/hal_desktop.cpp"
         "${root}/platforms/desktop/hal/components/hal_audio.cpp")
-    target_link_libraries(services_${board} PUBLIC desktop_${board})
+    target_link_libraries(services_${board} PUBLIC desktop_${board} mooncake)
     add_executable(runtime_${board} runtime.cpp "${root}/app/ui/runtime.cpp")
     target_include_directories(runtime_${board} PRIVATE "${root}/platforms/tab5/main")
     target_link_libraries(runtime_${board} PRIVATE services_${board} mooncake)

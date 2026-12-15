@@ -15,9 +15,15 @@ clean checkouts at those commits. A different commit, local changes or a
 non-Git directory stop setup without overwriting that directory. Move the
 conflicting checkout aside before retrying if you want a fresh copy.
 
-During the UI migration, MooncakeUI is pinned for development. The running
-demo still uses LVGL and Smooth UI Toolkit. Both builds select dependencies
-explicitly, so unrelated folders left in `dependencies/` stay out of the build.
+Mooncake v2.1.0 manages application lifecycles. MooncakeUI provides rendering,
+hit testing and animation on both platforms. Only these two checkouts in
+`dependencies/` participate in the build.
+
+When upgrading a previous checkout, keep your existing SDK. Move any
+conflicting pinned checkout aside and rerun the script. Use a fresh CMake
+build directory and a fresh firmware configuration for each board. Back up
+any custom board settings first. Other old dependency folders can stay in
+place.
 
 ## Desktop Build
 
@@ -46,7 +52,18 @@ cmake --build build/tab5 --target app_desktop_build -j8
 ./build/tab5/desktop/app_desktop_build
 ```
 
-See the [asset notes](app/assets/README.md) for the standalone renderer tests.
+The desktop simulates device commands and uses the process clock for RTC
+settings. Audio, camera hardware and power management need device verification.
+
+Run the headless interaction tests for both layouts with the same dependencies.
+
+```bash
+cmake -S tests -B build/tests -DCMAKE_BUILD_TYPE=Release
+cmake --build build/tests -j8
+ctest --test-dir build/tests --output-on-failure
+```
+
+See the [asset notes](app/assets/README.md) for image and font generation.
 
 ## IDF Build
 
@@ -56,7 +73,7 @@ Use ESP-IDF **v5.5.5** with the two patches below, and that SDK's own Python
 environment and toolchain. Load the SDK environment before configuring or building.
 
 The component versions are pinned to the existing dependency set, including
-`esp_video 2.5.0`, `esp_ipa 2.4.0`, `esp_cam_sensor 2.6.0`, and `esp_lvgl_port 2.8.0`.
+`esp_video 2.5.0`, `esp_ipa 2.4.0` and `esp_cam_sensor 2.6.0`.
 ESP-IDF 6.x is not supported: with the pinned IPA component, camera initialization
 on P4 revisions below 3.0 may panic with an illegal instruction
 ([esp-video-components issue #99](https://github.com/espressif/esp-video-components/issues/99)).
@@ -68,7 +85,7 @@ that are not included in v5.5.5. The bundled files are the unmodified upstream p
 
 - [PPA rotation patch](patches/esp-idf-e106b16-ppa-rotation.patch), from
   [commit e106b16](https://github.com/espressif/esp-idf/commit/e106b16b9adf5af60785a3ee8032cf6e877edfe4).
-  Required with `CONFIG_LVGL_PORT_ENABLE_PPA=y`. It corrects the DIG-734
+  The DSI output path uses PPA for rotation. This patch corrects the DIG-734
   workaround's width/height calculations for 90/270-degree rotation, preventing
   affected PPA transfers from missing the completion interrupt and leaving the UI
   frozen while waiting for the transfer to finish.
@@ -150,16 +167,22 @@ MIPI DSI PHY reference clock from this revision configuration automatically.
 The configuration is saved in the project's `sdkconfig`. The defaults use Size
 (`-Os`) optimization.
 
-The desktop and firmware use the dark theme and Montserrat 22. Firmware
-uses the C library allocator so large panels and SD card listings can
-grow beyond LVGL's default 64 KiB pool. If reusing an older `sdkconfig`,
-check these settings in menuconfig. Enabling the font alone does not
-select it as the default.
+The [shared theme](app/ui/theme.h) provides dark surfaces and Montserrat 22.
+Images and bitmap fonts are compiled into the application. The display
+uses RGB565 strips and a separate pair of transfer buffers. Keep the main
+task stack at the project default of 24 KiB when moving custom settings
+into a fresh configuration.
 
-```ini
-CONFIG_LV_THEME_DEFAULT_DARK=y
-CONFIG_LV_FONT_DEFAULT_MONTSERRAT_22=y
-CONFIG_LV_USE_CLIB_MALLOC=y
+For separate build trees, run the following from `platforms/tab5` in a
+fresh checkout. The Tab5 setup creates a small defaults file under
+the build directory.
+
+```bash
+mkdir -p build/config
+idf.py -B build/tab5x -D SDKCONFIG="$PWD/build/config/tab5x.sdkconfig" build
+printf '%s\n' 'CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y' > build/config/tab5.defaults
+idf.py -B build/tab5 -D SDKCONFIG="$PWD/build/config/tab5.sdkconfig" \
+  -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;$PWD/build/config/tab5.defaults" build
 ```
 
 #### ESP32-C6 Coprocessor
@@ -175,15 +198,13 @@ matching ESP-Hosted slave firmware to clear it. The merged image for the C6
 
 This project references the following open-source libraries and resources:
 
-- https://github.com/lvgl/lvgl
 - https://www.heroui.com
-- https://github.com/Forairaaaaa/smooth_ui_toolkit
 - https://github.com/Forairaaaaa/mooncake
+- https://github.com/Forairaaaaa/mooncake-ui
 - https://github.com/alexreinert/piVCCU/blob/master/kernel/rtc-rx8130.c
 - https://components.espressif.com/components/espressif/esp_cam_sensor
 - https://components.espressif.com/components/espressif/esp_ipa
 - https://components.espressif.com/components/espressif/esp_sccb_intf
 - https://components.espressif.com/components/espressif/esp_video
-- https://components.espressif.com/components/espressif/esp_lvgl_port
 - https://github.com/jarzebski/Arduino-INA226
 - https://github.com/boschsensortec/BMI270_SensorAPI
