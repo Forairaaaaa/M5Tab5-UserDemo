@@ -23,25 +23,30 @@ explicitly, so unrelated folders left in `dependencies/` stay out of the build.
 
 #### Tool Chains
 
-```bash
-sudo apt install build-essential cmake libsdl2-dev
-```
-
-#### Build
+Use CMake 3.21 or later, a C++20 compiler, Python 3 and SDL2.
 
 ```bash
-mkdir build && cd build
+sudo apt install build-essential cmake libsdl2-dev python3
+```
+
+#### Build and run
+
+From the repository root, build the default Tab5X layout or select Tab5.
+Each executable stays in its own build directory.
+
+```bash
+cmake -S . -B build/tab5x
+cmake --build build/tab5x --target app_desktop_build -j8
+./build/tab5x/desktop/app_desktop_build
 ```
 
 ```bash
-cmake .. && make -j8
+cmake -S . -B build/tab5 -DTAB5_BOARD_TAB5X=OFF
+cmake --build build/tab5 --target app_desktop_build -j8
+./build/tab5/desktop/app_desktop_build
 ```
 
-#### Run
-
-```bash
-./desktop/app_desktop_build
-```
+See the [asset notes](app/assets/README.md) for the standalone renderer tests.
 
 ## IDF Build
 

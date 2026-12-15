@@ -1,13 +1,14 @@
-file(GLOB_RECURSE APP_LAYER_SRCS
-    ../../../app/*.c
-    ../../../app/*.cc
-    ../../../app/*.cpp
-)
-
-file(GLOB_RECURSE MY_HAL_SRCS
-    ./hal/*.c
-    ./hal/*.cc
-    ./hal/*.cpp
+include("${CMAKE_CURRENT_LIST_DIR}/../../../app/sources.cmake")
+set(MY_HAL_SRCS
+    hal/components/hal_audio.cpp
+    hal/components/hal_camera.cpp
+    hal/components/hal_imu.cpp
+    hal/components/hal_power.cpp
+    hal/components/hal_rs485.cpp
+    hal/components/hal_usb.cpp
+    hal/components/hal_wifi.cpp
+    hal/hal_esp32.cpp
+    hal/utils/rx8130/rx8130.cpp
 )
 
 idf_component_register(
@@ -19,9 +20,11 @@ idf_component_register(
         "../audio/shutdown_sfx.mp3"
 )
 
+target_compile_features(${COMPONENT_LIB} PRIVATE cxx_std_20)
+
 # Board variant for the app layer (see app/hal/board_variant.h). ESP32-P4 rev < 3.0 means Tab5,
 # rev >= 3.0 means Tab5X; the chip revision range in menuconfig is the single source of truth.
-include(../../../app/assets/images.cmake)
+include("${CMAKE_CURRENT_LIST_DIR}/../../../app/assets/images.cmake")
 if(CONFIG_ESP32P4_SELECTS_REV_LESS_V3)
     tab5_embed_images(${COMPONENT_LIB} OFF)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE TAB5_BOARD_TAB5X=0)
