@@ -6,6 +6,7 @@
 #pragma once
 #include <hal/hal.h>
 #include <ina226.hpp>
+#include <bsp/display.h>
 #include "utils/rx8130/rx8130.h"
 
 class HalEsp32 : public hal::HalBase {
@@ -16,6 +17,10 @@ public:
     }
 
     void init() override;
+    const bsp_lcd_handles_t& lcd() const
+    {
+        return _lcd;
+    }
 
     void delay(uint32_t ms) override;
     uint32_t millis() override;
@@ -97,6 +102,7 @@ private:
     void imu_init();
     void update_system_time();
 
+    bsp_lcd_handles_t _lcd{};
     uint8_t _current_lcd_brightness = 100;
     bool _charge_qc_enable          = false;
     bool _charge_enable             = true;
