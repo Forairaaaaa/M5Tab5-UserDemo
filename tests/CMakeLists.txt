@@ -37,7 +37,7 @@ add_test(NAME renderer COMMAND renderer)
 find_package(SDL2 REQUIRED)
 foreach(board IN ITEMS tab5 tab5x)
     add_library(desktop_${board} STATIC
-        ${TAB5_UI_SRCS}
+        ${TAB5_APP_SRCS}
         "${root}/platforms/desktop/sdl_display.cpp")
     target_include_directories(desktop_${board} PUBLIC "${root}/platforms/desktop")
     target_link_libraries(desktop_${board} PUBLIC assets_${board} mcui::core SDL2::SDL2)
@@ -46,7 +46,7 @@ foreach(board IN ITEMS tab5 tab5x)
         "${root}/platforms/desktop/hal/hal_desktop.cpp"
         "${root}/platforms/desktop/hal/components/hal_audio.cpp")
     target_link_libraries(services_${board} PUBLIC desktop_${board})
-    add_executable(runtime_${board} ui/runtime.cpp)
+    add_executable(runtime_${board} app.cpp)
     target_include_directories(runtime_${board} PRIVATE "${root}/platforms/tab5/main")
     target_link_libraries(runtime_${board} PRIVATE services_${board})
     add_test(NAME runtime_${board} COMMAND runtime_${board})

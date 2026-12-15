@@ -22,25 +22,26 @@ constexpr mcui::core::SpringConfig spring(float seconds)
 }
 }  // namespace
 
-Boot::Result Boot::update(uint32_t now, hal::HalBase& devices)
+Boot::Step Boot::update(uint32_t now)
 {
     const auto elapsed = now - started_;
     const auto delta   = now - last_;
     last_              = now;
+    Step step;
     switch (phase_) {
         case Start:
             phase_   = Delay;
             started_ = now;
             tab_.SnapTo(785);
             suffix_.SnapTo(suffixX + 618);
-            return Result::Redraw;
+            return {.redraw = true};
         case Delay:
             if (elapsed >= 400) {
                 phase_   = Tab;
                 started_ = now;
                 tab_.SetTarget(tabY);
             }
-            return Result::Idle;
+            return {};
         case Tab:
             tab_.Step(delta, spring(0.6f));
             fade_ = 255 - 255 * std::min<uint32_t>(elapsed, 600) / 600;
@@ -52,21 +53,21 @@ Boot::Result Boot::update(uint32_t now, hal::HalBase& devices)
             break;
         case Suffix:
             suffix_.Step(delta, spring(0.4f));
-            if (!played_ && suffix_.value < suffixX + 8) {
-                played_ = true;
-                devices.setSpeakerVolume(80);
-                devices.playStartupSfx();
+            if (!arrived_ && suffix_.value < suffixX + 8) {
+                arrived_            = true;
+                step.suffix_arrived = true;
             }
             if (!suffix_.active) {
-                phase_   = Hold;
-                started_ = now;
-                devices.startWifiAp();
+                phase_       = Hold;
+                started_     = now;
+                step.settled = true;
             }
             break;
         case Hold:
-            return elapsed >= 1000 ? Result::Finished : Result::Idle;
+            return {.finished = elapsed >= 1000};
     }
-    return Result::Redraw;
+    step.redraw = true;
+    return step;
 }
 
 bool Boot::draw(render::Canvas& c) const

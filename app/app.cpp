@@ -1,18 +1,18 @@
-#include "runtime.h"
+#include "app.h"
 #include <ui/home/presenter.h>
 #include <assets/images.h>
 #include <diagnostics.h>
 
-namespace ui {
-Runtime::Runtime(hal::HalBase& devices, hal::InputSource& input, Renderer& renderer)
+namespace tab5 {
+App::App(hal::HalBase& devices, hal::InputSource& input, ui::Renderer& renderer)
     : devices_(devices), input_(input), renderer_(renderer)
 {
     renderer_.invalidate();
 }
 
-Runtime::~Runtime() = default;
+App::~App() = default;
 
-bool Runtime::update()
+bool App::pollInput()
 {
     hal::Input event{};
     while (input_.poll(event)) {
@@ -29,26 +29,40 @@ bool Runtime::update()
         }
     }
 
-    const auto now = devices_.millis();
-    if (!home_) {
-        const auto result = boot_.update(now, devices_);
-        if (result == Boot::Result::Finished) {
-            devices_.setSpeakerVolume(60);
-            home_ = std::make_unique<HomePresenter>(devices_);
-            renderer_.invalidate();
-            redraw_ = true;
-        } else if (result == Boot::Result::Redraw) {
-            redraw_ = true;
-        }
+    return true;
+}
+
+void App::updateBoot(uint32_t now)
+{
+    const auto step = boot_.update(now);
+    redraw_ |= step.redraw;
+    // A delayed frame can cross both animation milestones at once.
+    if (step.suffix_arrived) {
+        devices_.setSpeakerVolume(80);
+        devices_.playStartupSfx();
     }
+    if (step.settled) devices_.startWifiAp();
+    if (step.finished) {
+        devices_.setSpeakerVolume(60);
+        home_ = std::make_unique<ui::HomePresenter>(devices_);
+        renderer_.invalidate();
+        redraw_ = true;
+    }
+}
+
+bool App::update()
+{
+    if (!pollInput()) return false;
+    const auto now = devices_.millis();
+    if (!home_) updateBoot(now);
     if (home_) redraw_ |= home_->update(now, devices_.wallTime());
     if (redraw_) {
-        redraw_ = !renderer_.frame([&](render::Canvas& c) {
+        redraw_ = !renderer_.frame([&](mcui::render::Canvas& c) {
             if (!(home_ ? home_->draw(c) : boot_.draw(c))) return false;
             return !cursor_visible_ || c.BlitSurface(0xffff0001u, assets::mouse_cursor, cursor_);
         });
-        if (redraw_) APP_LOGE("ui", "Frame submission failed, scheduling a full redraw");
+        if (redraw_) APP_LOGE("app", "Frame submission failed, scheduling a full redraw");
     }
     return true;
 }
-}  // namespace ui
+}  // namespace tab5

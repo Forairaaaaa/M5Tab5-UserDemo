@@ -5,7 +5,7 @@
  */
 #include "hal/hal_desktop.h"
 #include "sdl_display.h"
-#include <ui/core/runtime.h>
+#include <app.h>
 #include <memory>
 
 int main()
@@ -15,7 +15,7 @@ int main()
     auto renderer = std::make_unique<ui::Renderer>(display, display.surface());
     hal::Inject(std::make_unique<HalDesktop>());
     {
-        ui::Runtime app(*GetHAL(), display, *renderer);
+        tab5::App app(*GetHAL(), display, *renderer);
         while (app.update()) SDL_Delay(4);
     }
     hal::Destroy();

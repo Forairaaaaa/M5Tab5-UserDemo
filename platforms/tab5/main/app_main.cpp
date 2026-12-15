@@ -7,7 +7,7 @@
 #include <display/dsi_display.h>
 #include <hal/hal_esp32.h>
 #include <input/device.h>
-#include <ui/core/runtime.h>
+#include <app.h>
 #include <esp_heap_caps.h>
 #include <esp_system.h>
 #include <freertos/FreeRTOS.h>
@@ -28,7 +28,7 @@ extern "C" void app_main(void)
         heap_caps_aligned_alloc(alignof(ui::Renderer), sizeof(ui::Renderer), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     ESP_ERROR_CHECK(storage ? ESP_OK : ESP_ERR_NO_MEM);
     auto* renderer = new (storage) ui::Renderer(display, display.surface());
-    ui::Runtime app(*hardware, tab5::input(), *renderer);
+    tab5::App app(*hardware, tab5::input(), *renderer);
     bool lit = false;
     while (app.update()) {
         if (!lit && display.presented()) {

@@ -1,4 +1,4 @@
-#include <ui/core/runtime.h>
+#include <app.h>
 #include <input/pointer.h>
 #include <algorithm>
 #include <vector>
@@ -79,7 +79,7 @@ static int exercise(bool preview, const char* output)
     auto renderer = std::make_unique<ui::Renderer>(display, display.surface());
     if (preview) {
         hal::Inject(std::make_unique<HalDesktop>());
-        ui::Runtime app(*GetHAL(), display, *renderer);
+        tab5::App app(*GetHAL(), display, *renderer);
         while (app.update()) SDL_Delay(4);
         return 0;
     }
@@ -87,10 +87,25 @@ static int exercise(bool preview, const char* output)
     auto& board    = *simulated;
     hal::Inject(std::move(simulated));
     {
-        ui::Runtime early(board, display, *renderer);
+        tab5::App early(board, display, *renderer);
         if (!early.update()) return 2;
         quit();
         if (early.update() || !board.events.empty()) return 3;
+    }
+
+    {
+        // A long pause can bring the suffix to rest in the same update that triggers audio.
+        Board delayed;
+        tab5::App app(delayed, display, *renderer);
+        for (uint32_t ms : {0u, 400u, 4400u, 8400u}) {
+            delayed.now = ms;
+            if (!app.update() || app.runningHome()) return 19;
+        }
+        if (delayed.events != "80 sfx ap ") return 20;
+        delayed.now += 999;
+        if (!app.update() || app.runningHome() || delayed.events != "80 sfx ap ") return 21;
+        ++delayed.now;
+        if (!app.update() || !app.runningHome() || delayed.events != "80 sfx ap 60 ") return 22;
     }
 
     struct Replay final : hal::InputSource {
@@ -104,7 +119,7 @@ static int exercise(bool preview, const char* output)
         SdlDisplay& sdl;
         tab5::PointerInput pointer;
     } replay(display);
-    ui::Runtime app(board, replay, *renderer);
+    tab5::App app(board, replay, *renderer);
     uint32_t ap = 0;
     bool moving = false, suffix = false;
     for (uint32_t ms = 0; ms < 6000; ms += 10) {
@@ -184,6 +199,6 @@ int main(int argc, char** argv)
     const bool preview = argc == 2 && !std::strcmp(argv[1], "--preview");
     const int result   = exercise(preview, argc == 2 && !preview ? argv[1] : nullptr);
     hal::Destroy();
-    if (result) std::fprintf(stderr, "Runtime test failed at step %d\n", result);
+    if (result) std::fprintf(stderr, "App test failed at step %d\n", result);
     return result;
 }

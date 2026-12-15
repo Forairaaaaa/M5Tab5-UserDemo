@@ -1,6 +1,6 @@
 #include <hal/hal_desktop.h>
 #include <sdl_display.h>
-#include <ui/core/runtime.h>
+#include <app.h>
 #include <audio/tones.h>
 #include <algorithm>
 #include <memory>
@@ -35,7 +35,7 @@ static int exercise()
     auto host     = std::make_unique<ClockedDesktop>();
     auto& board   = *host;
     hal::Inject(std::move(host));
-    ui::Runtime app(board, display, *renderer);
+    tab5::App app(board, display, *renderer);
     for (int step = 0; step < 150 && !app.runningHome(); ++step) {
         if (!app.update()) return 2;
         board.tick += 40;
