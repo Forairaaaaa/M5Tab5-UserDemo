@@ -32,7 +32,9 @@ private:
     Launcher* home_   = nullptr;
     int startup_id_   = -1;
     uint32_t now_     = 0;
-    bool redraw_      = true;
+    render::Point cursor_{};
+    bool cursor_visible_ = false;
+    bool redraw_         = true;
 };
 
 }  // namespace ui

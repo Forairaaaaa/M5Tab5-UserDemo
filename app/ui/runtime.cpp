@@ -160,6 +160,10 @@ bool Runtime::update()
         if (event.kind == hal::Input::Expose) {
             renderer_.invalidate();
             redraw_ = true;
+        } else if (event.kind == hal::Input::Cursor || event.kind == hal::Input::HideCursor) {
+            cursor_visible_ = event.kind == hal::Input::Cursor;
+            cursor_         = {event.x, event.y};
+            redraw_         = true;
         } else if (home_) {
             redraw_ |= home_->home.input(event);
         }
@@ -174,8 +178,10 @@ bool Runtime::update()
         return true;
     }
     if (redraw_ && (startup_ || home_)) {
-        redraw_ =
-            !renderer_.frame([&](render::Canvas& c) { return startup_ ? startup_->draw(c) : home_->home.draw(c); });
+        redraw_ = !renderer_.frame([&](render::Canvas& c) {
+            if (!(startup_ ? startup_->draw(c) : home_->home.draw(c))) return false;
+            return !cursor_visible_ || c.BlitSurface(0xffff0001u, assets::mouse_cursor, cursor_);
+        });
         if (redraw_) APP_LOGE("ui", "Frame submission failed, scheduling a full redraw");
     }
     return true;

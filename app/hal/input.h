@@ -5,7 +5,7 @@ namespace hal {
 
 // Coordinates are always in the 1280 x 720 landscape space, including on the device.
 struct Input {
-    enum Kind { Down, Move, Up, Cancel, Expose, Quit };
+    enum Kind { Down, Move, Up, Cancel, Expose, Quit, Cursor, HideCursor };
     Kind kind;
     uint32_t time_ms;
     int16_t x = 0;

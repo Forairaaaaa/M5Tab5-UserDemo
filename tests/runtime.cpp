@@ -1,4 +1,7 @@
 #include <ui/runtime.h>
+#include <input/pointer.h>
+#include <algorithm>
+#include <vector>
 #include <assets/images.h>
 #include <sdl_display.h>
 #include <hal/hal_desktop.h>
@@ -90,7 +93,18 @@ static int exercise(bool preview, const char* output)
         if (early.update() || !board.events.empty()) return 3;
     }
 
-    ui::Runtime app(board, display, *renderer);
+    struct Replay final : hal::InputSource {
+        explicit Replay(SdlDisplay& sdl) : sdl(sdl)
+        {
+        }
+        bool poll(hal::Input& event) override
+        {
+            return pointer.poll(event) || sdl.poll(event);
+        }
+        SdlDisplay& sdl;
+        tab5::PointerInput pointer;
+    } replay(display);
+    ui::Runtime app(board, replay, *renderer);
     uint32_t ap = 0;
     bool moving = false, suffix = false;
     for (uint32_t ms = 0; ms < 6000; ms += 10) {
@@ -120,6 +134,24 @@ static int exercise(bool preview, const char* output)
             if (board.events != "80 sfx ap 60 " || !ap || ms < ap + 1000 || ms > ap + 1040) return 8;
             if (surface.pixels[0] != static_cast<const uint16_t*>(assets::launcher_bg.data)[0]) return 9;
             std::printf("AP %u ms, home %u ms\n", ap, ms);
+            auto& input = replay.pointer;
+            const std::vector<uint16_t> before(surface.pixels, surface.pixels + ui::screen.Area());
+            input.mouse(board.now, 599, 176, true);
+            if (!app.update() || std::equal(before.begin(), before.end(), surface.pixels)) return 14;
+            input.disconnect(board.now);
+            if (!app.update() || board.light != 100 || !std::equal(before.begin(), before.end(), surface.pixels))
+                return 15;
+            input.touch(board.now, true, 536, 40);
+            input.touch(board.now, true, 536, 160);
+            input.touch(board.now, false);
+            if (!app.update() || board.light != 100) return 16;
+            input.mouse(board.now, 0, 0, true);
+            input.mouse(board.now, 0, 0, false);
+            if (!app.update() || board.light != 80) return 17;
+            input.disconnect(board.now);
+            input.touch(board.now, true, 536, 134);
+            input.touch(board.now, false);
+            if (!app.update() || board.light != 100) return 18;
             for (auto type : {SDL_MOUSEBUTTONDOWN, SDL_MOUSEBUTTONUP}) {
                 SDL_Event e{};
                 e.type          = type;
