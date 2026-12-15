@@ -52,13 +52,13 @@ on P4 revisions below 3.0 may panic with an illegal instruction
 Both patches are official Espressif fixes from the ESP-IDF `release/v5.5` branch
 that are not included in v5.5.5. The bundled files are the unmodified upstream patches.
 
-- [PPA rotation patch](Patch/esp-idf-e106b16-ppa-rotation.patch), from
+- [PPA rotation patch](patches/esp-idf-e106b16-ppa-rotation.patch), from
   [commit e106b16](https://github.com/espressif/esp-idf/commit/e106b16b9adf5af60785a3ee8032cf6e877edfe4).
   Required with `CONFIG_LVGL_PORT_ENABLE_PPA=y`. It corrects the DIG-734
   workaround's width/height calculations for 90/270-degree rotation, preventing
   affected PPA transfers from missing the completion interrupt and leaving the UI
   frozen while waiting for the transfer to finish.
-- [MPLL calibration patch](Patch/esp-idf-f957936-mpll-calibration.patch), from
+- [MPLL calibration patch](patches/esp-idf-f957936-mpll-calibration.patch), from
   [commit f957936](https://github.com/espressif/esp-idf/commit/f9579368e4e8786336bf9a02aae6da07b60e6373).
   It fixes ESP32-P4 MPLL calibration failures. The MPLL clocks PSRAM; on P4
   revision 3.x the patch uses a revision-specific MPLL configuration at startup
@@ -71,8 +71,8 @@ From this repository root, with the ESP-IDF environment loaded, check whether th
 patches are already applied. Skip each patch whose reverse check succeeds:
 
 ```bash
-ppa_patch_path="$PWD/Patch/esp-idf-e106b16-ppa-rotation.patch"
-mpll_patch_path="$PWD/Patch/esp-idf-f957936-mpll-calibration.patch"
+ppa_patch_path="$PWD/patches/esp-idf-e106b16-ppa-rotation.patch"
+mpll_patch_path="$PWD/patches/esp-idf-f957936-mpll-calibration.patch"
 git -C "$IDF_PATH" apply --reverse --check --include='components/esp_driver_ppa/src/ppa_srm.c' "$ppa_patch_path"
 git -C "$IDF_PATH" apply --reverse --check "$mpll_patch_path"
 ```
@@ -135,6 +135,18 @@ Build separate firmware for the two revision families. ESP-IDF selects the
 MIPI DSI PHY reference clock from this revision configuration automatically.
 The configuration is saved in the project's `sdkconfig`. The defaults use Size
 (`-Os`) optimization.
+
+The desktop and firmware use the dark theme and Montserrat 22. Firmware
+uses the C library allocator so large panels and SD card listings can
+grow beyond LVGL's default 64 KiB pool. If reusing an older `sdkconfig`,
+check these settings in menuconfig. Enabling the font alone does not
+select it as the default.
+
+```ini
+CONFIG_LV_THEME_DEFAULT_DARK=y
+CONFIG_LV_FONT_DEFAULT_MONTSERRAT_22=y
+CONFIG_LV_USE_CLIB_MALLOC=y
+```
 
 #### ESP32-C6 Coprocessor
 

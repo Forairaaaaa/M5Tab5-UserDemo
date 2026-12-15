@@ -18,17 +18,6 @@ using namespace smooth_ui_toolkit::lvgl_cpp;
 
 static const std::string _tag = "panel-spk-vol";
 
-// LV_ALIGN_CENTER offsets matching the button artwork of each background.
-#if TAB5_BOARD_TAB5X
-static constexpr int16_t _label_pos_x    = 601;
-static constexpr int16_t _label_pos_y    = 242;
-static constexpr int16_t _btn_up_pos_x   = 501;
-static constexpr int16_t _btn_up_pos_y   = 313;
-static constexpr int16_t _btn_down_pos_x = 592;
-static constexpr int16_t _btn_down_pos_y = 313;
-static constexpr int16_t _btn_w          = 86;
-static constexpr int16_t _btn_h          = 86;
-#else
 static constexpr int16_t _label_pos_x    = 606;
 static constexpr int16_t _label_pos_y    = 247;
 static constexpr int16_t _btn_up_pos_x   = 505;
@@ -37,7 +26,6 @@ static constexpr int16_t _btn_down_pos_x = 599;
 static constexpr int16_t _btn_down_pos_y = 314;
 static constexpr int16_t _btn_w          = 81;
 static constexpr int16_t _btn_h          = 85;
-#endif
 
 static constexpr int16_t _midi_up   = 64 + 24;
 static constexpr int16_t _midi_down = 60 + 24;

@@ -18,21 +18,7 @@ using namespace smooth_ui_toolkit::lvgl_cpp;
 
 static const std::string _tag = "panel-lcd-bl";
 
-// LV_ALIGN_CENTER offsets matching the button artwork of each background.
-#if TAB5_BOARD_TAB5X
-static constexpr int16_t _label_pos_x      = 590;
-static constexpr int16_t _label_pos_y      = 95;
-static constexpr int16_t _label_panel_ic_x = -7;
-// Only 13 px between the "Camera" caption and the header on Tab5X; this fits the cap height of
-// montserrat_16 (no descenders in "LCD IC: ...") with about 1 px clearance on each side.
-static constexpr int16_t _label_panel_ic_y = 65;
-static constexpr int16_t _btn_up_pos_x     = 501;
-static constexpr int16_t _btn_up_pos_y     = 166;
-static constexpr int16_t _btn_down_pos_x   = 592;
-static constexpr int16_t _btn_down_pos_y   = 166;
-static constexpr int16_t _btn_w            = 86;
-static constexpr int16_t _btn_h            = 86;
-#else
+// Both backgrounds reserve a row for the panel IC above the backlight controls.
 static constexpr int16_t _label_pos_x      = 595;
 static constexpr int16_t _label_pos_y      = 107;
 static constexpr int16_t _label_panel_ic_x = -7;
@@ -43,7 +29,6 @@ static constexpr int16_t _btn_down_pos_x   = 599;
 static constexpr int16_t _btn_down_pos_y   = 176;
 static constexpr int16_t _btn_w            = 81;
 static constexpr int16_t _btn_h            = 85;
-#endif
 
 static constexpr int16_t _midi_up     = 64 + 24;
 static constexpr int16_t _midi_down   = 60 + 24;

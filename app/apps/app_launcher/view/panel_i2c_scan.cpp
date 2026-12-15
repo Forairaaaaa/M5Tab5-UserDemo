@@ -163,16 +163,9 @@ private:
 
     void update_btn_ext5v_on()
     {
-        if (_is_scanning_internal) {
-            _btn_ext5v_on->setOpa(0);
-        } else {
-            if (GetHAL()->getExt5vEnable()) {
-                _btn_ext5v_on->setOpa(255);
-                _btn_ext5v_on->setSrc(&porta_i2c_ext5v_on);
-            } else {
-                _btn_ext5v_on->setOpa(0);
-            }
-        }
+        // Port A's off state is drawn on the background and must remain clickable.
+        _btn_ext5v_on->setHidden(_is_scanning_internal);
+        _btn_ext5v_on->setOpa(GetHAL()->getExt5vEnable() ? LV_OPA_COVER : LV_OPA_TRANSP);
     }
 };
 
