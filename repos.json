@@ -1,10 +1,5 @@
 [
     {
-        "url": "https://github.com/Forairaaaaa/mooncake.git",
-        "path": "dependencies/mooncake",
-        "commit": "0dfc177b72fcc55095fd222b0bdc69595b001d9f"
-    },
-    {
         "url": "https://github.com/Forairaaaaa/mooncake-ui.git",
         "path": "dependencies/mooncake-ui",
         "commit": "38d4fe32c47649fe7b9d2b7941e51c7337fb7708"

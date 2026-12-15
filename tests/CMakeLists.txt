@@ -35,7 +35,6 @@ target_link_libraries(renderer PRIVATE assets_tab5)
 add_test(NAME renderer COMMAND renderer)
 
 find_package(SDL2 REQUIRED)
-include("${root}/app/mooncake.cmake")
 foreach(board IN ITEMS tab5 tab5x)
     add_library(desktop_${board} STATIC
         ${TAB5_UI_SRCS}
@@ -46,13 +45,13 @@ foreach(board IN ITEMS tab5 tab5x)
         ${TAB5_SERVICE_SRCS}
         "${root}/platforms/desktop/hal/hal_desktop.cpp"
         "${root}/platforms/desktop/hal/components/hal_audio.cpp")
-    target_link_libraries(services_${board} PUBLIC desktop_${board} mooncake)
+    target_link_libraries(services_${board} PUBLIC desktop_${board})
     add_executable(runtime_${board} runtime.cpp "${root}/app/ui/runtime.cpp")
     target_include_directories(runtime_${board} PRIVATE "${root}/platforms/tab5/main")
-    target_link_libraries(runtime_${board} PRIVATE services_${board} mooncake)
+    target_link_libraries(runtime_${board} PRIVATE services_${board})
     add_test(NAME runtime_${board} COMMAND runtime_${board})
     add_executable(services_${board}_test services.cpp "${root}/app/ui/runtime.cpp")
-    target_link_libraries(services_${board}_test PRIVATE services_${board} mooncake)
+    target_link_libraries(services_${board}_test PRIVATE services_${board})
     add_test(NAME services_${board} COMMAND services_${board}_test)
     set_tests_properties(services_${board} PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")
     foreach(panel IN ITEMS power sd i2c gpio serial mic music preview rtc)

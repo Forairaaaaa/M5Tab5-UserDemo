@@ -2,12 +2,15 @@
 
 #include <hal/devices.h>
 #include <hal/input.h>
-#include <mooncake.h>
+#include <memory>
+#include "boot.h"
 #include "renderer.h"
 
 namespace ui {
 
-// One owner drives Mooncake, input and composition. The platform owns all three services.
+class Home;
+
+// The platform owns the devices, input source and renderer for the entire session.
 class Runtime {
 public:
     Runtime(hal::HalBase& devices, hal::InputSource& input, Renderer& renderer);
@@ -22,16 +25,11 @@ public:
     }
 
 private:
-    class Startup;
-    class Launcher;
     hal::HalBase& devices_;
     hal::InputSource& input_;
     Renderer& renderer_;
-    mooncake::Mooncake apps_;
-    Startup* startup_ = nullptr;
-    Launcher* home_   = nullptr;
-    int startup_id_   = -1;
-    uint32_t now_     = 0;
+    Boot boot_;
+    std::unique_ptr<Home> home_;
     render::Point cursor_{};
     bool cursor_visible_ = false;
     bool redraw_         = true;

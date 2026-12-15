@@ -1,7 +1,6 @@
 # Board variant for the app layer (see app/hal/board_variant.h): ON previews Tab5X, OFF previews Tab5.
 option(TAB5_BOARD_TAB5X "Build the Tab5X launcher layout" ON)
 
-include(app/mooncake.cmake)
 set(MCUI_ENABLE_KIT OFF)
 add_subdirectory(dependencies/mooncake-ui)
 find_package(SDL2 REQUIRED)
@@ -24,7 +23,7 @@ target_compile_definitions(app_desktop_build PRIVATE
 )
 target_include_directories(app_desktop_build PRIVATE app)
 target_link_libraries(app_desktop_build PRIVATE
-    mooncake SDL2::SDL2 Threads::Threads mcui::core mcui::render
+    SDL2::SDL2 Threads::Threads mcui::core mcui::render
 )
 set_target_properties(app_desktop_build PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/desktop"

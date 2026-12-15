@@ -1,4 +1,5 @@
 set(TAB5_UI_SRCS
+    ui/boot.cpp
     ui/gpio.cpp
     ui/home.cpp
     ui/i2c.cpp
@@ -16,7 +17,6 @@ set(TAB5_UI_SRCS
 set(TAB5_SERVICE_SRCS
     apps/utils/audio/audio.cpp
     hal/hal.cpp
-    # Generated application sources
 )
 list(TRANSFORM TAB5_UI_SRCS PREPEND "${CMAKE_CURRENT_LIST_DIR}/")
 list(TRANSFORM TAB5_SERVICE_SRCS PREPEND "${CMAKE_CURRENT_LIST_DIR}/")

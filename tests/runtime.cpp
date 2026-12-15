@@ -109,7 +109,16 @@ static int exercise(bool preview, const char* output)
     bool moving = false, suffix = false;
     for (uint32_t ms = 0; ms < 6000; ms += 10) {
         board.now = 0xffffff00u + ms;
-        if (!app.update()) return 4;
+        if (ms == 120 || (ap && ms == ap + 500)) {
+            // An expose during boot must redraw without repeating startup commands.
+            SDL_Event expose{};
+            expose.type         = SDL_WINDOWEVENT;
+            expose.window.event = SDL_WINDOWEVENT_EXPOSED;
+            SDL_PushEvent(&expose);
+            replay.pointer.touch(board.now, true, 536, 40);
+            replay.pointer.touch(board.now, false);
+        }
+        if (!app.update() || board.light != 100) return 4;
         if (ms < 400 && (!board.events.empty() || app.runningHome())) return 5;
         const auto surface = display.surface();
         auto colored       = [&](int x, int y, int w, int h) {

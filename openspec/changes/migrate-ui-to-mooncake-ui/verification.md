@@ -312,3 +312,7 @@ done
 - 对正确配置分别复制后作单项修改。Tab5 关闭 `ESP_HOSTED_MEMPOOL_PREFER_SPIRAM` 后重新配置报内部 RAM 不足。Tab5X 保留 128 B 缓存行并开启该选项后报 PSRAM 缓冲需要 64 B。两次均按预期停止于主组件 CMake 检查。
 - 应用镜像 SHA-256 分别为 `9007c20d78a5394441b6ee5e27088f74795c6c10abed4e2b91551bdc3d60e44a` 和 `ac48320b7f2b55136afd9d22eceb83bbc49863909d6f5de16c813b50bb2dbd07`。哈希对应本次构建，重新编译时构建时间等元数据可能变化。
 - `openspec validate migrate-ui-to-mooncake-ui --strict` 与 `openspec validate --all --strict` 通过，未归档。
+
+## 9.1 · 单应用启动
+
+以 `fc943a2` 为结构调整前的参照，分别保存两版开机、主页、双 100、Wi-Fi、天线和外设回放的 36 张 RGB565 原始帧。移除独立的应用管理器、安装器和模板后，两个板型共 34 项 Release 测试通过，36 张原始帧逐字节相同。10 ms 步进下，两版均在 2460 ms 发出一次 AP 请求，主页由 3480 ms 提前到 3460 ms，保留 1000 ms 停留，省去两个调度周期。开机期间强制重绘并点击亮度区域，未产生额外音效、主页命令或重复 AP 请求。

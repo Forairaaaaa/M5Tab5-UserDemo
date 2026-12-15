@@ -15,9 +15,9 @@ clean checkouts at those commits. A different commit, local changes or a
 non-Git directory stop setup without overwriting that directory. Move the
 conflicting checkout aside before retrying if you want a fresh copy.
 
-Mooncake v2.1.0 manages application lifecycles. MooncakeUI provides rendering,
-hit testing and animation on both platforms. Only these two checkouts in
-`dependencies/` participate in the build.
+The demo has one boot sequence and one home screen. MooncakeUI provides
+rendering, hit testing and animation. Both platforms need only the pinned
+`dependencies/mooncake-ui` checkout.
 
 When upgrading a previous checkout, keep your existing SDK. Move any
 conflicting pinned checkout aside and rerun the script. Use a fresh CMake
@@ -199,7 +199,6 @@ matching ESP-Hosted slave firmware to clear it. The merged image for the C6
 This project references the following open-source libraries and resources:
 
 - https://www.heroui.com
-- https://github.com/Forairaaaaa/mooncake
 - https://github.com/Forairaaaaa/mooncake-ui
 - https://github.com/alexreinert/piVCCU/blob/master/kernel/rtc-rx8130.c
 - https://components.espressif.com/components/espressif/esp_cam_sensor
