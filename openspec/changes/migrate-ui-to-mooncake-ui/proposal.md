@@ -6,9 +6,9 @@
 
 ## What Changes
 
-- 保留 Mooncake 应用生命周期和硬件业务，改用 MooncakeUI 作为唯一 UI 引擎，桌面和设备共享同一套界面。
+- 保留硬件业务，使用单应用启动流程和 MooncakeUI，桌面和设备共享同一套界面。
 - 按提交 `47f05d0` 和[基准修正](design.md)还原开机、主页、15 个面板、弹窗、提示、音效触发和已有过渡。保留深色主题、Montserrat 22 和两种机型的屏幕 IC 留白，内部总线页不响应隐藏的供电控件。允许字体栅格、边缘和小幅位置差异，不重做视觉设计，不新增或优化动效。
-- **BREAKING**：移除 LVGL、esp_lvgl_port、Smooth UI Toolkit、Mooncake Log 及对其内置 fmt 的依赖，替换资源描述、事件、格式化和日志调用。旧 UI 接口不再可用，不提供兼容层或旧引擎开关。
+- **BREAKING**：移除 LVGL、esp_lvgl_port、Smooth UI Toolkit、Mooncake Log 及对其内置 fmt 的依赖，替换资源描述、事件、格式化和日志调用。移除独立的 Mooncake 应用管理库和多应用生成器。旧 UI 接口不再可用，不提供兼容层或旧引擎开关。
 - **BREAKING**：HAL 不再接收 UI 对象或暴露 UI 锁；板级显示和输入独立初始化，摄像头改为发布可安全借用的图像帧。使用 UI 的目标要求 C++20。
 - 保留 SDL2、ESP-IDF 5.5.5 补丁基线、现有屏幕与触摸驱动、板型选择和外设功能。不迁移至另一套 BSP，不改变设备协议或分区。
 

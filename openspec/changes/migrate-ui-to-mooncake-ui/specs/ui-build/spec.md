@@ -8,7 +8,7 @@
 
 ### Requirement: 独立构建与依赖边界
 
-项目 MUST 保留 Mooncake 应用管理，以 MooncakeUI 为唯一 UI 引擎。桌面和固件的依赖获取、资源生成、编译和链接均不得要求 LVGL、esp_lvgl_port、Smooth UI Toolkit、Mooncake Log 或其附带的 fmt；不得用旧接口兼容层或双引擎开关绕过此限制。
+项目 MUST 以 MooncakeUI 为唯一 UI 引擎，使用单应用流程，获取清单和构建目标均不依赖单独的 Mooncake 应用管理库。桌面和固件的依赖获取、资源生成、编译和链接均不得要求 LVGL、esp_lvgl_port、Smooth UI Toolkit、Mooncake Log 或其附带的 fmt；不得用旧接口兼容层或双引擎开关绕过此限制。
 
 #### Scenario: 全新目录构建
 
