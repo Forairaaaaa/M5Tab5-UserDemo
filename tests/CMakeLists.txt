@@ -37,6 +37,7 @@ include("${root}/app/mooncake.cmake")
 foreach(board IN ITEMS tab5 tab5x)
     add_library(desktop_${board} STATIC
         "${root}/app/ui/home.cpp"
+        "${root}/app/ui/overlay.cpp"
         "${root}/platforms/desktop/sdl_display.cpp")
     target_include_directories(desktop_${board} PUBLIC "${root}/platforms/desktop")
     target_link_libraries(desktop_${board} PUBLIC assets_${board} mcui::core SDL2::SDL2)
@@ -78,3 +79,7 @@ target_compile_features(pointer PRIVATE cxx_std_20)
 target_include_directories(pointer PRIVATE "${root}/app" "${root}/platforms/tab5/main")
 target_link_libraries(pointer PRIVATE Threads::Threads)
 add_test(NAME pointer COMMAND pointer)
+
+add_executable(overlay overlay.cpp)
+target_link_libraries(overlay PRIVATE desktop_tab5)
+add_test(NAME overlay COMMAND overlay)
