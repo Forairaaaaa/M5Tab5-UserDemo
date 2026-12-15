@@ -19,18 +19,6 @@ public:
     virtual void lvglUnlock()
     {
     }
-
-    /* --------------------------------- Camera --------------------------------- */
-    virtual void startCameraCapture(lv_obj_t* imgCanvas)
-    {
-    }
-    virtual void stopCameraCapture()
-    {
-    }
-    virtual bool isCameraCapturing()
-    {
-        return false;
-    }
 };
 
 /**

@@ -5,6 +5,7 @@
  */
 #pragma once
 #include "board_variant.h"
+#include "camera.h"
 #include <cstdint>
 #include <memory>
 #include <queue>
@@ -172,6 +173,26 @@ public:
     }
     virtual void clearRtcIrq()
     {
+    }
+
+    /* --------------------------------- Camera --------------------------------- */
+    virtual void startCameraCapture()
+    {
+    }
+    virtual CameraFrame takeCameraFrame()
+    {
+        return {};
+    }
+    virtual void stopCameraCapture()
+    {
+    }
+    virtual bool isCameraCapturing()
+    {
+        return false;
+    }
+    virtual bool cameraFailed()
+    {
+        return false;
     }
 
     /* ---------------------------------- USB-A --------------------------------- */

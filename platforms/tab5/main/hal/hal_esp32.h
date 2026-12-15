@@ -57,7 +57,9 @@ public:
     void sleepAndShakeWakeup() override;
     void sleepAndRtcWakeup() override;
 
-    void startCameraCapture(lv_obj_t* imgCanvas) override;
+    void startCameraCapture() override;
+    hal::CameraFrame takeCameraFrame() override;
+    bool cameraFailed() override;
     void stopCameraCapture() override;
     bool isCameraCapturing() override;
 

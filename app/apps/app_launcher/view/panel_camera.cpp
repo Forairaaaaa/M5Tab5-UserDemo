@@ -34,7 +34,7 @@ public:
 
         if (!_is_camera_closing) {
             _is_camera_closing = true;
-            _camera_canvas->setOpa(0);
+            release_frame();
             _label_msg->setText("Closing Camera ...");
             GetHAL()->stopCameraCapture();
         }
@@ -54,6 +54,7 @@ public:
         _camera_canvas->addFlag(LV_OBJ_FLAG_CLICKABLE);
         _camera_canvas->setOpa(0);
         _camera_canvas->onClick().connect([&]() {
+            if (!_frame || _is_camera_closing) return;
             _is_camera_minimized = !_is_camera_minimized;
             update_camera_canvas();
         });
@@ -77,9 +78,23 @@ public:
         }
 
         if (!_is_camera_opened) {
-            GetHAL()->startCameraCapture(_camera_canvas->get());
+            GetHAL()->startCameraCapture();
             _is_camera_opened = true;
+        }
+
+        if (_failed) return;
+        if (GetHAL()->cameraFailed()) {
+            _failed = true;
+            release_frame();
+            _label_msg->setText("Camera unavailable");
+        } else if (auto next = GetHAL()->takeCameraFrame()) {
+            // This view is updated under the display lock. Bind the replacement
+            // before releasing the previous frame back to the capture task.
+            lv_canvas_set_buffer(_camera_canvas->get(), const_cast<uint16_t*>(next.pixels()), next.width, next.height,
+                                 LV_COLOR_FORMAT_RGB565);
+            _frame = std::move(next);
             _camera_canvas->setOpa(255);
+            lv_obj_invalidate(_camera_canvas->get());
         }
     }
 
@@ -89,11 +104,22 @@ public:
     }
 
 private:
+    hal::CameraFrame _frame;
     std::unique_ptr<Label> _label_msg;
     std::unique_ptr<Canvas> _camera_canvas;
+    bool _failed              = false;
     bool _is_camera_opened    = false;
     bool _is_camera_minimized = true;
     bool _is_camera_closing   = false;
+
+    void release_frame()
+    {
+        if (!_frame) return;
+        static uint16_t placeholder;
+        _camera_canvas->setOpa(0);
+        lv_canvas_set_buffer(_camera_canvas->get(), &placeholder, 1, 1, LV_COLOR_FORMAT_RGB565);
+        _frame = {};
+    }
 
     void update_camera_canvas()
     {
