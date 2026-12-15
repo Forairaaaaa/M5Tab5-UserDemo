@@ -1,4 +1,6 @@
 #include <ui/home.h>
+#include <ui/theme.h>
+#include <algorithm>
 #include <apps/utils/audio/audio.h>
 #include <sdl_display.h>
 #include <memory>
@@ -13,6 +15,7 @@ void audio::play_tone_from_midi(int midi, double)
 struct Devices final : hal::HalBase {
     uint8_t light = 100, volume = 60;
     int writes = 0, audio_writes = 0, samples = 0;
+    int temperature = 45, temperature_reads = 0, imu_reads = 0;
     bool limit     = false;
     std::string ic = "ILI9881C";
     uint8_t getDisplayBrightness() override
@@ -39,7 +42,12 @@ struct Devices final : hal::HalBase {
     }
     int getCpuTemp() override
     {
-        return 45;
+        ++temperature_reads;
+        return temperature;
+    }
+    void updateImuData() override
+    {
+        ++imu_reads;
     }
     void updatePowerMonitorData() override
     {
@@ -58,6 +66,76 @@ struct Devices final : hal::HalBase {
         return true;
     }
 };
+
+static bool instruments(ui::Renderer& renderer, const ui::render::Surface& screen)
+{
+    using namespace ui::render;
+    Devices board;
+    board.volume                        = 100;
+    board.powerMonitorData.shuntCurrent = -0.48f;
+    board.powerMonitorData.busVoltage   = 7.86f;
+    std::tm end{};
+    end.tm_year = 126;
+    end.tm_mon  = 11;
+    end.tm_mday = 31;
+    end.tm_hour = 23;
+    end.tm_min = end.tm_sec = 59;
+    const auto wall         = std::mktime(&end);
+    const auto capture      = [&](Rect rect) {
+        std::vector<uint16_t> result;
+        for (int y = rect.y; y < rect.Bottom(); ++y) {
+            auto* start = screen.RowPtr(y) + rect.x;
+            result.insert(result.end(), start, start + rect.width);
+        }
+        return result;
+    };
+    const Rect light{1195, 446, 85, 43}, volume{1216, 589, 64, 36}, ic{1105, 424, 175, 20};
+    const Rect clock{912, 99, 130, 25}, date{912, 126, 130, 25}, temperature{598, 430, 32, 24};
+    const Rect arrow{916, 69, 22, 23}, voltage{749, 12, 91, 27}, current{749, 44, 91, 27};
+    const auto draw = [&](ui::Home& page) { return renderer.frame([&](auto& c) { return page.draw(c); }); };
+    std::vector<uint16_t> lastIc, fullLight, fullVolume;
+    for (const char* model : {"ILI9881C", "ST7121", "ST7123"}) {
+        board.ic = model;
+        ui::Home page(board);
+        if (!page.update(0, wall) || !draw(page) || capture(ic) == lastIc) return false;
+        lastIc = capture(ic);
+        if (!fullLight.empty() && (capture(light) != fullLight || capture(volume) != fullVolume)) return false;
+        fullLight        = capture(light);
+        fullVolume       = capture(volume);
+        const auto white = Color::FromHex(0xfefefe).ToRgb565();
+        if (std::count(fullLight.begin(), fullLight.end(), white) < 100 ||
+            std::count(fullVolume.begin(), fullVolume.end(), white) < 50)
+            return false;
+    }
+    board.samples = board.temperature_reads = board.imu_reads = 0;
+    ui::Home page(board);
+    const uint32_t begin = 0xffffff00U;
+    auto step            = [&](uint32_t ms) { return page.update(begin + ms, wall + 1) && draw(page); };
+    if (!page.update(begin, wall) || !draw(page)) return false;
+    const auto timeBefore = capture(clock), dateBefore = capture(date), tempBefore = capture(temperature);
+    const auto arrowBefore = capture(arrow), voltBefore = capture(voltage), ampBefore = capture(current);
+    board.temperature                   = 51;
+    board.powerMonitorData.shuntCurrent = 0;
+    board.powerMonitorData.busVoltage   = 8.20f;
+    board.imuData.accelX                = 1.f;
+    board.imuData.accelY                = -1.f;
+    board.imuData.gyroZ                 = 2.f;
+    if (page.update(begin + 99, wall + 1) || board.samples != 1 || board.imu_reads != 1) return false;
+    if (!step(100) || board.samples != 2 || board.imu_reads != 2 || capture(arrow) == arrowBefore ||
+        capture(voltage) == voltBefore || capture(current) == ampBefore)
+        return false;
+    if (!step(400)) return false;
+    const auto pink = Color::FromHex(0xff589d).ToRgb565();
+    const auto dot  = capture({1032, 479 + TAB5_BOARD_TAB5X, 58, 58});
+    if (std::count(dot.begin(), dot.end(), pink) < 2300 || screen.RowPtr(558)[1011] == pink) return false;
+    board.powerMonitorData.shuntCurrent = -0.48f;
+    if (!step(999) || capture(arrow) != arrowBefore || capture(clock) != timeBefore || capture(date) != dateBefore ||
+        capture(temperature) != tempBefore || board.temperature_reads != 1)
+        return false;
+    return step(1000) && capture(clock) != timeBefore && capture(date) != dateBefore &&
+           capture(temperature) != tempBefore && board.temperature_reads == 2 && board.samples == 4 &&
+           board.imu_reads == 4;
+}
 
 static void pointer(uint32_t type, int x, int y)
 {
@@ -154,6 +232,7 @@ static int exercise(const char* path)
         alternate.update(0, wall);
         if (!renderer->frame([&](auto& canvas) { return alternate.draw(canvas); })) return 18;
     }
+    if (!instruments(*renderer, display.surface())) return 21;
     pointer(SDL_QUIT, 0, 0);
     return pump() ? 19 : 0;
 }
