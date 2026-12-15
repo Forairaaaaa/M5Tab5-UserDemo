@@ -7,7 +7,6 @@
 #include <lvgl.h>
 #include <hal/hal.h>
 #include <assets/assets.h>
-#include <mooncake_log.h>
 #include <smooth_ui_toolkit.hpp>
 #include <smooth_lvgl.hpp>
 #include <apps/utils/audio/audio.h>
@@ -17,7 +16,6 @@ using namespace launcher_view;
 using namespace smooth_ui_toolkit;
 using namespace smooth_ui_toolkit::lvgl_cpp;
 
-static const std::string _tag                           = "panel-switches";
 static const std::string _toast_msg_charge_enable       = "Battery charging enabled";
 static const std::string _toast_msg_charge_disable      = "Battery charging disabled";
 static const std::string _toast_msg_charge_qc_enable    = "QC charging enabled";

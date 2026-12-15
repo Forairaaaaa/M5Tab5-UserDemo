@@ -8,7 +8,7 @@
 #include <cstdint>
 #include <lvgl.h>
 #include <hal/hal.h>
-#include <mooncake_log.h>
+#include <apps/utils/ui/format.h>
 #include <smooth_ui_toolkit.hpp>
 #include <smooth_lvgl.hpp>
 #include <apps/utils/audio/audio.h>
@@ -16,8 +16,6 @@
 using namespace launcher_view;
 using namespace smooth_ui_toolkit;
 using namespace smooth_ui_toolkit::lvgl_cpp;
-
-static const std::string _tag = "panel-imu";
 
 // The Tab5X IMU bubble sits 1 px lower than on Tab5.
 #if TAB5_BOARD_TAB5X
@@ -96,9 +94,9 @@ void PanelImu::update(bool isStacked)
     }
 
     GetHAL()->updateImuData();
-    _label_accel_x->setText(fmt::format("X:{:.1f}", GetHAL()->imuData.accelX));
-    _label_accel_y->setText(fmt::format("Y:{:.1f}", GetHAL()->imuData.accelY));
-    _label_accel_z->setText(fmt::format("Z:{:.1f}", GetHAL()->imuData.accelZ));
+    _label_accel_x->setText(ui::format_axis('X', GetHAL()->imuData.accelX));
+    _label_accel_y->setText(ui::format_axis('Y', GetHAL()->imuData.accelY));
+    _label_accel_z->setText(ui::format_axis('Z', GetHAL()->imuData.accelZ));
 
     // Update dot position
     int dot_offset_x = std::clamp((int)(GetHAL()->imuData.accelX * 50), -50, 50);

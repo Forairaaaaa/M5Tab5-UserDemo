@@ -4,17 +4,18 @@
  * SPDX-License-Identifier: MIT
  */
 #include "hal_desktop.h"
+#include <algorithm>
 #include <SDL2/SDL.h>
-#include <mooncake_log.h>
+#include <diagnostics.h>
 #include <random>
 #include <filesystem>
 #include <thread>
 
-static const std::string _tag = "hal";
+static constexpr char _tag[] = "hal";
 
 void HalDesktop::init()
 {
-    mclog::tagInfo(_tag, "init");
+    APP_LOGI(_tag, "init");
     lvgl_init();
 }
 
@@ -46,7 +47,7 @@ int HalDesktop::getCpuTemp()
 void HalDesktop::setDisplayBrightness(uint8_t brightness)
 {
     _current_lcd_brightness = std::clamp((int)brightness, 0, 100);
-    mclog::tagInfo(_tag, "set display brightness: {}%", _current_lcd_brightness);
+    APP_LOGI(_tag, "set display brightness: %d%%", _current_lcd_brightness);
 }
 
 uint8_t HalDesktop::getDisplayBrightness()
@@ -87,7 +88,7 @@ void HalDesktop::updateImuData()
 void HalDesktop::setChargeQcEnable(bool enable)
 {
     _charge_qc_enable = enable;
-    mclog::tagInfo(_tag, "set charge qc enable: {}", _charge_qc_enable);
+    APP_LOGI(_tag, "set charge qc enable: %s", _charge_qc_enable ? "true" : "false");
 }
 
 bool HalDesktop::getChargeQcEnable()
@@ -98,7 +99,7 @@ bool HalDesktop::getChargeQcEnable()
 void HalDesktop::setChargeEnable(bool enable)
 {
     _charge_enable = enable;
-    mclog::tagInfo(_tag, "set charge enable: {}", _charge_enable);
+    APP_LOGI(_tag, "set charge enable: %s", _charge_enable ? "true" : "false");
 }
 
 bool HalDesktop::getChargeEnable()
@@ -109,7 +110,7 @@ bool HalDesktop::getChargeEnable()
 void HalDesktop::setUsb5vEnable(bool enable)
 {
     _usba_5v_enable = enable;
-    mclog::tagInfo(_tag, "set usb5v enable: {}", _usba_5v_enable);
+    APP_LOGI(_tag, "set usb5v enable: %s", _usba_5v_enable ? "true" : "false");
 }
 
 bool HalDesktop::getUsb5vEnable()
@@ -120,7 +121,7 @@ bool HalDesktop::getUsb5vEnable()
 void HalDesktop::setExt5vEnable(bool enable)
 {
     _ext_5v_enable = enable;
-    mclog::tagInfo(_tag, "set ext5v enable: {}", _ext_5v_enable);
+    APP_LOGI(_tag, "set ext5v enable: %s", _ext_5v_enable ? "true" : "false");
 }
 
 bool HalDesktop::getExt5vEnable()
@@ -132,7 +133,7 @@ void HalDesktop::setExtPort1PowerEnable(bool enable)
 {
 #if TAB5_BOARD_TAB5X
     _ext_port1_power_enable = enable;
-    mclog::tagInfo(_tag, "set ext port1 power enable: {}", _ext_port1_power_enable);
+    APP_LOGI(_tag, "set ext port1 power enable: %s", _ext_port1_power_enable ? "true" : "false");
 #else
     (void)enable;
 #endif
@@ -146,7 +147,7 @@ bool HalDesktop::getExtPort1PowerEnable()
 void HalDesktop::setExtAntennaEnable(bool enable)
 {
     _ext_antenna_enable = enable;
-    mclog::tagInfo(_tag, "set ext antenna enable: {}", _ext_antenna_enable);
+    APP_LOGI(_tag, "set ext antenna enable: %s", _ext_antenna_enable ? "true" : "false");
 }
 
 bool HalDesktop::getExtAntennaEnable()
@@ -219,7 +220,7 @@ void HalDesktop::uartMonitorSend(std::string msg, bool newLine)
             std::this_thread::sleep_for(std::chrono::seconds(1));
             std::lock_guard<std::mutex> lock(GetHAL()->uartMonitorData.mutex);
             std::string send_msg = "[2025-04-24 14:32:38.111] [info] [panel-com] recv msg: 32\n";
-            mclog::tagInfo(_tag, "send msg: {}", send_msg);
+            APP_LOGI(_tag, "send msg: %s", send_msg.c_str());
             for (auto c : send_msg) {
                 GetHAL()->uartMonitorData.rxQueue.push(c);
             }

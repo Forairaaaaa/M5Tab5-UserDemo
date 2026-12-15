@@ -6,7 +6,7 @@
 #include "toast.h"
 #include <hal/hal.h>
 #include <mooncake.h>
-#include <mooncake_log.h>
+#include <diagnostics.h>
 #include <memory>
 #include <stdint.h>
 #include <queue>
@@ -22,7 +22,7 @@ struct ToastColor_t {
     uint32_t msg    = 0xFFFFFF;
 };
 
-static const std::string& _tag = "toast";
+static constexpr char _tag[] = "toast";
 
 static ToastColor_t _toast_color_info    = {0xE6F1FE, 0xAFD1F9, 0x005BC4};
 static ToastColor_t _toast_color_warning = {0xFEFCE8, 0xDBD38B, 0xC4841D};
@@ -218,14 +218,14 @@ void ui::pop_a_toast(std::string msg, toast_type::Type_t type, uint32_t duration
     if (_toast_manager_id < 0) {
         _toast_manager_id = GetMooncake().extensionManager()->createAbility(std::make_unique<ToastManager>());
         if (_toast_manager_id < 0) {
-            mclog::tagError(_tag, "create toast manager failed");
+            APP_LOGE(_tag, "create toast manager failed");
             return;
         }
-        mclog::tagInfo(_tag, "create toast manager success");
+        APP_LOGI(_tag, "create toast manager success");
     }
 
     if (_toast_request_queue.size() >= 5) {
-        mclog::tagError(_tag, "toast request queue is full: {}", _toast_request_queue.size());
+        APP_LOGE(_tag, "toast request queue is full: %zu", _toast_request_queue.size());
         return;
     }
     _toast_request_queue.push({type, durationMs, msg});

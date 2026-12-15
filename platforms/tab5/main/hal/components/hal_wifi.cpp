@@ -4,10 +4,9 @@
  * SPDX-License-Identifier: MIT
  */
 #include "hal/hal_esp32.h"
-#include <mooncake_log.h>
 #include <vector>
 #include <memory>
-#include <string.h>
+#include <cstring>
 #include <bsp/m5stack_tab5.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/event_groups.h>
@@ -186,7 +185,7 @@ static void wifi_ap_test_task(void* param)
 
 bool HalEsp32::wifi_init()
 {
-    mclog::tagInfo(TAG, "wifi init");
+    ESP_LOGI(TAG, "wifi init");
 
     esp_err_t ret = nvs_flash_init();
     if (ret == ESP_ERR_NVS_NO_FREE_PAGES || ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
@@ -202,7 +201,7 @@ bool HalEsp32::wifi_init()
 void HalEsp32::setExtAntennaEnable(bool enable)
 {
     _ext_antenna_enable = enable;
-    mclog::tagInfo(TAG, "set ext antenna enable: {}", _ext_antenna_enable);
+    ESP_LOGI(TAG, "set ext antenna enable: %s", _ext_antenna_enable ? "true" : "false");
     bsp_set_ext_antenna_enable(_ext_antenna_enable);
 }
 

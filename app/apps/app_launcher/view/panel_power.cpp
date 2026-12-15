@@ -7,7 +7,7 @@
 #include <cstdint>
 #include <lvgl.h>
 #include <hal/hal.h>
-#include <mooncake_log.h>
+#include <string>
 #include <smooth_ui_toolkit.hpp>
 #include <smooth_lvgl.hpp>
 #include <apps/utils/audio/audio.h>
@@ -15,8 +15,6 @@
 using namespace launcher_view;
 using namespace smooth_ui_toolkit;
 using namespace smooth_ui_toolkit::lvgl_cpp;
-
-static const std::string _tag = "panel-power";
 
 static const ui::Window::KeyFrame_t _kf_power_off_close          = {562, -319, 146, 70, 0};
 static const ui::Window::KeyFrame_t _kf_power_off_open           = {123, -200, 703, 291, 255};
@@ -87,7 +85,7 @@ public:
         apply_label_header_style(_label_header.get(), 50, -92, "Your device will shut down.");
 
         apply_label_msg_style(_label_msg.get(), 50, -21,
-                              fmt::format("Shut down automatically in {} seconds.", _countdown));
+                              "Shut down automatically in " + std::to_string(_countdown) + " seconds.");
 
         _btn_cancel->onClick().connect([&]() { close(); });
         apply_button_style(_btn_cancel.get(), -24, 78, 0x783A39, "Cancel");
@@ -107,7 +105,7 @@ public:
                 GetHAL()->powerOff();
             }
 
-            _label_msg->setText(fmt::format("Shut down automatically in {} seconds.", _countdown));
+            _label_msg->setText("Shut down automatically in " + std::to_string(_countdown) + " seconds.");
             _time_count = GetHAL()->millis();
         }
     }

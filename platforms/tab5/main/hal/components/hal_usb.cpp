@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: MIT
  */
 #include "hal/hal_esp32.h"
-#include <mooncake_log.h>
+#include <algorithm>
 #include <vector>
 #include <driver/gpio.h>
 #include <memory>
@@ -252,7 +252,7 @@ static void lvgl_mouse_read_cb(lv_indev_t* indev, lv_indev_data_t* data)
 
 void HalEsp32::hid_init()
 {
-    mclog::tagInfo(TAG, "hid init");
+    ESP_LOGI(TAG, "hid init");
     xTaskCreatePinnedToCore(tab5_usb_host_task, "usba", 4096 * 2, NULL, 5, NULL, 0);
 
     auto lvMouse = lv_indev_create();

@@ -7,7 +7,8 @@
 #include <cstdint>
 #include <lvgl.h>
 #include <hal/hal.h>
-#include <mooncake_log.h>
+#include <apps/utils/ui/format.h>
+#include <string>
 #include <smooth_ui_toolkit.hpp>
 #include <smooth_lvgl.hpp>
 #include <apps/utils/audio/audio.h>
@@ -16,8 +17,6 @@
 using namespace launcher_view;
 using namespace smooth_ui_toolkit;
 using namespace smooth_ui_toolkit::lvgl_cpp;
-
-static const std::string _tag = "panel-power-monitor";
 
 static constexpr int16_t _label_voltage_pos_x = -442;
 static constexpr int16_t _label_voltage_pos_y = -335;
@@ -75,8 +74,8 @@ void PanelPowerMonitor::update(bool isStacked)
     if (GetHAL()->millis() - _pm_data_update_time_count > 100) {
         GetHAL()->updatePowerMonitorData();
 
-        _label_voltage->setText(fmt::format("{:.2f}V", GetHAL()->powerMonitorData.busVoltage));
-        _label_current->setText(fmt::format("{:.2f}A", GetHAL()->powerMonitorData.shuntCurrent));
+        _label_voltage->setText(ui::format_power(GetHAL()->powerMonitorData.busVoltage, 'V'));
+        _label_current->setText(ui::format_power(GetHAL()->powerMonitorData.shuntCurrent, 'A'));
 
         if (GetHAL()->powerMonitorData.shuntCurrent < 0) {
             _img_chg_arrow_up->setOpa(0);
@@ -90,7 +89,7 @@ void PanelPowerMonitor::update(bool isStacked)
     }
 
     if (GetHAL()->millis() - _cpu_temp_update_time_count > 1000) {
-        _label_cpu_temp->setText(fmt::format("{}", GetHAL()->getCpuTemp()));
+        _label_cpu_temp->setText(std::to_string(GetHAL()->getCpuTemp()));
         _cpu_temp_update_time_count = GetHAL()->millis();
     }
 }

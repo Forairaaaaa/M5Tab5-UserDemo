@@ -4,19 +4,20 @@
  * SPDX-License-Identifier: MIT
  */
 #include "../hal_desktop.h"
+#include <algorithm>
 #include "hal/hal.h"
 #include <cmath>
-#include <mooncake_log.h>
+#include <diagnostics.h>
 #include <SDL2/SDL.h>
 #include <thread>
 #include <iostream>
 
-static const std::string _tag = "audio";
+static constexpr char _tag[] = "audio";
 
 void HalDesktop::setSpeakerVolume(uint8_t volume)
 {
     _current_speaker_volume = std::clamp((int)volume, 0, 100);
-    mclog::tagInfo(_tag, "set speaker volume: {}%", _current_speaker_volume);
+    APP_LOGI(_tag, "set speaker volume: %d%%", _current_speaker_volume);
 }
 
 uint8_t HalDesktop::getSpeakerVolume()
@@ -157,7 +158,7 @@ void HalDesktop::startPlayMusicTest()
         _music_play_test_data.state      = hal::HalBase::MUSIC_PLAY_PLAYING;
         _music_play_test_data.killSignal = false;
         std::thread([this]() {
-            mclog::tagInfo(_tag, "start playing music");
+            APP_LOGI(_tag, "start playing music");
             int count = 0;
             while (count < 5 * 1000 / 100) {
                 std::this_thread::sleep_for(std::chrono::milliseconds(100));
@@ -170,10 +171,10 @@ void HalDesktop::startPlayMusicTest()
             _music_play_test_data.mutex.lock();
             _music_play_test_data.state = hal::HalBase::MUSIC_PLAY_IDLE;
             _music_play_test_data.mutex.unlock();
-            mclog::tagInfo(_tag, "stop playing music");
+            APP_LOGI(_tag, "stop playing music");
         }).detach();
     } else {
-        mclog::tagInfo(_tag, "already playing");
+        APP_LOGI(_tag, "already playing");
     }
 }
 

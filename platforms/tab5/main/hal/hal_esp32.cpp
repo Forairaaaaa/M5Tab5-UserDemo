@@ -4,10 +4,11 @@
  * SPDX-License-Identifier: MIT
  */
 #include "hal/hal_esp32.h"
+#include <algorithm>
 extern "C" {
 #include "utils/rx8130/rx8130.h"
 }
-#include <mooncake_log.h>
+#include <esp_log.h>
 #include <esp_timer.h>
 #include <esp_chip_info.h>
 #include <freertos/FreeRTOS.h>
@@ -17,7 +18,7 @@ extern "C" {
 
 extern esp_lcd_touch_handle_t _lcd_touch_handle;
 
-static const std::string _tag = "hal";
+static constexpr char _tag[] = "hal";
 
 static void lvgl_read_cb(lv_indev_t* indev, lv_indev_data_t* data)
 {
@@ -34,7 +35,6 @@ static void lvgl_read_cb(lv_indev_t* indev, lv_indev_data_t* data)
     esp_lcd_touch_read_data(_lcd_touch_handle);
     bool touchpad_pressed =
         esp_lcd_touch_get_coordinates(_lcd_touch_handle, touch_x, touch_y, touch_strength, &touch_cnt, 1);
-    // mclog::tagInfo(_tag, "touchpad pressed: {}", touchpad_pressed);
 
     if (!touchpad_pressed) {
         data->state = LV_INDEV_STATE_REL;
@@ -47,26 +47,26 @@ static void lvgl_read_cb(lv_indev_t* indev, lv_indev_data_t* data)
 
 void HalEsp32::init()
 {
-    mclog::tagInfo(_tag, "init");
+    ESP_LOGI(_tag, "init");
 
     // The bootloader refuses images built for the other chip family, so a mismatch here means
     // the build-time variant logic is wrong, not the board.
     esp_chip_info_t chip_info;
     esp_chip_info(&chip_info);
     const bool chip_is_v3 = chip_info.revision >= 300;
-    mclog::tagInfo(_tag, "chip revision v{}.{}, board variant: {}", chip_info.revision / 100, chip_info.revision % 100,
+    ESP_LOGI(_tag, "chip revision v%d.%d, board variant: %s", chip_info.revision / 100, chip_info.revision % 100,
                    TAB5_BOARD_TAB5X ? "Tab5X" : "Tab5");
     if (chip_is_v3 != (TAB5_BOARD_TAB5X == 1)) {
-        mclog::tagWarn(_tag, "board variant does not match the chip revision");
+        ESP_LOGW(_tag, "board variant does not match the chip revision");
     }
 
-    mclog::tagInfo(_tag, "camera init");
+    ESP_LOGI(_tag, "camera init");
     bsp_cam_osc_init();
 
-    mclog::tagInfo(_tag, "i2c init");
+    ESP_LOGI(_tag, "i2c init");
     bsp_i2c_init();
 
-    mclog::tagInfo(_tag, "io expander init");
+    ESP_LOGI(_tag, "io expander init");
     i2c_master_bus_handle_t i2c_bus_handle = bsp_i2c_get_handle();
     bsp_io_expander_pi4ioe_init(i2c_bus_handle);
 
@@ -75,30 +75,30 @@ void HalEsp32::init()
     setChargeEnable(true);
     // setChargeEnable(false);
 
-    mclog::tagInfo(_tag, "i2c scan");
+    ESP_LOGI(_tag, "i2c scan");
     bsp_i2c_scan();
 
-    mclog::tagInfo(_tag, "codec init");
+    ESP_LOGI(_tag, "codec init");
     delay(200);
     bsp_codec_init();
 
-    mclog::tagInfo(_tag, "imu init");
+    ESP_LOGI(_tag, "imu init");
     imu_init();
 
-    mclog::tagInfo(_tag, "ina226 init");
+    ESP_LOGI(_tag, "ina226 init");
     ina226.begin(i2c_bus_handle, 0x41);
     ina226.configure(INA226_AVERAGES_16, INA226_BUS_CONV_TIME_1100US, INA226_SHUNT_CONV_TIME_1100US,
                      INA226_MODE_SHUNT_BUS_CONT);
     ina226.calibrate(0.005, 8.192);
-    mclog::tagInfo(_tag, "bus voltage: {}", ina226.readBusVoltage());
+    ESP_LOGI(_tag, "bus voltage: %.2f", static_cast<double>(ina226.readBusVoltage()));
 
-    mclog::tagInfo(_tag, "rx8130 init");
+    ESP_LOGI(_tag, "rx8130 init");
     rx8130.begin(i2c_bus_handle, 0x32);
     rx8130.initBat();
     clearRtcIrq();
     update_system_time();
 
-    mclog::tagInfo(_tag, "display init");
+    ESP_LOGI(_tag, "display init");
     bsp_reset_tp();
     bsp_display_cfg_t cfg = {.lvgl_port_cfg = ESP_LVGL_PORT_INIT_CONFIG(),
                              .buffer_size   = BSP_LCD_H_RES * BSP_LCD_V_RES,
@@ -122,22 +122,21 @@ void HalEsp32::init()
     bsp_display_backlight_on();
 
     // // Touchpad lvgl indev
-    // mclog::tagInfo(_tag, "create lvgl touchpad indev");
     // lvTouchpad = lv_indev_create();
     // lv_indev_set_type(lvTouchpad, LV_INDEV_TYPE_POINTER);
     // lv_indev_set_read_cb(lvTouchpad, lvgl_read_cb);
     // lv_indev_set_display(lvTouchpad, lvDisp);
 
-    mclog::tagInfo(_tag, "usb host init");
+    ESP_LOGI(_tag, "usb host init");
     bsp_usb_host_start(BSP_USB_HOST_POWER_MODE_USB_DEV, true);
 
-    mclog::tagInfo(_tag, "hid init");
+    ESP_LOGI(_tag, "hid init");
     hid_init();
 
-    mclog::tagInfo(_tag, "rs485 init");
+    ESP_LOGI(_tag, "rs485 init");
     rs485_init();
 
-    mclog::tagInfo(_tag, "set gpio output capability");
+    ESP_LOGI(_tag, "set gpio output capability");
     set_gpio_output_capability();
 
     bsp_display_unlock();
@@ -226,7 +225,7 @@ int HalEsp32::getCpuTemp()
 void HalEsp32::setDisplayBrightness(uint8_t brightness)
 {
     _current_lcd_brightness = std::clamp((int)brightness, 0, 100);
-    mclog::tagInfo("hal", "set display brightness: {}%", _current_lcd_brightness);
+    ESP_LOGI("hal", "set display brightness: %d%%", _current_lcd_brightness);
     bsp_display_brightness_set(_current_lcd_brightness);
 }
 
@@ -255,7 +254,7 @@ void HalEsp32::lvglUnlock()
 /* -------------------------------------------------------------------------- */
 void HalEsp32::clearRtcIrq()
 {
-    mclog::tagInfo(_tag, "clear rtc irq");
+    ESP_LOGI(_tag, "clear rtc irq");
     rx8130.clearIrqFlags();
     rx8130.disableIrq();
 }
@@ -267,7 +266,7 @@ void HalEsp32::getRtcTime(tm* time)
 
 void HalEsp32::setRtcTime(tm time)
 {
-    mclog::tagInfo(_tag, "set rtc time to {}/{}/{} {:02d}:{:02d}:{:02d}", time.tm_year + 1900, time.tm_mon + 1,
+    ESP_LOGI(_tag, "set rtc time to %d/%d/%d %02d:%02d:%02d", time.tm_year + 1900, time.tm_mon + 1,
                    time.tm_mday, time.tm_hour, time.tm_min, time.tm_sec);
     rx8130.setTime(&time);
     delay(50);
@@ -277,10 +276,10 @@ void HalEsp32::setRtcTime(tm time)
 
 void HalEsp32::update_system_time()
 {
-    mclog::tagInfo(_tag, "update system time");
+    ESP_LOGI(_tag, "update system time");
     struct tm time;
     rx8130.getTime(&time);
-    mclog::tagInfo(_tag, "sync to rtc time: {}-{:02d}-{:02d} {:02d}:{:02d}:{:02d}", time.tm_year + 1900,
+    ESP_LOGI(_tag, "sync to rtc time: %d-%02d-%02d %02d:%02d:%02d", time.tm_year + 1900,
                    time.tm_mon + 1, time.tm_mday, time.tm_hour, time.tm_min, time.tm_sec);
     struct timeval now;
     now.tv_sec  = mktime(&time);
@@ -303,9 +302,9 @@ std::vector<hal::HalBase::FileEntry_t> HalEsp32::scanSdCard(const std::string& d
 {
     std::vector<hal::HalBase::FileEntry_t> file_entries;
 
-    mclog::tagInfo(_tag, "init sd card");
+    ESP_LOGI(_tag, "init sd card");
     if (bsp_sdcard_init("/sd", 25) != ESP_OK) {
-        mclog::error("failed to mount sd card");
+        ESP_LOGE(_tag, "failed to mount sd card");
         return file_entries;
     }
 
@@ -313,7 +312,7 @@ std::vector<hal::HalBase::FileEntry_t> HalEsp32::scanSdCard(const std::string& d
 
     DIR* dir = opendir(target_path.c_str());
     if (dir == nullptr) {
-        mclog::error("failed to open directory: {}", target_path);
+        ESP_LOGE(_tag, "failed to open directory: %s", target_path.c_str());
         return file_entries;
     }
 
@@ -331,7 +330,7 @@ std::vector<hal::HalBase::FileEntry_t> HalEsp32::scanSdCard(const std::string& d
 
     closedir(dir);
 
-    mclog::tagInfo(_tag, "deinit sd card");
+    ESP_LOGI(_tag, "deinit sd card");
     bsp_sdcard_deinit("/sd");
 
     return file_entries;
@@ -381,13 +380,13 @@ std::vector<uint8_t> HalEsp32::i2cScan(bool isInternal)
 
 void HalEsp32::initPortAI2c()
 {
-    mclog::tagInfo(_tag, "init port a i2c");
+    ESP_LOGI(_tag, "init port a i2c");
     bsp_ext_i2c_init();
 }
 
 void HalEsp32::deinitPortAI2c()
 {
-    mclog::tagInfo(_tag, "deinit port a i2c");
+    ESP_LOGI(_tag, "deinit port a i2c");
     bsp_ext_i2c_deinit();
 }
 

@@ -6,7 +6,6 @@
 #include "view.h"
 #include <lvgl.h>
 #include <hal/hal.h>
-#include <mooncake_log.h>
 #include <smooth_ui_toolkit.hpp>
 #include <smooth_lvgl.hpp>
 #include <apps/utils/audio/audio.h>
@@ -14,8 +13,6 @@
 using namespace launcher_view;
 using namespace smooth_ui_toolkit;
 using namespace smooth_ui_toolkit::lvgl_cpp;
-
-static const std::string _tag = "panel-camera";
 
 static const ui::Window::KeyFrame_t _kf_camera_close = {598, 0, 74, 74, 0};
 static const ui::Window::KeyFrame_t _kf_camera_open  = {141, 0, 800, 480, 255};

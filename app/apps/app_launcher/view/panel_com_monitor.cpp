@@ -9,7 +9,6 @@
 #include <lvgl.h>
 #include <hal/hal.h>
 #include <memory>
-#include <mooncake_log.h>
 #include <smooth_ui_toolkit.hpp>
 #include <smooth_lvgl.hpp>
 #include <apps/utils/audio/audio.h>
@@ -19,8 +18,6 @@
 using namespace launcher_view;
 using namespace smooth_ui_toolkit;
 using namespace smooth_ui_toolkit::lvgl_cpp;
-
-static const std::string _tag = "panel-com";
 
 static const ui::Window::KeyFrame_t _kf_com_monitor_close = {497, 5, 75, 75, 0};
 static const ui::Window::KeyFrame_t _kf_com_monitor_open  = {60, 0, 643, 435, 255};

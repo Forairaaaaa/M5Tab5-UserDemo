@@ -6,7 +6,7 @@
 #include "app_launcher.h"
 #include <hal/hal.h>
 #include <mooncake.h>
-#include <mooncake_log.h>
+#include <diagnostics.h>
 #include <smooth_lvgl.hpp>
 #include <assets/assets.h>
 
@@ -19,14 +19,14 @@ AppLauncher::AppLauncher()
 
 void AppLauncher::onCreate()
 {
-    mclog::tagInfo(getAppInfo().name, "on create");
+    APP_LOGI(getAppInfo().name.c_str(), "on create");
 
     open();
 }
 
 void AppLauncher::onOpen()
 {
-    mclog::tagInfo(getAppInfo().name, "on open");
+    APP_LOGI(getAppInfo().name.c_str(), "on open");
 
     _view = std::make_unique<launcher_view::LauncherView>();
     _view->init();
@@ -39,7 +39,7 @@ void AppLauncher::onRunning()
 
 void AppLauncher::onClose()
 {
-    mclog::tagInfo(getAppInfo().name, "on close");
+    APP_LOGI(getAppInfo().name.c_str(), "on close");
 
     _view.reset();
 }

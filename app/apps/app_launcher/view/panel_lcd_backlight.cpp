@@ -7,7 +7,7 @@
 #include <algorithm>
 #include <lvgl.h>
 #include <hal/hal.h>
-#include <mooncake_log.h>
+#include <string>
 #include <smooth_ui_toolkit.hpp>
 #include <smooth_lvgl.hpp>
 #include <apps/utils/audio/audio.h>
@@ -15,8 +15,6 @@
 using namespace launcher_view;
 using namespace smooth_ui_toolkit;
 using namespace smooth_ui_toolkit::lvgl_cpp;
-
-static const std::string _tag = "panel-lcd-bl";
 
 // Both backgrounds reserve a row for the panel IC above the backlight controls.
 static constexpr int16_t _label_pos_x      = 595;
@@ -41,13 +39,13 @@ void PanelLcdBacklight::init()
     _label_brightness->align(LV_ALIGN_CENTER, _label_pos_x, _label_pos_y);
     _label_brightness->setTextFont(&lv_font_montserrat_36);
     _label_brightness->setTextColor(lv_color_hex(0xFEFEFE));
-    _label_brightness->setText(fmt::format("{}", GetHAL()->getDisplayBrightness()));
+    _label_brightness->setText(std::to_string(GetHAL()->getDisplayBrightness()));
 
     _label_panel_ic = std::make_unique<Label>(lv_screen_active());
     _label_panel_ic->align(LV_ALIGN_RIGHT_MID, _label_panel_ic_x, _label_panel_ic_y);
     _label_panel_ic->setTextFont(&lv_font_montserrat_16);
     _label_panel_ic->setTextColor(lv_color_hex(0x55866D));
-    _label_panel_ic->setText(fmt::format("LCD IC: {}", GetHAL()->getDisplayPanelIc()));
+    _label_panel_ic->setText("LCD IC: " + GetHAL()->getDisplayPanelIc());
 
     _btn_up = std::make_unique<Container>(lv_screen_active());
     _btn_up->align(LV_ALIGN_CENTER, _btn_up_pos_x, _btn_up_pos_y);
@@ -69,7 +67,7 @@ void PanelLcdBacklight::init()
         int target = GetHAL()->getDisplayBrightness();
         target     = std::clamp(target + 20, 0, 100);
         GetHAL()->setDisplayBrightness(target);
-        _label_brightness->setText(fmt::format("{}", GetHAL()->getDisplayBrightness()));
+        _label_brightness->setText(std::to_string(GetHAL()->getDisplayBrightness()));
     });
 
     _btn_down = std::make_unique<Container>(lv_screen_active());
@@ -92,7 +90,7 @@ void PanelLcdBacklight::init()
         int target = GetHAL()->getDisplayBrightness();
         target     = std::clamp(target - 20, 20, 100);
         GetHAL()->setDisplayBrightness(target);
-        _label_brightness->setText(fmt::format("{}", GetHAL()->getDisplayBrightness()));
+        _label_brightness->setText(std::to_string(GetHAL()->getDisplayBrightness()));
     });
 
     _label_y_anim.easingOptions().duration = 0.2;

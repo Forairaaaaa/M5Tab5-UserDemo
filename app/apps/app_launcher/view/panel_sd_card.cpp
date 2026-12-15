@@ -8,7 +8,6 @@
 #include <lvgl.h>
 #include <hal/hal.h>
 #include <memory>
-#include <mooncake_log.h>
 #include <smooth_ui_toolkit.hpp>
 #include <smooth_lvgl.hpp>
 #include <apps/utils/audio/audio.h>
@@ -19,8 +18,6 @@
 using namespace launcher_view;
 using namespace smooth_ui_toolkit;
 using namespace smooth_ui_toolkit::lvgl_cpp;
-
-static const std::string _tag = "panel-sd";
 
 static const ui::Window::KeyFrame_t _kf_sd_card_scan_close = {-46, 300, 75, 75, 0};
 static const ui::Window::KeyFrame_t _kf_sd_card_scan_open  = {-40, 43, 566, 411, 255};

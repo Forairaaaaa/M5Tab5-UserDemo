@@ -7,7 +7,7 @@
 #include <algorithm>
 #include <lvgl.h>
 #include <hal/hal.h>
-#include <mooncake_log.h>
+#include <string>
 #include <smooth_ui_toolkit.hpp>
 #include <smooth_lvgl.hpp>
 #include <apps/utils/audio/audio.h>
@@ -15,8 +15,6 @@
 using namespace launcher_view;
 using namespace smooth_ui_toolkit;
 using namespace smooth_ui_toolkit::lvgl_cpp;
-
-static const std::string _tag = "panel-spk-vol";
 
 static constexpr int16_t _label_pos_x    = 606;
 static constexpr int16_t _label_pos_y    = 247;
@@ -37,7 +35,7 @@ void PanelSpeakerVolume::init()
     _label_volume->align(LV_ALIGN_CENTER, _label_pos_x, _label_pos_y);
     _label_volume->setTextFont(&lv_font_montserrat_24);
     _label_volume->setTextColor(lv_color_hex(0xFEFEFE));
-    _label_volume->setText(fmt::format("{}", GetHAL()->getSpeakerVolume()));
+    _label_volume->setText(std::to_string(GetHAL()->getSpeakerVolume()));
 
     _btn_up = std::make_unique<Container>(lv_screen_active());
     _btn_up->align(LV_ALIGN_CENTER, _btn_up_pos_x, _btn_up_pos_y);
@@ -58,7 +56,7 @@ void PanelSpeakerVolume::init()
         int target = GetHAL()->getSpeakerVolume();
         target     = std::clamp(target + 20, 0, 100);
         GetHAL()->setSpeakerVolume(target);
-        _label_volume->setText(fmt::format("{}", GetHAL()->getSpeakerVolume()));
+        _label_volume->setText(std::to_string(GetHAL()->getSpeakerVolume()));
 
         audio::play_tone_from_midi(_midi_up);
     });
@@ -82,7 +80,7 @@ void PanelSpeakerVolume::init()
         int target = GetHAL()->getSpeakerVolume();
         target     = std::clamp(target - 20, 0, 100);
         GetHAL()->setSpeakerVolume(target);
-        _label_volume->setText(fmt::format("{}", GetHAL()->getSpeakerVolume()));
+        _label_volume->setText(std::to_string(GetHAL()->getSpeakerVolume()));
     });
 
     _label_y_anim.easingOptions().duration = 0.2;

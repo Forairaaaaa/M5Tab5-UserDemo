@@ -8,7 +8,6 @@
 #include <lvgl.h>
 #include <hal/hal.h>
 #include <memory>
-#include <mooncake_log.h>
 #include <smooth_ui_toolkit.hpp>
 #include <smooth_lvgl.hpp>
 #include <apps/utils/audio/audio.h>
@@ -17,8 +16,6 @@
 using namespace launcher_view;
 using namespace smooth_ui_toolkit;
 using namespace smooth_ui_toolkit::lvgl_cpp;
-
-static const std::string _tag = "panel-hp";
 
 static const ui::Window::KeyFrame_t _kf_headphone_test_close = {-310, 301, 75, 75, 0};
 static const ui::Window::KeyFrame_t _kf_headphone_test_open  = {-289, 130, 403, 208, 255};

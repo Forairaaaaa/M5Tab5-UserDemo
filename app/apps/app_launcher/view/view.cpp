@@ -6,7 +6,7 @@
 #include "view.h"
 #include <lvgl.h>
 #include <hal/hal.h>
-#include <mooncake_log.h>
+#include <diagnostics.h>
 #include <assets/assets.h>
 #include <smooth_ui_toolkit.hpp>
 #include <smooth_lvgl.hpp>
@@ -16,11 +16,11 @@ using namespace launcher_view;
 using namespace smooth_ui_toolkit;
 using namespace smooth_ui_toolkit::lvgl_cpp;
 
-static const std::string _tag = "launcher-view";
+static constexpr char _tag[] = "launcher-view";
 
 void LauncherView::init()
 {
-    mclog::tagInfo(_tag, "init");
+    APP_LOGI(_tag, "init");
 
     ui::signal_window_opened().clear();
     ui::signal_window_opened().connect([&](bool opened) { _is_stacked = opened; });

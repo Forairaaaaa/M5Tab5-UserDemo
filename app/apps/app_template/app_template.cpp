@@ -11,7 +11,7 @@
 #include "app_template.h"
 #include <hal/hal.h>
 #include <mooncake.h>
-#include <mooncake_log.h>
+#include <diagnostics.h>
 
 using namespace mooncake;
 
@@ -23,7 +23,7 @@ AppTemplate::AppTemplate()
 
 void AppTemplate::onCreate()
 {
-    mclog::tagInfo(getAppInfo().name, "on create");
+    APP_LOGI(getAppInfo().name.c_str(), "on create");
 
     // 打开自己
     open();
@@ -31,15 +31,14 @@ void AppTemplate::onCreate()
 
 void AppTemplate::onOpen()
 {
-    mclog::tagInfo(getAppInfo().name, "on open");
+    APP_LOGI(getAppInfo().name.c_str(), "on open");
 }
 
 void AppTemplate::onRunning()
 {
-    // mclog::tagInfo(getAppInfo().name, "on running");
 }
 
 void AppTemplate::onClose()
 {
-    mclog::tagInfo(getAppInfo().name, "on close");
+    APP_LOGI(getAppInfo().name.c_str(), "on close");
 }

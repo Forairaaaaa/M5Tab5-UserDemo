@@ -6,9 +6,11 @@ cmake_minimum_required(VERSION 3.5)
 
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 
-set(EXTRA_COMPONENT_DIRS 
-    "../../dependencies"
-) 
+set(EXTRA_COMPONENT_DIRS
+    "../../dependencies/mooncake"
+    "../../dependencies/lvgl"
+    "../../dependencies/smooth_ui_toolkit"
+)
 
 project(m5stack_tab5)
 

@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: MIT
  */
 #include "hal/hal_esp32.h"
-#include <mooncake_log.h>
+#include <cstdio>
 #include <inttypes.h>
 #include <mutex>
 #include <string.h>
@@ -669,10 +669,9 @@ static void legacy_p4_clear_sensor_black_level()
         } else if (after != SC202CS_LEGACY_P4_BLC_TARGET) {
             ESP_LOGW(TAG, "SC202CS black level: target 0x%03x, read back 0x%03x", SC202CS_LEGACY_P4_BLC_TARGET, after);
         } else {
-            // mclog rather than ESP_LOGI: the project caps ESP-IDF logs at WARN, and this line is the
-            // only sign on a working device that the pedestal was removed.
-            mclog::tagInfo(TAG, "SC202CS black level target 0x{:03x} -> 0x{:03x} (legacy P4 has no ISP BLC)", before,
-                           after);
+            // Keep the one-time calibration result visible at the default WARN log level.
+            std::printf("[%s] SC202CS black level target 0x%03x -> 0x%03x (legacy P4 has no ISP BLC)\n", TAG,
+                        static_cast<unsigned>(before), static_cast<unsigned>(after));
         }
     } while (0);
 

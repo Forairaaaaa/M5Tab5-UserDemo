@@ -7,19 +7,19 @@
 #include "hal/hal.h"
 #include "apps/app_installer.h"
 #include <mooncake.h>
-#include <mooncake_log.h>
+#include <diagnostics.h>
 #include <string>
 #include <thread>
 
 using namespace mooncake;
 
-static const std::string _tag = "app";
+static constexpr char _tag[] = "app";
 
 void app::Init(InitCallback_t callback)
 {
-    mclog::tagInfo(_tag, "init");
+    APP_LOGI(_tag, "init");
 
-    mclog::tagInfo(_tag, "hal injection");
+    APP_LOGI(_tag, "hal injection");
     if (callback.onHalInjection) {
         callback.onHalInjection();
     }

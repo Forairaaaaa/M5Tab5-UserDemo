@@ -8,7 +8,8 @@
 #include <lvgl.h>
 #include <hal/hal.h>
 #include <memory>
-#include <mooncake_log.h>
+#include <diagnostics.h>
+#include <string>
 #include <smooth_ui_toolkit.hpp>
 #include <smooth_lvgl.hpp>
 #include <apps/utils/audio/audio.h>
@@ -20,7 +21,7 @@ using namespace launcher_view;
 using namespace smooth_ui_toolkit;
 using namespace smooth_ui_toolkit::lvgl_cpp;
 
-static const std::string _tag = "panel-gpio";
+static constexpr char _tag[] = "panel-gpio";
 
 static const ui::Window::KeyFrame_t _kf_ext_port_close = {413, -115, 75, 75, 0};
 static const ui::Window::KeyFrame_t _kf_ext_port_open  = {-438, 68, 273, 380, 255};
@@ -45,7 +46,7 @@ public:
         _label_io_num = std::make_unique<Label>(_panel->get());
         _label_io_num->align(LV_ALIGN_CENTER, -67, 0);
         _label_io_num->setTextFont(&lv_font_montserrat_28);
-        _label_io_num->setText(fmt::format("G{}", _io_pin));
+        _label_io_num->setText("G" + std::to_string(_io_pin));
 
         _btn_io_toggle = std::make_unique<Button>(_panel->get());
         _btn_io_toggle->align(LV_ALIGN_CENTER, 47, 0);
@@ -129,7 +130,7 @@ public:
                     _io_panels.back()->onToggle = [&](uint8_t ioPin, bool isOn) {
                         audio::play_tone_from_midi(isOn ? (63 + 24) : (60 + 24));
                         GetHAL()->gpioSetLevel(ioPin, isOn);
-                        mclog::tagInfo(_tag, "set G{}: {}", ioPin, isOn ? "high" : "low");
+                        APP_LOGI(_tag, "set G%d: %s", ioPin, isOn ? "high" : "low");
                     };
                 }
             }
@@ -196,7 +197,7 @@ public:
                     _io_panels.back()->onToggle = [&](uint8_t ioPin, bool isOn) {
                         audio::play_tone_from_midi(isOn ? (63 + 24) : (60 + 24));
                         GetHAL()->gpioSetLevel(ioPin, isOn);
-                        mclog::tagInfo(_tag, "set G{}: {}", ioPin, isOn ? "high" : "low");
+                        APP_LOGI(_tag, "set G%d: %s", ioPin, isOn ? "high" : "low");
                     };
                 }
             }

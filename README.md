@@ -7,8 +7,17 @@ User demo source code of [M5Tab5](https://docs.m5stack.com/en/products/sku/k145)
 ### Fetch Dependencies
 
 ```bash
-python ./fetch_repos.py
+python3 fetch_repos.py
 ```
+
+The script fetches the exact commits in `repos.json`. Re-running it reuses
+clean checkouts at those commits. A different commit, local changes or a
+non-Git directory stop setup without overwriting that directory. Move the
+conflicting checkout aside before retrying if you want a fresh copy.
+
+During the UI migration, MooncakeUI is pinned for development. The running
+demo still uses LVGL and Smooth UI Toolkit. Both builds select dependencies
+explicitly, so unrelated folders left in `dependencies/` stay out of the build.
 
 ## Desktop Build
 
@@ -165,7 +174,6 @@ This project references the following open-source libraries and resources:
 - https://www.heroui.com
 - https://github.com/Forairaaaaa/smooth_ui_toolkit
 - https://github.com/Forairaaaaa/mooncake
-- https://github.com/Forairaaaaa/mooncake_log
 - https://github.com/alexreinert/piVCCU/blob/master/kernel/rtc-rx8130.c
 - https://components.espressif.com/components/espressif/esp_cam_sensor
 - https://components.espressif.com/components/espressif/esp_ipa

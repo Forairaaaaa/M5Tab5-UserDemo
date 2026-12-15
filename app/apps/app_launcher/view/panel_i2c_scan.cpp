@@ -7,7 +7,7 @@
 #include <lvgl.h>
 #include <hal/hal.h>
 #include <memory>
-#include <mooncake_log.h>
+#include <apps/utils/ui/format.h>
 #include <smooth_ui_toolkit.hpp>
 #include <smooth_lvgl.hpp>
 #include <apps/utils/audio/audio.h>
@@ -21,7 +21,6 @@ using namespace launcher_view;
 using namespace smooth_ui_toolkit;
 using namespace smooth_ui_toolkit::lvgl_cpp;
 
-static const std::string _tag                      = "panel-i2c-scan";
 static const std::string _toast_msg_ext_5v_enable  = " EXT 5V enabled";
 static const std::string _toast_msg_ext_5v_disable = "EXT 5V disabled";
 
@@ -158,7 +157,7 @@ private:
         label->align(LV_ALIGN_CENTER, x, y);
         label->setTextFont(&lv_font_montserrat_16);
         label->setTextColor(lv_color_hex(0x352B2A));
-        label->setText(fmt::format("{:02X}", addr));
+        label->setText(ui::format_address(addr));
     }
 
     void update_btn_ext5v_on()

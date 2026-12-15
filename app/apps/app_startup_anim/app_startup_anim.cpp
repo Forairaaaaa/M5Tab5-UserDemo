@@ -6,7 +6,7 @@
 #include "app_startup_anim.h"
 #include <hal/hal.h>
 #include <mooncake.h>
-#include <mooncake_log.h>
+#include <diagnostics.h>
 #include <assets/assets.h>
 
 using namespace mooncake;
@@ -46,12 +46,12 @@ AppStartupAnim::AppStartupAnim()
 
 void AppStartupAnim::onCreate()
 {
-    mclog::tagInfo(getAppInfo().name, "on create");
+    APP_LOGI(getAppInfo().name.c_str(), "on create");
 }
 
 void AppStartupAnim::onOpen()
 {
-    mclog::tagInfo(getAppInfo().name, "on open");
+    APP_LOGI(getAppInfo().name.c_str(), "on open");
 
     LvglLockGuard lock;
 
@@ -144,7 +144,7 @@ void AppStartupAnim::onRunning()
 
 void AppStartupAnim::onClose()
 {
-    mclog::tagInfo(getAppInfo().name, "on close");
+    APP_LOGI(getAppInfo().name.c_str(), "on close");
 
     LvglLockGuard lock;
 

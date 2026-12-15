@@ -6,19 +6,19 @@
 #include "../hal_desktop.h"
 #include "../hal_config.h"
 #include "hal/hal.h"
-#include <mooncake_log.h>
+#include <diagnostics.h>
 #include <lvgl.h>
 #include <mutex>
 #include <thread>
 #include <assets/assets.h>
 // https://github.com/lvgl/lv_port_pc_vscode/blob/master/main/src/main.c
 
-static const std::string _tag = "lvgl";
+static constexpr char _tag[] = "lvgl";
 static std::mutex _lvgl_mutex;
 
 void HalDesktop::lvgl_init()
 {
-    mclog::tagInfo(_tag, "lvgl init");
+    APP_LOGI(_tag, "lvgl init");
 
     lv_init();
 

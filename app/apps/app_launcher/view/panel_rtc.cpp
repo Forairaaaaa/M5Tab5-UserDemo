@@ -6,7 +6,8 @@
 #include "view.h"
 #include <lvgl.h>
 #include <hal/hal.h>
-#include <mooncake_log.h>
+#include <apps/utils/ui/format.h>
+#include <string>
 #include <smooth_ui_toolkit.hpp>
 #include <smooth_lvgl.hpp>
 #include <apps/utils/audio/audio.h>
@@ -17,8 +18,6 @@
 using namespace launcher_view;
 using namespace smooth_ui_toolkit;
 using namespace smooth_ui_toolkit::lvgl_cpp;
-
-static const std::string _tag = "panel-rtc";
 
 static const ui::Window::KeyFrame_t _kf_rtc_setting_close = {436, -219, 75, 75, 0};
 static const ui::Window::KeyFrame_t _kf_rtc_setting_open  = {214, 85, 800, 480, 255};
@@ -82,9 +81,7 @@ public:
                     target_time.tm_min  = _roller_m->getSelected();
                     target_time.tm_sec  = _roller_s->getSelected();
 
-                    ui::pop_a_toast(fmt::format("Set RTC time to {}/{}/{} {}:{:02d}:{:02d}", target_time.tm_year + 1900,
-                                                target_time.tm_mon + 1, target_time.tm_mday, target_time.tm_hour,
-                                                target_time.tm_min, target_time.tm_sec),
+                    ui::pop_a_toast("Set RTC time to " + ui::format_date(target_time) + " " + ui::format_time(target_time),
                                     ui::toast_type::success);
 
                     GetHAL()->setRtcTime(target_time);
@@ -138,7 +135,7 @@ private:
     {
         std::vector<std::string> options;
         for (int i = start; i <= end; i++) {
-            options.push_back(fmt::format("{:02d}", i));
+            options.push_back((i < 10 ? "0" : "") + std::to_string(i));
         }
         return options;
     }
@@ -198,8 +195,8 @@ void PanelRtc::update(bool isStacked)
     std::time_t now    = std::time(nullptr);
     std::tm* localTime = std::localtime(&now);
 
-    _label_time->setText(fmt::format("{}:{:02d}:{:02d}", localTime->tm_hour, localTime->tm_min, localTime->tm_sec));
-    _label_date->setText(fmt::format("{}/{}/{}", localTime->tm_year + 1900, localTime->tm_mon + 1, localTime->tm_mday));
+    _label_time->setText(ui::format_time(*localTime));
+    _label_date->setText(ui::format_date(*localTime));
 
     _time_count = GetHAL()->millis();
 }

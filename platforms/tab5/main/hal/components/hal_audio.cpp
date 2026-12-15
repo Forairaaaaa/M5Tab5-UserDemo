@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: MIT
  */
 #include "hal/hal_esp32.h"
-#include <mooncake_log.h>
+#include <algorithm>
 #include <vector>
 #include <memory>
 #include <string.h>
@@ -30,7 +30,7 @@ static std::mutex _audio_rx_config_mutex;
 void HalEsp32::setSpeakerVolume(uint8_t volume)
 {
     _current_speaker_volume = std::clamp((int)volume, 0, 100);
-    mclog::tagInfo(TAG, "set speaker volume: {}%", _current_speaker_volume);
+    ESP_LOGI(TAG, "set speaker volume: %d%%", _current_speaker_volume);
 }
 
 uint8_t HalEsp32::getSpeakerVolume()
@@ -47,13 +47,13 @@ static void set_microphone_gain(float gain)
 
     bsp_codec_config_t* codec_handle = bsp_get_codec_handle();
     if (codec_handle == nullptr || codec_handle->set_in_gain == nullptr) {
-        mclog::tagError(TAG, "set microphone gain failed: codec is not ready");
+        ESP_LOGE(TAG, "set microphone gain failed: codec is not ready");
         return;
     }
 
     const esp_err_t ret = codec_handle->set_in_gain(gain);
     if (ret != ESP_OK) {
-        mclog::tagError(TAG, "set microphone gain failed: {}", esp_err_to_name(ret));
+        ESP_LOGE(TAG, "set microphone gain failed: %s", esp_err_to_name(ret));
         return;
     }
 
@@ -117,10 +117,10 @@ void _audio_play_task(void* param)
                     }
                 }
                 if (ret != ESP_OK) {
-                    mclog::tagError(TAG, "async audio output failed: {}", esp_err_to_name(ret));
+                    ESP_LOGE(TAG, "async audio output failed: %s", esp_err_to_name(ret));
                 }
             } else {
-                mclog::tagWarn(TAG, "drop async audio while music owns TX");
+                ESP_LOGW(TAG, "drop async audio while music owns TX");
             }
 
             _audio_task_data.mutex.lock();
@@ -142,7 +142,7 @@ void HalEsp32::audioPlay(std::vector<int16_t>& data, bool async)
         std::lock_guard<std::mutex> lock(_audio_task_data.mutex);
 
         if (_audio_task_data.is_audio_playing) {
-            mclog::tagWarn(TAG, "audio is playing");
+            ESP_LOGW(TAG, "audio is playing");
             return;
         }
 
@@ -151,7 +151,7 @@ void HalEsp32::audioPlay(std::vector<int16_t>& data, bool async)
             BaseType_t task_ret              = xTaskCreate(_audio_play_task, "audio", 4096, nullptr, 5, nullptr);
             if (task_ret != pdPASS) {
                 _audio_task_data.is_task_running = false;
-                mclog::tagError(TAG, "failed to create async audio task");
+                ESP_LOGE(TAG, "failed to create async audio task");
                 return;
             }
         }
@@ -174,7 +174,7 @@ void HalEsp32::audioPlay(std::vector<int16_t>& data, bool async)
             }
         }
         if (ret != ESP_OK) {
-            mclog::tagError(TAG, "audio output failed: {}", esp_err_to_name(ret));
+            ESP_LOGE(TAG, "audio output failed: %s", esp_err_to_name(ret));
         }
     }
 }
@@ -193,7 +193,7 @@ static RecTestData_t _rec_test_data;
 
 static void _rec_test_task(void* param)
 {
-    mclog::tagInfo(TAG, "start record test");
+    ESP_LOGI(TAG, "start record test");
 
     const size_t read_buffer_size  = 48000 * 4 * 3;
     const size_t audio_buffer_size = 48000 * 2 * 3;
@@ -221,7 +221,7 @@ static void _rec_test_task(void* param)
     int16_t* read_buf = _rec_test_data.read_buffer;
     memset(read_buf, 0, total_samples * sizeof(int16_t));  // 清零
 
-    mclog::tagInfo(TAG, "start record");
+    ESP_LOGI(TAG, "start record");
 
     while (total_read_samples < total_samples) {
         size_t bytes_to_read = chunk_bytes;
@@ -245,7 +245,7 @@ static void _rec_test_task(void* param)
     }
 
     const size_t expected_read_bytes = total_samples * sizeof(int16_t);
-    mclog::tagInfo(TAG, "record done: {}/{} bytes", total_read_bytes, expected_read_bytes);
+    ESP_LOGI(TAG, "record done: %zu/%zu bytes", total_read_bytes, expected_read_bytes);
 
     if (read_ret != ESP_OK || total_read_bytes != expected_read_bytes) {
         ESP_LOGE(TAG, "Microphone recording failed: ret=%s bytes=%u/%u", esp_err_to_name(read_ret),
@@ -280,11 +280,11 @@ static void _rec_test_task(void* param)
     codec_handle->set_volume(_current_speaker_volume);
     esp_err_t clk_ret = codec_handle->i2s_reconfig_clk_fn(48000, 16, I2S_SLOT_MODE_STEREO);
 
-    mclog::tagInfo(TAG, "start playback");
+    ESP_LOGI(TAG, "start playback");
     const size_t expected_write_bytes = audio_buffer_size * sizeof(uint16_t);
     esp_err_t write_ret =
         codec_handle->i2s_write(_rec_test_data.audio_buffer, expected_write_bytes, &bytes_written, portMAX_DELAY);
-    mclog::tagInfo(TAG, "playback done: {}/{} bytes", bytes_written, expected_write_bytes);
+    ESP_LOGI(TAG, "playback done: %zu/%zu bytes", bytes_written, expected_write_bytes);
 
     if (clk_ret != ESP_OK || write_ret != ESP_OK || bytes_written != expected_write_bytes) {
         ESP_LOGE(TAG, "Microphone playback failed: clk=%s write=%s bytes=%u/%u", esp_err_to_name(clk_ret),
@@ -317,7 +317,7 @@ static void try_create_rec_test_task(bool isDualMic)
     }
 
     _rec_test_data.mutex.unlock();
-    mclog::tagWarn(TAG, "rec test is running");
+    ESP_LOGW(TAG, "rec test is running");
 }
 
 void HalEsp32::startDualMicRecordTest()
@@ -414,9 +414,9 @@ static esp_err_t audio_clock_function(uint32_t rate, uint32_t bits_per_sample, i
 
 static void audio_player_callback(audio_player_cb_ctx_t* ctx)
 {
-    mclog::tagInfo(TAG, "audio event: {}", (int)ctx->audio_event);
+    ESP_LOGI(TAG, "audio event: %d", (int)ctx->audio_event);
     audio_player_state_t state = audio_player_get_state();
-    mclog::tagInfo(TAG, "audio state: {}", (int)state);
+    ESP_LOGI(TAG, "audio state: %d", (int)state);
     if (state == AUDIO_PLAYER_STATE_PLAYING) {
         music_mark_playing();
     }
@@ -466,12 +466,12 @@ static esp_err_t run_music_session(Mp3PlayTarget_t target)
 
         ret = codec_handle->set_volume(_current_speaker_volume);
         if (ret != ESP_OK) {
-            mclog::tagError(TAG, "set music volume failed: {}", esp_err_to_name(ret));
+            ESP_LOGE(TAG, "set music volume failed: %s", esp_err_to_name(ret));
             break;
         }
         ret = audio_clock_function(48000, 16, I2S_SLOT_MODE_STEREO);
         if (ret != ESP_OK) {
-            mclog::tagError(TAG, "configure 48kHz output failed: {}", esp_err_to_name(ret));
+            ESP_LOGE(TAG, "configure 48kHz output failed: %s", esp_err_to_name(ret));
             break;
         }
 
@@ -487,21 +487,21 @@ static esp_err_t run_music_session(Mp3PlayTarget_t target)
         };
         ret = audio_player_new(config);
         if (ret != ESP_OK) {
-            mclog::tagError(TAG, "audio player create failed: {}", esp_err_to_name(ret));
+            ESP_LOGE(TAG, "audio player create failed: %s", esp_err_to_name(ret));
             break;
         }
         player_created = true;
 
         ret = audio_player_callback_register(audio_player_callback, nullptr);
         if (ret != ESP_OK) {
-            mclog::tagError(TAG, "audio callback register failed: {}", esp_err_to_name(ret));
+            ESP_LOGE(TAG, "audio callback register failed: %s", esp_err_to_name(ret));
             break;
         }
 
         fp = open_embedded_mp3(target);
         if (fp == nullptr) {
             ret = ESP_FAIL;
-            mclog::tagError(TAG, "open embedded MP3 failed");
+            ESP_LOGE(TAG, "open embedded MP3 failed");
             break;
         }
         if (music_stop_requested()) {
@@ -510,7 +510,7 @@ static esp_err_t run_music_session(Mp3PlayTarget_t target)
 
         ret = audio_player_play(fp);
         if (ret != ESP_OK) {
-            mclog::tagError(TAG, "audio play request failed: {}", esp_err_to_name(ret));
+            ESP_LOGE(TAG, "audio play request failed: %s", esp_err_to_name(ret));
             break;
         }
         // Ownership transfers to audio_player only after the play event is queued successfully.
@@ -526,7 +526,7 @@ static esp_err_t run_music_session(Mp3PlayTarget_t target)
                 if (stop_ret == ESP_OK) {
                     stop_sent = true;
                 } else {
-                    mclog::tagWarn(TAG, "queue music stop failed, retrying: {}", esp_err_to_name(stop_ret));
+                    ESP_LOGW(TAG, "queue music stop failed, retrying: %s", esp_err_to_name(stop_ret));
                 }
             }
 
@@ -537,13 +537,13 @@ static esp_err_t run_music_session(Mp3PlayTarget_t target)
                 if (music_playback_was_started() || stopping) {
                     ret = audio_player_get_last_error();
                     if (ret != ESP_OK) {
-                        mclog::tagError(TAG, "audio playback failed: {}", esp_err_to_name(ret));
+                        ESP_LOGE(TAG, "audio playback failed: %s", esp_err_to_name(ret));
                     }
                     break;
                 }
                 if ((xTaskGetTickCount() - start_tick) > pdMS_TO_TICKS(2000)) {
                     ret = ESP_ERR_TIMEOUT;
-                    mclog::tagError(TAG, "audio player did not start within timeout");
+                    ESP_LOGE(TAG, "audio player did not start within timeout");
                     break;
                 }
             } else if (player_state == AUDIO_PLAYER_STATE_SHUTDOWN) {
@@ -559,7 +559,7 @@ static esp_err_t run_music_session(Mp3PlayTarget_t target)
     if (player_created) {
         esp_err_t delete_ret = audio_player_delete();
         if (delete_ret != ESP_OK) {
-            mclog::tagError(TAG, "audio player delete failed: {}", esp_err_to_name(delete_ret));
+            ESP_LOGE(TAG, "audio player delete failed: %s", esp_err_to_name(delete_ret));
             ret = delete_ret;
         }
     }
@@ -589,7 +589,7 @@ static void try_create_music_play_task(Mp3PlayTarget_t target)
 {
     if (_music_test_data.state != hal::HalBase::MUSIC_PLAY_IDLE &&
         _music_test_data.state != hal::HalBase::MUSIC_PLAY_ERROR) {
-        mclog::tagWarn(TAG, "music start ignored in state {}", (int)_music_test_data.state);
+        ESP_LOGW(TAG, "music start ignored in state %d", (int)_music_test_data.state);
         return;
     }
 
@@ -602,7 +602,7 @@ static void try_create_music_play_task(Mp3PlayTarget_t target)
         _music_test_data.taskHandle = nullptr;
         _music_test_data.lastError  = ESP_ERR_NO_MEM;
         _music_test_data.state      = hal::HalBase::MUSIC_PLAY_ERROR;
-        mclog::tagError(TAG, "failed to create music task");
+        ESP_LOGE(TAG, "failed to create music task");
     }
 }
 
