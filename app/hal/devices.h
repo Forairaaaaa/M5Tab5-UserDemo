@@ -339,6 +339,17 @@ public:
         std::queue<uint8_t> txQueue;
     };
     UartMonitorData_t uartMonitorData;
+    virtual std::string uartMonitorRead()
+    {
+        std::lock_guard lock(uartMonitorData.mutex);
+        std::string bytes;
+        bytes.reserve(uartMonitorData.rxQueue.size());
+        while (!uartMonitorData.rxQueue.empty()) {
+            bytes.push_back(static_cast<char>(uartMonitorData.rxQueue.front()));
+            uartMonitorData.rxQueue.pop();
+        }
+        return bytes;
+    }
     virtual void uartMonitorSend(std::string msg, bool newLine = true)
     {
         std::lock_guard<std::mutex> lock(uartMonitorData.mutex);

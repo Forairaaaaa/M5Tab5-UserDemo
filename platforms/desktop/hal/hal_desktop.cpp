@@ -9,7 +9,6 @@
 #include <diagnostics.h>
 #include <random>
 #include <filesystem>
-#include <thread>
 
 static constexpr char _tag[] = "hal";
 
@@ -201,24 +200,21 @@ std::vector<uint8_t> HalDesktop::i2cScan(bool isInternal)
 /* -------------------------------------------------------------------------- */
 /*                                UART monitor                                */
 /* -------------------------------------------------------------------------- */
-void HalDesktop::uartMonitorSend(std::string msg, bool newLine)
+void HalDesktop::uartMonitorSend(std::string, bool)
 {
-    static bool is_test_thread_running = false;
-    if (is_test_thread_running) {
-        return;
-    }
+    if (_uart_remaining) return;
+    _uart_tick      = millis();
+    _uart_remaining = 6;
+}
 
-    is_test_thread_running = true;
-    std::thread([&]() {
-        for (int i = 0; i < 6; i++) {
-            std::this_thread::sleep_for(std::chrono::seconds(1));
-            std::lock_guard<std::mutex> lock(GetHAL()->uartMonitorData.mutex);
-            std::string send_msg = "[2025-04-24 14:32:38.111] [info] [panel-com] recv msg: 32\n";
-            APP_LOGI(_tag, "send msg: %s", send_msg.c_str());
-            for (auto c : send_msg) {
-                GetHAL()->uartMonitorData.rxQueue.push(c);
-            }
-        }
-        is_test_thread_running = false;
-    }).detach();
+std::string HalDesktop::uartMonitorRead()
+{
+    std::string data;
+    const auto now = millis();
+    while (_uart_remaining && now - _uart_tick >= 1000) {
+        data += "[2025-04-24 14:32:38.111] [info] [panel-com] recv msg: 32\n";
+        _uart_tick += 1000;
+        --_uart_remaining;
+    }
+    return data;
 }

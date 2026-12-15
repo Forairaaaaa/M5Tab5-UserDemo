@@ -40,8 +40,14 @@ foreach(board IN ITEMS tab5 tab5x)
         "${root}/platforms/desktop/sdl_display.cpp")
     target_include_directories(desktop_${board} PUBLIC "${root}/platforms/desktop")
     target_link_libraries(desktop_${board} PUBLIC assets_${board} mcui::core SDL2::SDL2)
+    add_library(services_${board} OBJECT
+        "${root}/app/hal/hal.cpp"
+        "${root}/app/apps/utils/audio/audio.cpp"
+        "${root}/platforms/desktop/hal/hal_desktop.cpp"
+        "${root}/platforms/desktop/hal/components/hal_audio.cpp")
+    target_link_libraries(services_${board} PUBLIC desktop_${board})
     add_executable(runtime_${board} runtime.cpp "${root}/app/ui/runtime.cpp")
-    target_link_libraries(runtime_${board} PRIVATE desktop_${board} mooncake)
+    target_link_libraries(runtime_${board} PRIVATE services_${board} mooncake)
     add_test(NAME runtime_${board} COMMAND runtime_${board})
     add_executable(home_${board} home.cpp)
     target_link_libraries(home_${board} PRIVATE desktop_${board})
@@ -56,3 +62,9 @@ target_include_directories(camera PRIVATE "${root}/app")
 target_link_libraries(camera PRIVATE Threads::Threads)
 add_test(NAME camera COMMAND camera)
 set_tests_properties(camera PROPERTIES TIMEOUT 15)
+
+
+add_executable(services services.cpp "${root}/app/ui/runtime.cpp")
+target_link_libraries(services PRIVATE services_tab5x mooncake)
+add_test(NAME services COMMAND services)
+set_tests_properties(services PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")

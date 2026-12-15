@@ -73,10 +73,7 @@ public:
             return;
         }
 
-        std::lock_guard<std::mutex> lock(GetHAL()->uartMonitorData.mutex);
-        while (!GetHAL()->uartMonitorData.rxQueue.empty()) {
-            uint8_t c = GetHAL()->uartMonitorData.rxQueue.front();
-            GetHAL()->uartMonitorData.rxQueue.pop();
+        for (uint8_t c : GetHAL()->uartMonitorRead()) {
             _msg_panel->addChar(c);
         }
     }

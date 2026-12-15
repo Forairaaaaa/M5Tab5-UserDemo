@@ -1,14 +1,10 @@
 #include <ui/runtime.h>
 #include <assets/images.h>
 #include <sdl_display.h>
-#include <apps/utils/audio/audio.h>
+#include <hal/hal_desktop.h>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
-
-void audio::play_tone_from_midi(int, double)
-{
-}
 
 struct Board final : hal::HalBase {
     uint32_t now   = 0;
@@ -78,8 +74,16 @@ static int exercise(bool preview, const char* output)
     SdlDisplay display;
     if (!display.open()) return 1;
     auto renderer = std::make_unique<ui::Renderer>(display, display.surface());
-    Board board;
-    if (!preview) {
+    if (preview) {
+        hal::Inject(std::make_unique<HalDesktop>());
+        ui::Runtime app(*GetHAL(), display, *renderer);
+        while (app.update()) SDL_Delay(4);
+        return 0;
+    }
+    auto simulated = std::make_unique<Board>();
+    auto& board    = *simulated;
+    hal::Inject(std::move(simulated));
+    {
         ui::Runtime early(board, display, *renderer);
         if (!early.update()) return 2;
         quit();
@@ -87,13 +91,6 @@ static int exercise(bool preview, const char* output)
     }
 
     ui::Runtime app(board, display, *renderer);
-    if (preview) {
-        do {
-            board.now = SDL_GetTicks();
-            SDL_Delay(4);
-        } while (app.update());
-        return 0;
-    }
     uint32_t ap = 0;
     bool moving = false, suffix = false;
     for (uint32_t ms = 0; ms < 6000; ms += 10) {
@@ -145,6 +142,7 @@ int main(int argc, char** argv)
 {
     const bool preview = argc == 2 && !std::strcmp(argv[1], "--preview");
     const int result   = exercise(preview, argc == 2 && !preview ? argv[1] : nullptr);
+    hal::Destroy();
     if (result) std::fprintf(stderr, "Runtime test failed at step %d\n", result);
     return result;
 }

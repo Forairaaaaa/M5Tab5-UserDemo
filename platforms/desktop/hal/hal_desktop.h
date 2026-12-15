@@ -5,9 +5,12 @@
  */
 #pragma once
 #include <hal/hal.h>
+#include <optional>
 
 class HalDesktop : public hal::HalBase {
 public:
+    ~HalDesktop() override;
+
     std::string type() override
     {
         return "Desktop";
@@ -57,9 +60,16 @@ public:
     bool headPhoneDetect() override;
     std::vector<uint8_t> i2cScan(bool isInternal) override;
 
+    std::string uartMonitorRead() override;
     void uartMonitorSend(std::string msg, bool newLine = true) override;
 
 private:
+    uint32_t _audio_device  = 0;
+    bool _audio_initialized = false;
+    std::optional<uint32_t> _record_started;
+    std::optional<uint32_t> _music_started;
+    uint32_t _uart_tick             = 0;
+    int _uart_remaining             = 0;
     uint8_t _current_lcd_brightness = 100;
     uint8_t _current_speaker_volume = 20;
     bool _charge_qc_enable          = false;
