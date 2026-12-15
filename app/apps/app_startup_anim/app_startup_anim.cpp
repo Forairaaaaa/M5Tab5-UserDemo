@@ -5,6 +5,7 @@
  */
 #include "app_startup_anim.h"
 #include <hal/hal.h>
+#include <apps/utils/ui/lock.h>
 #include <mooncake.h>
 #include <diagnostics.h>
 #include <assets/assets.h>

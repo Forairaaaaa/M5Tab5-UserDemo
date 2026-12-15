@@ -10,7 +10,7 @@ void audio::play_tone_from_midi(int, double)
 {
 }
 
-struct Board final : hal::Devices {
+struct Board final : hal::HalBase {
     uint32_t now   = 0;
     uint8_t volume = 0, light = 100;
     std::string events;

@@ -5,6 +5,7 @@
  */
 #include "toast.h"
 #include <hal/hal.h>
+#include <apps/utils/ui/lock.h>
 #include <mooncake.h>
 #include <diagnostics.h>
 #include <memory>

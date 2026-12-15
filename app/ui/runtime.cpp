@@ -140,7 +140,7 @@ private:
     Runtime& app_;
 };
 
-Runtime::Runtime(hal::Devices& devices, hal::InputSource& input, Renderer& renderer)
+Runtime::Runtime(hal::HalBase& devices, hal::InputSource& input, Renderer& renderer)
     : devices_(devices), input_(input), renderer_(renderer)
 {
     startup_id_ = apps_.installApp(std::make_unique<Startup>(*this));

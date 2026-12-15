@@ -6,7 +6,6 @@
 #pragma once
 #include <hal/hal.h>
 #include <ina226.hpp>
-#include <lvgl.h>
 #include "utils/rx8130/rx8130.h"
 
 class HalEsp32 : public hal::HalBase {
@@ -24,15 +23,10 @@ public:
 
     INA226 ina226;
     RX8130_Class rx8130;
-    lv_disp_t* lvDisp      = nullptr;
-    lv_indev_t* lvKeyboard = nullptr;
 
     void setDisplayBrightness(uint8_t brightness) override;
     uint8_t getDisplayBrightness() override;
     std::string getDisplayPanelIc() override;
-
-    void lvglLock() override;
-    void lvglUnlock() override;
 
     void updatePowerMonitorData() override;
     void updateImuData() override;

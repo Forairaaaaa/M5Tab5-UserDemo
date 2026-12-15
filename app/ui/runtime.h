@@ -10,7 +10,7 @@ namespace ui {
 // One owner drives Mooncake, input and composition. The platform owns all three services.
 class Runtime {
 public:
-    Runtime(hal::Devices& devices, hal::InputSource& input, Renderer& renderer);
+    Runtime(hal::HalBase& devices, hal::InputSource& input, Renderer& renderer);
     ~Runtime();
     Runtime(const Runtime&)            = delete;
     Runtime& operator=(const Runtime&) = delete;
@@ -24,7 +24,7 @@ public:
 private:
     class Startup;
     class Launcher;
-    hal::Devices& devices_;
+    hal::HalBase& devices_;
     hal::InputSource& input_;
     Renderer& renderer_;
     mooncake::Mooncake apps_;

@@ -10,6 +10,9 @@
 #include <diagnostics.h>
 #include <string>
 #include <thread>
+#if defined(__APPLE__) && defined(__MACH__)
+#include <lvgl.h>
+#endif
 
 using namespace mooncake;
 

@@ -6,6 +6,7 @@
 #include "view.h"
 #include <lvgl.h>
 #include <hal/hal.h>
+#include <apps/utils/ui/lock.h>
 #include <diagnostics.h>
 #include <assets/assets.h>
 #include <smooth_ui_toolkit.hpp>

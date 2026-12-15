@@ -10,7 +10,7 @@ void audio::play_tone_from_midi(int midi, double)
     tones.push_back(midi);
 }
 
-struct Devices final : hal::Devices {
+struct Devices final : hal::HalBase {
     uint8_t light = 100, volume = 60;
     int writes = 0, audio_writes = 0, samples = 0;
     bool limit     = false;

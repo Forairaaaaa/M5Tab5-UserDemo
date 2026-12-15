@@ -258,7 +258,7 @@ void HalEsp32::hid_init()
     auto lvMouse = lv_indev_create();
     lv_indev_set_type(lvMouse, LV_INDEV_TYPE_POINTER);
     lv_indev_set_read_cb(lvMouse, lvgl_mouse_read_cb);
-    lv_indev_set_display(lvMouse, lvDisp);
+    lv_indev_set_display(lvMouse, lv_display_get_default());
 
     _cursor_img = lv_image_create(lv_screen_active()); /*Create an image object for the cursor */
     lv_image_set_src(_cursor_img, &mouse_cursor);      /*Set the image source*/

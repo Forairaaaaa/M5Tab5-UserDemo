@@ -13,17 +13,12 @@ public:
         return "Desktop";
     }
 
-    void init() override;
-
     void delay(uint32_t ms) override;
     uint32_t millis() override;
     int getCpuTemp() override;
 
     void setDisplayBrightness(uint8_t brightness) override;
     uint8_t getDisplayBrightness() override;
-
-    void lvglLock() override;
-    void lvglUnlock() override;
 
     void setSpeakerVolume(uint8_t volume) override;
     uint8_t getSpeakerVolume() override;
@@ -73,6 +68,4 @@ private:
     bool _ext_port1_power_enable    = false;
     bool _usba_5v_enable            = true;
     bool _ext_antenna_enable        = false;
-
-    void lvgl_init();
 };

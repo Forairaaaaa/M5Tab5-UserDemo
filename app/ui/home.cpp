@@ -11,7 +11,7 @@
 namespace ui {
 using namespace mcui::render;
 
-Home::Home(hal::Devices& devices) : devices_(devices)
+Home::Home(hal::HalBase& devices) : devices_(devices)
 {
     // Button rectangles and label anchors are independent of the artwork extents.
     hits_.Register({Brighter, {1105, 494, 81, 85}});

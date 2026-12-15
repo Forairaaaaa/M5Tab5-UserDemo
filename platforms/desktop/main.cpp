@@ -8,6 +8,8 @@
 #include <memory>
 #include <hal/hal.h>
 
+void init_desktop_widgets();
+
 int main()
 {
     // 应用层初始化回调
@@ -16,6 +18,7 @@ int main()
     callback.onHalInjection = []() {
         // 注入桌面平台的硬件抽象
         hal::Inject(std::make_unique<HalDesktop>());
+        init_desktop_widgets();
     };
 
     // 启动应用层

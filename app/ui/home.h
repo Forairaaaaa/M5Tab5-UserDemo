@@ -10,7 +10,7 @@ namespace ui {
 
 class Home {
 public:
-    explicit Home(hal::Devices& devices);
+    explicit Home(hal::HalBase& devices);
     Home(const Home&)            = delete;
     Home& operator=(const Home&) = delete;
     bool input(const hal::Input& event);
@@ -30,7 +30,7 @@ private:
     void adjust(Control control, uint32_t now);
     void readSwitches();
 
-    hal::Devices& devices_;
+    hal::HalBase& devices_;
     std::array<mcui::core::HitEntry, 4> buttons_{};
     mcui::core::HitRegistry hits_{buttons_.data(), buttons_.size()};
     Control down_ = None;

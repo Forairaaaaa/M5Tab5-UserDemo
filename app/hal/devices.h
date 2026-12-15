@@ -7,11 +7,11 @@
 #include "board_variant.h"
 #include "camera.h"
 #include <cstdint>
+#include <ctime>
 #include <memory>
+#include <mutex>
 #include <queue>
 #include <string>
-#include <ctime>
-#include <mutex>
 #include <vector>
 
 /**
@@ -24,9 +24,9 @@ namespace hal {
  * @brief
  *
  */
-class Devices {
+class HalBase {
 public:
-    virtual ~Devices() = default;
+    virtual ~HalBase() = default;
 
     /**
      * @brief

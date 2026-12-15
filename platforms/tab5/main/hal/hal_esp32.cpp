@@ -14,36 +14,9 @@ extern "C" {
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #include <bsp/m5stack_tab5.h>
-#include <lv_demos.h>
-
-extern esp_lcd_touch_handle_t _lcd_touch_handle;
+#include <apps/utils/ui/lock.h>
 
 static constexpr char _tag[] = "hal";
-
-static void lvgl_read_cb(lv_indev_t* indev, lv_indev_data_t* data)
-{
-    if (_lcd_touch_handle == NULL) {
-        data->state = LV_INDEV_STATE_REL;
-        return;
-    }
-
-    uint16_t touch_x[1];
-    uint16_t touch_y[1];
-    uint16_t touch_strength[1];
-    uint8_t touch_cnt = 0;
-
-    esp_lcd_touch_read_data(_lcd_touch_handle);
-    bool touchpad_pressed =
-        esp_lcd_touch_get_coordinates(_lcd_touch_handle, touch_x, touch_y, touch_strength, &touch_cnt, 1);
-
-    if (!touchpad_pressed) {
-        data->state = LV_INDEV_STATE_REL;
-    } else {
-        data->state   = LV_INDEV_STATE_PR;
-        data->point.x = touch_x[0];
-        data->point.y = touch_y[0];
-    }
-}
 
 void HalEsp32::init()
 {
@@ -112,7 +85,7 @@ void HalEsp32::init()
                                  .buff_spiram = true,
                                  .sw_rotate   = true,
                              }};
-    lvDisp = bsp_display_start_with_config(&cfg);
+    auto* lvDisp = bsp_display_start_with_config(&cfg);
     // The LVGL task is already running here and the start call does not take the port lock.
     // Hold it for every LVGL call below (rotation, HID cursor objects); unlocked calls race
     // with the LVGL task and can corrupt LVGL's global event list.
@@ -120,12 +93,6 @@ void HalEsp32::init()
     bsp_display_lock(0);
     lv_display_set_rotation(lvDisp, LV_DISPLAY_ROTATION_90);
     bsp_display_backlight_on();
-
-    // // Touchpad lvgl indev
-    // lvTouchpad = lv_indev_create();
-    // lv_indev_set_type(lvTouchpad, LV_INDEV_TYPE_POINTER);
-    // lv_indev_set_read_cb(lvTouchpad, lvgl_read_cb);
-    // lv_indev_set_display(lvTouchpad, lvDisp);
 
     ESP_LOGI(_tag, "usb host init");
     bsp_usb_host_start(BSP_USB_HOST_POWER_MODE_USB_DEV, true);
@@ -239,12 +206,12 @@ std::string HalEsp32::getDisplayPanelIc()
     return std::string(bsp_display_get_panel_ic());
 }
 
-void HalEsp32::lvglLock()
+LvglLockGuard::LvglLockGuard()
 {
     lvgl_port_lock(0);
 }
 
-void HalEsp32::lvglUnlock()
+LvglLockGuard::~LvglLockGuard()
 {
     lvgl_port_unlock();
 }

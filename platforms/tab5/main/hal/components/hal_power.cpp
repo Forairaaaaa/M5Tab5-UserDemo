@@ -115,7 +115,7 @@ void HalEsp32::sleepAndTouchWakeup()
 {
     ESP_LOGI(_tag, "sleep and touch wakeup");
 
-    lvglLock();
+    bsp_display_lock(0);
     auto brightness = getDisplayBrightness();
     setDisplayBrightness(0);
 
@@ -146,7 +146,7 @@ void HalEsp32::sleepAndTouchWakeup()
 
     // esp_restart();
 
-    lvglUnlock();
+    bsp_display_unlock();
     delay(500);
     setDisplayBrightness(brightness);
 }

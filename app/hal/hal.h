@@ -5,21 +5,8 @@
  */
 #pragma once
 #include "devices.h"
-#include <lvgl.h>
 
 namespace hal {
-
-class HalBase : public Devices {
-public:
-    /* ---------------------------------- Lvgl ---------------------------------- */
-    lv_indev_t* lvTouchpad = nullptr;
-    virtual void lvglLock()
-    {
-    }
-    virtual void lvglUnlock()
-    {
-    }
-};
 
 /**
  * @brief Get the HAL instance
@@ -60,19 +47,3 @@ inline hal::HalBase* GetHAL()
 {
     return hal::Get();
 }
-
-/**
- * @brief
- *
- */
-class LvglLockGuard {
-public:
-    LvglLockGuard()
-    {
-        GetHAL()->lvglLock();
-    }
-    ~LvglLockGuard()
-    {
-        GetHAL()->lvglUnlock();
-    }
-};
