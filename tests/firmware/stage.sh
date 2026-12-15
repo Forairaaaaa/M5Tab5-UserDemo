@@ -33,6 +33,7 @@ set(APP_LAYER_SRCS
     ui/switches.cpp
     ui/power.cpp
     ui/sd.cpp
+    ui/i2c.cpp
     ui/panel.cpp
     ui/rtc.cpp
     ui/home.cpp)

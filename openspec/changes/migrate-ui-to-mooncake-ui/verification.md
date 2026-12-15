@@ -220,3 +220,9 @@ CTest `overlay` 从毫秒回绕前开始，检查窗口中间尺寸、快速重�
 基于 `0c9b0fd`。`sd_tab5`、`sd_tab5x` 固定目录与基准一致。两版检查无卡不扫描、空卡、65 行、253 字节长文件名横向滑到最后一个字节、末页限位、关闭重开不留旧数据。硬件 HAL 原挂载检查固定返回成功，现以实际挂载结果区分缺卡和空卡，扫描返回后统一卸载。只提交可见行，完整重绘与局部帧一致。22 项 Release 通过。
 
 [tab5 sd](previews/tab5-sd.webp) · [tab5x sd](previews/tab5x-sd.webp) · [tab5 sd_empty](previews/tab5-sd_empty.webp) · [tab5x sd_empty](previews/tab5x-sd_empty.webp)
+
+## 7.4 · 两条 I²C 总线
+
+基于 `b60de87`。`i2c_tab5`、`i2c_tab5x` 以基准地址和重复、越界地址回放。内部页点击 (72,215) 无声音、写入或画面变化。切到 Port A 后核对 299 / 300 ms 边界，停电 5 秒无外部扫描、再供电恢复，页面与主页回读同一开关。切回内部页并等待提示退出后逐像素还原。主动关闭与直接销毁各释放一次。24 项 Release 和 Debug 内存检查通过。
+
+[tab5 i2c_internal](previews/tab5-i2c_internal.webp) · [tab5x i2c_internal](previews/tab5x-i2c_internal.webp) · [tab5 i2c_port_a](previews/tab5-i2c_port_a.webp) · [tab5x i2c_port_a](previews/tab5x-i2c_port_a.webp) · [tab5 i2c_power_off](previews/tab5-i2c_power_off.webp) · [tab5x i2c_power_off](previews/tab5x-i2c_power_off.webp)

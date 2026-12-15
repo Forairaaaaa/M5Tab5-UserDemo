@@ -34,6 +34,7 @@ Home::Home(hal::HalBase& devices) : devices_(devices)
     hits_.Register({Shake, centered(562, -172, 146, 70)});
     hits_.Register({Alarm, centered(562, -98, 146, 70)});
     hits_.Register({Sd, centered(-46, 300, 100, 100)});
+    hits_.Register({I2c, centered(newer ? -598 : -505, newer ? 180 : 229, 100, 100)});
     brightness_.text = std::to_string(devices_.getDisplayBrightness());
     volume_.text     = std::to_string(devices_.getSpeakerVolume());
     panel_ic_        = "LCD IC: " + devices_.getDisplayPanelIc();
@@ -71,6 +72,8 @@ bool Home::input(const hal::Input& event)
                     panel_ = powerPanel(devices_, notices_, event.time_ms, static_cast<PowerAction>(hit - Off));
                 else if (hit == Sd)
                     panel_ = sdPanel(devices_, notices_, event.time_ms);
+                else if (hit == I2c)
+                    panel_ = i2cPanel(devices_, notices_, event.time_ms);
                 else if (hit >= Charge)
                     toggle(hit, event.time_ms);
                 else

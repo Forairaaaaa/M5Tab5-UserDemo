@@ -64,4 +64,5 @@ PanelPtr rtcPanel(hal::HalBase&, Notices&, uint32_t now);
 enum class PowerAction { Off, Touch, Shake, Alarm };
 PanelPtr powerPanel(hal::HalBase&, Notices&, uint32_t now, PowerAction);
 PanelPtr sdPanel(hal::HalBase&, Notices&, uint32_t now);
+PanelPtr i2cPanel(hal::HalBase&, Notices&, uint32_t now);
 }  // namespace ui

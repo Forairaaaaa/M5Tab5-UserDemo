@@ -38,6 +38,7 @@ private:
         Shake,
         Alarm,
         Sd,
+        I2c,
         ControlCount
     };
     struct Readout {
