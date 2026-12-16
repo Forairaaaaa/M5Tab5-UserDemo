@@ -121,34 +121,38 @@ private:
 
     bool draw(Canvas& canvas) const override
     {
-        return _mbus.draw(canvas, 205) && Panel::draw(canvas);
+        return _mbus.draw(canvas, 205) && _mbus.drawContent(canvas, [&](Rect) { return draw_group(canvas, 1); }) &&
+               Panel::draw(canvas);
     }
 
     bool onDraw(Canvas& canvas) const override
     {
-        bool ok = true;
-        for (int g = 0; g < 2; ++g) {
-            auto box = _panel_bounds[g];
-            if (!canvas.PushClip({box.x, int16_t(box.y + 4), box.width, int16_t(box.height - 8)})) {
-                return false;
-            }
-            ok &= label(canvas, 210 + g, box.x + box.width / 2, box.y + 26 - _offsets[g], g ? "MBUS" : "Ext.Port1",
-                        Montserrat18, 0xd8d8d8);
-            for (int i = g ? 6 : 0; i < (g ? 24 : 6); ++i) {
-                auto r = row(i);
-                if (r.Bottom() <= box.y || r.y >= box.Bottom()) {
-                    continue;
-                }
-                int id = 220 + i * 4;
-                ok &= canvas.RoundRect(id, r, 18, Color::FromHex(0x383838));
-                ok &= label(canvas, id + 1, r.x + 48, r.y + 31, "G" + std::to_string(_gpio_pins[i]), Montserrat28,
-                            0xfafafa);
-                ok &= canvas.RoundRect(id + 2, button(r), 16, Color::FromHex(_pin_high[i] ? 0xdd380d : 0x58b358));
-                ok &= label(canvas, id + 3, r.x + 162, r.y + 31, _pin_high[i] ? "HIGH" : "LOW", theme::body, 0xffffff);
-            }
-            canvas.PopClip();
-            ok &= scrollbar(canvas, 212 + g, box, height(g), _offsets[g]);
+        return draw_group(canvas, 0);
+    }
+
+    bool draw_group(Canvas& canvas, int g) const
+    {
+        bool ok  = true;
+        auto box = _panel_bounds[g];
+        if (!pushClip(canvas, {box.x, int16_t(box.y + 4), box.width, int16_t(box.height - 8)})) {
+            return false;
         }
+        ok &= label(canvas, 210 + g, box.x + box.width / 2, box.y + 26 - _offsets[g], g ? "MBUS" : "Ext.Port1",
+                    Montserrat18, 0xd8d8d8);
+        for (int i = g ? 6 : 0; i < (g ? 24 : 6); ++i) {
+            auto r = row(i);
+            if (r.Bottom() <= box.y || r.y >= box.Bottom()) {
+                continue;
+            }
+            int id = 220 + i * 4;
+            ok &= canvas.RoundRect(id, r, 18, Color::FromHex(0x383838));
+            ok &=
+                label(canvas, id + 1, r.x + 48, r.y + 31, "G" + std::to_string(_gpio_pins[i]), Montserrat28, 0xfafafa);
+            ok &= canvas.RoundRect(id + 2, button(r), 16, Color::FromHex(_pin_high[i] ? 0xdd380d : 0x58b358));
+            ok &= label(canvas, id + 3, r.x + 162, r.y + 31, _pin_high[i] ? "HIGH" : "LOW", theme::body, 0xffffff);
+        }
+        canvas.PopClip();
+        ok &= scrollbar(canvas, 212 + g, box, height(g), _offsets[g]);
         return ok;
     }
 };

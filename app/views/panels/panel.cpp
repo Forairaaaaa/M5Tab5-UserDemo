@@ -80,14 +80,12 @@ bool Panel::draw(mcui::render::Canvas& canvas) const
     if (!_popup.draw(canvas, 200)) {
         return false;
     }
-    if (_popup.state() != Popup::Open) {
-        return true;
-    }
-    auto box = _popup.bounds();
-    if (_title && !label(canvas, 202, box.x + box.width / 2, box.y + 26, _title, Montserrat18, 0xd8d8d8)) {
-        return false;
-    }
-    return onDraw(canvas);
+    return _popup.drawContent(canvas, [&](auto box) {
+        if (_title && !label(canvas, 202, box.x + box.width / 2, box.y + 26, _title, Montserrat18, 0xd8d8d8)) {
+            return false;
+        }
+        return onDraw(canvas);
+    });
 }
 
 }  // namespace tab5

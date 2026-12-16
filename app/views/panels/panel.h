@@ -30,6 +30,15 @@ public:
     }
 
 protected:
+    // Canvas clips are specified in screen coordinates, even under a translation.
+    static bool pushClip(mcui::render::Canvas& canvas, mcui::render::Rect box)
+    {
+        const auto translation = canvas.Transform();
+        box.x += int16_t(translation.tx);
+        box.y += int16_t(translation.ty);
+        return canvas.PushClip(box);
+    }
+
     virtual void onOpen(uint32_t now, std::time_t wallTime)
     {
     }

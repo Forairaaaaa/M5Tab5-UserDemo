@@ -36,6 +36,36 @@ public:
     bool update(uint32_t now);
     bool draw(mcui::render::Canvas& canvas, uint32_t id) const;
     mcui::render::Rect bounds() const;
+
+    // Panel layouts use settled screen coordinates. Reveal them around the moving
+    // centre without scaling text or changing hit targets during the spring.
+    template <typename Draw>
+    bool drawContent(mcui::render::Canvas& canvas, Draw draw) const
+    {
+        if (_state == Open) {
+            return draw(_style.target);
+        }
+        if (_state != Opening) {
+            return true;
+        }
+        const auto box    = bounds();
+        const auto target = _style.target;
+        const int dx      = box.x + box.width / 2 - (target.x + target.width / 2);
+        const int dy      = box.y + box.height / 2 - (target.y + target.height / 2);
+        if (!canvas.PushClip(
+                {int16_t(box.x + 1), int16_t(box.y + 1), int16_t(box.width - 2), int16_t(box.height - 2)})) {
+            return false;
+        }
+        if (!canvas.PushTransform(mcui::render::Matrix2D::Translate(dx, dy))) {
+            canvas.PopClip();
+            return false;
+        }
+        const bool ok = draw(target);
+        canvas.PopTransform();
+        canvas.PopClip();
+        return ok;
+    }
+
     // Body controls own their own gestures. Background and close-dot gestures
     // stay captured through release, even while the window is closing.
     bool intercept(const hal::Input& event, bool allowOutside = false);

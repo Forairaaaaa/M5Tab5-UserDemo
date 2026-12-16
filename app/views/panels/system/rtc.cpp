@@ -78,7 +78,15 @@ private:
         _offset = std::clamp(row, 0, (_active_menu == 0 ? 100 : 12) - _visible_rows);
     }
 
-    void onOpen(uint32_t, std::time_t wallTime) override
+    bool update(uint32_t now, std::time_t wallTime) override
+    {
+        if (_popup.state() == Popup::Opening) {
+            set_time(wallTime);
+        }
+        return Panel::update(now, wallTime);
+    }
+
+    void set_time(std::time_t wallTime)
     {
         if (auto* local_time = std::localtime(&wallTime)) {
             _year           = std::clamp(local_time->tm_year + 1900, 2000, 2099);

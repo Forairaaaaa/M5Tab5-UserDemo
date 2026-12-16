@@ -79,7 +79,7 @@ private:
                                _state == Scanning ? "Scanning SD Card ..." : "No files found on SD Card.", Montserrat24,
                                0xfafafa);
         }
-        if (!canvas.PushClip({341, 255, 513, 333})) {
+        if (!pushClip(canvas, {341, 255, 513, 333})) {
             return false;
         }
         // Only emit visible rows. A horizontal drag reveals the end of a long name.

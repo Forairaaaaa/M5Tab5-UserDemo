@@ -108,7 +108,7 @@ private:
         ok &= label(canvas, 212, 828, 534, "Send \"Hello M5Stack!\"", theme::body, 0xe7e7e7);
         ok &= label(canvas, 213, 426, 521, "Port: RS485", Montserrat18, 0xdedede, Align::Left);
         ok &= label(canvas, 214, 426, 543, "Baud: 115200", Montserrat18, 0xdedede, Align::Left);
-        if (!canvas.PushClip({410, 167, 578, 321})) {
+        if (!pushClip(canvas, {410, 167, 578, 321})) {
             return false;
         }
         uint32_t id = 220;
