@@ -26,20 +26,29 @@ void Panel::close(uint32_t now)
     }
 }
 
-void Panel::input(const hal::Input& event)
+void Panel::input(const hal::Input& raw)
 {
-    auto before = _popup.state();
-    if (_popup.intercept(event, containsExtraArea(event))) {
-        if (before == Popup::Open && _popup.state() == Popup::Closing) {
-            dismiss(event.timeMs);
+    if (!_popup.active()) {
+        return;
+    }
+    if (_popup.intercept(raw, containsExtraArea(raw))) {
+        if (_popup.state() == Popup::Closing) {
+            dismiss(raw.timeMs);
         }
         return;
     }
 
-    if (before != Popup::Open) {
-        return;
+    if (raw.kind == hal::Input::Down) {
+        // Pin the whole gesture to the content that was under the finger.
+        _press_offset = contentOffset(raw);
+        if (_popup.state() == Popup::Opening) {
+            _popup.settle();
+            onOpen(raw.timeMs, _wall_time);
+        }
     }
-
+    auto event = raw;
+    event.x -= _press_offset.x;
+    event.y -= _press_offset.y;
     if (event.kind == hal::Input::Down) {
         _press_start = event;
         _is_pressed  = true;
@@ -63,6 +72,7 @@ void Panel::input(const hal::Input& event)
 
 bool Panel::update(uint32_t now, std::time_t wallTime)
 {
+    _wall_time   = wallTime;
     auto before  = _popup.state();
     bool changed = _popup.update(now);
     if (_popup.state() == Popup::Open) {

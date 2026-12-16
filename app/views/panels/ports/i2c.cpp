@@ -20,7 +20,6 @@ public:
     I2cScanWindow(hal::HalBase& devices, Notices& notices, uint32_t now)
         : Panel(devices, notices, {_origin, centered(-356, -12, 512, 356), 0x1a1a1a}, now, nullptr)
     {
-        _devices.initPortAI2c();
     }
 
     ~I2cScanWindow() override
@@ -29,7 +28,7 @@ public:
     }
 
 private:
-    bool _port_initialized = true;
+    bool _port_initialized = false;
     bool _scan_internal    = true;
     bool _ext_5v_enabled   = false;
     bool _needs_scan       = true;
@@ -51,6 +50,8 @@ private:
 
     void onOpen(uint32_t now, std::time_t) override
     {
+        _devices.initPortAI2c();
+        _port_initialized = true;
         onUpdate(now);
     }
 

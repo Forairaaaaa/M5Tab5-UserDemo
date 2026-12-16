@@ -24,7 +24,6 @@ public:
     GpioTestWindow(hal::HalBase& devices, Notices& notices, uint32_t now)
         : Panel(devices, notices, {_origin, _panel_bounds[0]}, now, nullptr)
     {
-        _mbus.open({_origin, _panel_bounds[1]}, now);
     }
 
     ~GpioTestWindow() override
@@ -32,14 +31,7 @@ public:
         release();
     }
 
-    bool update(uint32_t now, std::time_t wallTime) override
-    {
-        bool changed = Panel::update(now, wallTime);
-        return _mbus.update(now) || changed;
-    }
-
 private:
-    Popup _mbus;
     std::array<bool, _gpio_pins.size()> _pin_high{};
     bool _initialized   = false;
     int _offsets[2]     = {};
@@ -48,7 +40,12 @@ private:
 
     bool containsExtraArea(const hal::Input& event) const override
     {
-        return inside(_panel_bounds[1], event);
+        return inside(_popup.bounds(_panel_bounds[1]), event);
+    }
+
+    Point contentOffset(const hal::Input& event) const override
+    {
+        return _popup.offset(_panel_bounds[!inside(_popup.bounds(), event)]);
     }
 
     void onOpen(uint32_t, std::time_t) override
@@ -72,10 +69,9 @@ private:
         _initialized = false;
     }
 
-    void onClose(uint32_t now) override
+    void onClose(uint32_t) override
     {
         release();
-        _mbus.close(now);
     }
 
     Rect row(int i) const
@@ -121,7 +117,9 @@ private:
 
     bool draw(Canvas& canvas) const override
     {
-        return _mbus.draw(canvas, 205) && _mbus.drawContent(canvas, [&](Rect) { return draw_group(canvas, 1); }) &&
+        return _popup.draw(canvas, 205, _panel_bounds[1]) &&
+               _popup.drawContent(
+                   canvas, [&](Rect) { return draw_group(canvas, 1); }, _panel_bounds[1]) &&
                Panel::draw(canvas);
     }
 

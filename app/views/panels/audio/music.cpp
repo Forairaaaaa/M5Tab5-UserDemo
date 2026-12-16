@@ -13,7 +13,6 @@ public:
     MusicTestWindow(Board& devices, Notices& notices, uint32_t now)
         : Panel(devices, notices, {centered(225, 279, 75, 75), centered(236, 116, 413, 204)}, now, nullptr, false)
     {
-        _devices.setMicrophoneGain(20);
     }
 
     ~MusicTestWindow() override
@@ -26,14 +25,14 @@ private:
     std::vector<int16_t> _samples;
     uint32_t _last_capture         = 0;
     Board::MusicPlayState_t _state = Board::MUSIC_PLAY_IDLE;
-    bool _is_released              = false;
+    bool _active                   = false;
 
     void stop()
     {
-        if (!_is_released && _devices.getMusicPlayTestState() != Board::MUSIC_PLAY_STOPPING) {
+        if (_active && _devices.getMusicPlayTestState() != Board::MUSIC_PLAY_STOPPING) {
             _devices.stopPlayMusicTest();
         }
-        _is_released = true;
+        _active = false;
     }
 
     void onClose(uint32_t) override
@@ -43,6 +42,8 @@ private:
 
     void onOpen(uint32_t now, std::time_t) override
     {
+        _devices.setMicrophoneGain(20);
+        _active       = true;
         _last_capture = now - 20;
         onUpdate(now);
     }

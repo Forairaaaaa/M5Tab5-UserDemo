@@ -56,7 +56,7 @@ foreach(board IN ITEMS tab5 tab5x)
     set_tests_properties(services_${board} PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")
     foreach(replay IN ITEMS
             home/home home/home_view home/switches
-            panels/opening panels/audio/mic panels/audio/music
+            panels/opening panels/interrupt panels/audio/mic panels/audio/music
             panels/media/preview panels/media/sd
             panels/ports/gpio panels/ports/i2c panels/ports/serial
             panels/system/power panels/system/rtc)

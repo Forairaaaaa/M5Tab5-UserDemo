@@ -25,6 +25,7 @@ private:
     HomeState _state;
     Notices _notices;
     PanelPtr _panel;
+    Control _panel_control       = Control::None;
     Control _pressed_control     = Control::None;
     bool _first_update           = true;
     uint32_t _last_sensor_update = 0;

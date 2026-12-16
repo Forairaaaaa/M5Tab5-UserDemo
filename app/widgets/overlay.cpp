@@ -10,8 +10,8 @@ namespace tab5 {
 using namespace mcui::render;
 
 namespace {
-// Original 0.4 s springs, bounce 0.2 for windows and 0.3 for messages.
-constexpr mcui::core::SpringConfig _popup_spring{171.35f, 20.94f, 0.5f};
+constexpr uint32_t _open_ms  = 260;
+constexpr uint32_t _close_ms = 180;
 constexpr mcui::core::SpringConfig _notice_spring{171.35f, 18.33f, 0.5f};
 
 bool contains(Rect rect, const hal::Input& event)
@@ -22,26 +22,38 @@ bool contains(Rect rect, const hal::Input& event)
 
 bool Popup::open(PopupStyle style, uint32_t now)
 {
-    if (_state != Closed) {
+    if (active()) {
         return false;
     }
-    _style   = style;
-    _state   = Opening;
-    _last    = now;
-    _opacity = 255;
-    _progress.SnapTo(0);
-    _progress.SetTarget(1000);
+    _style = style;
+    resume(_progress, now);
     return true;
+}
+
+void Popup::resume(float progress, uint32_t now)
+{
+    _state   = Opening;
+    _capture = None;
+    _from = _progress = progress;
+    _started          = now;
+    _duration         = std::max(1L, std::lround(_open_ms * std::sqrt(1 - progress)));
+}
+
+void Popup::settle()
+{
+    _progress = 1;
+    _state    = Open;
 }
 
 bool Popup::close(uint32_t now)
 {
-    if (_state != Opening && _state != Open) {
+    if (!active()) {
         return false;
     }
-    _state = Closing;
-    _last = _closed_at = now;
-    _progress.SetTarget(0);
+    _state    = Closing;
+    _from     = _progress;
+    _started  = now;
+    _duration = std::max(1L, std::lround(_close_ms * std::sqrt(_progress)));
     return true;
 }
 
@@ -50,75 +62,87 @@ bool Popup::update(uint32_t now)
     if (_state != Opening && _state != Closing) {
         return false;
     }
-    _progress.Step(now - _last, _popup_spring);
-    _last = now;
+    const auto elapsed    = std::min(now - _started, _duration);
+    const float remaining = 1.f - float(elapsed) / _duration;
     if (_state == Closing) {
-        _opacity = 255 - 255 * std::min<uint32_t>(now - _closed_at, 800) / 800;
-        if (!_opacity) {
+        _progress = _from * remaining * remaining;
+        if (elapsed == _duration) {
             _state = Closed;
         }
-    } else if (!_progress.active) {
-        _state = Open;
+    } else {
+        _progress = 1 - (1 - _from) * remaining * remaining * remaining;
+        // Do not start the device while a dismissal is still held down.
+        if (elapsed == _duration && _capture == None) {
+            settle();
+        }
     }
     return true;
 }
 
-Rect Popup::bounds() const
+Rect Popup::bounds(Rect target) const
 {
-    const auto blend = [&](int a, int b) { return int16_t(std::lround(a + (b - a) * _progress.value / 1000)); };
-    auto a           = _style.source;
-    auto b           = _style.target;
+    const auto blend = [&](int a, int b) { return int16_t(std::lround(a + (b - a) * _progress)); };
+    const auto a     = _style.source;
+    const auto b     = target.Empty() ? _style.target : target;
     return {blend(a.x, b.x), blend(a.y, b.y), blend(a.width, b.width), blend(a.height, b.height)};
+}
+
+Point Popup::offset(Rect target) const
+{
+    if (target.Empty()) {
+        target = _style.target;
+    }
+    const auto box = bounds(target);
+    return {int16_t(box.x + box.width / 2 - target.x - target.width / 2),
+            int16_t(box.y + box.height / 2 - target.y - target.height / 2)};
 }
 
 Popup::Target Popup::target(const hal::Input& event, bool allowOutside) const
 {
-    if (_state == Closed) {
+    if (!active()) {
         return None;
-    }
-    if (_state != Open) {
-        return Consume;
     }
     auto box = bounds();
     if (_style.closeDot && contains({int16_t(box.Right() - 70), int16_t(box.y - 14), 80, 80}, event)) {
         return Dot;
     }
-    if (contains(box, event) || allowOutside) {
-        return None;
-    }
-    return _style.closeOutside ? Background : Consume;
+    return contains(box, event) || allowOutside ? None : Background;
 }
 
 bool Popup::intercept(const hal::Input& event, bool allowOutside)
 {
-    const auto hit = target(event, allowOutside);
     if (event.kind == hal::Input::Down) {
-        _capture = hit;
+        _capture = target(event, allowOutside);
+        _down    = {event.x, event.y};
     }
     if (_capture == None) {
         return false;
     }
-    if (event.kind == hal::Input::Move && hit != _capture) {
+    // A moving edge passing under a stationary finger must not steal its tap.
+    if ((std::abs(event.x - _down.x) > 6 || std::abs(event.y - _down.y) > 6) &&
+        target(event, allowOutside) != _capture) {
         _capture = Consume;
     }
     if (event.kind == hal::Input::Up || event.kind == hal::Input::Cancel) {
         const auto previous = std::exchange(_capture, None);
-        if (event.kind == hal::Input::Up && previous == hit && (hit == Dot || hit == Background)) {
+        if (event.kind == hal::Input::Up && (previous == Dot || previous == Background)) {
             close(event.timeMs);
         }
     }
     return true;
 }
 
-bool Popup::draw(Canvas& canvas, uint32_t id) const
+bool Popup::draw(Canvas& canvas, uint32_t id, Rect target) const
 {
     if (_state == Closed) {
         return true;
     }
-    auto box    = bounds();
+    auto box    = bounds(target);
     auto fill   = Color::FromHex(_style.fill);
     auto border = Color::FromHex(_style.border);
-    fill.a = border.a = _opacity;
+    if (_state == Closing) {
+        fill.a = border.a = uint8_t(255 * std::min(1.f, _progress * 5));
+    }
     if (!canvas.RoundRect(id, box, 24, fill, 1, border)) {
         return false;
     }

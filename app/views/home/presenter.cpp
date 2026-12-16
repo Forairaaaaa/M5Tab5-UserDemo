@@ -24,12 +24,12 @@ bool HomePresenter::input(const hal::Input& event)
         _pressed_control = None;
         return true;
     }
-    if (_panel) {
+    if (_panel && _panel->popup().active()) {
         _panel->input(event);
         _pressed_control = None;
         return true;
     }
-    if (_state.wifi.state() != Popup::Closed && hit != Antenna) {
+    if (_state.wifi.active() && hit != Antenna) {
         _pressed_control = None;
         return false;
     }
@@ -59,6 +59,11 @@ bool HomePresenter::input(const hal::Input& event)
 
 void HomePresenter::activate(Control control, uint32_t now)
 {
+    const float progress = _panel && control == _panel_control ? _panel->popup().progress() : 0;
+    _panel.reset();
+    if (_state.wifi.state() == Popup::Closing && control != Wifi && control != Antenna) {
+        _state.wifi = {};
+    }
     switch (control) {
         case Brighter:
         case Dimmer:
@@ -112,7 +117,11 @@ void HomePresenter::activate(Control control, uint32_t now)
             break;
         case None:
         case ControlCount:
-            break;
+            return;
+    }
+    _panel_control = control;
+    if (progress > 0) {
+        _panel->resume(progress, now);
     }
 }
 
@@ -182,7 +191,7 @@ bool HomePresenter::update(uint32_t now, std::time_t wallTime)
     bool changed = _state.wifi.update(now);
     if (_panel) {
         changed |= _panel->update(now, wallTime);
-        if (_panel->finished()) {
+        if (_panel->popup().state() == Popup::Closed) {
             _panel.reset();
         }
     }

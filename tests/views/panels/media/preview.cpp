@@ -67,12 +67,10 @@ int main(int, char** argv)
     r.tap(50, 40);
     r.tap(1238, 370);
     r.advance(1100);
-    if (b.starts != 1 || b.stops != 1 || r.pixels == opening || r.pixels == home) return 2;
+    if (b.starts != 1 || b.stops != 1 || r.pixels != opening) return 2;
     b.finish();
     r.advance(10);
-    r.advance(850);
-    if (r.pixels != home) return 3;
-    r.open(1238, 370);
+    if (b.starts != 2 || b.stops != 1 || r.pixels != opening) return 3;
     b.publish(0x1234);
     r.advance(20);
     if (r.pixels[140 * 1280 + 401] != 0x2222 || r.pixels[579 * 1280 + 1160] != 0x3333 || r.pixels[0] != home[0])

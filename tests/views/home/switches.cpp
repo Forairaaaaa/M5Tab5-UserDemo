@@ -149,10 +149,14 @@ int main(int argc, char** argv)
     const auto wifi        = screen.pixels;
     const auto description = screen.region({400, 348, 547, 77});
     if (wifi == background || tones != 1 || !board.writes.empty()) return 1;
-    tap(1239, 536);
-    tap(331, 177);
     tap(925, 288);
     if (screen.pixels != wifi || tones != 1 || !board.writes.empty()) return 2;
+    tap(1239, 536);
+    advance(60);
+    if (screen.pixels == wifi || screen.pixels == background || !board.writes.empty()) return 14;
+    tap(331, 177);
+    advance(300);
+    if (screen.pixels != wifi || tones != 2 || !board.writes.empty()) return 15;
     tap(257, 170);
     advance(1200);
     save("-antenna");
@@ -177,7 +181,7 @@ int main(int argc, char** argv)
     if (board.ext || extOff != screen.region({488, 400, 90, 46})) return 7;
     tap(94, 510);
     tap(145, 510);
-    if (board.port != bool(x) || board.writes != (x ? "AACQUEEP" : "AACQUEE") || tones != 8 + x) return 8;
+    if (board.port != bool(x) || board.writes != (x ? "AACQUEEP" : "AACQUEE") || tones != 9 + x) return 8;
 
     const Rect plugs{0, 150, 28, 390};
     const auto empty = screen.region(plugs);

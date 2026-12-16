@@ -16,10 +16,9 @@ constexpr mcui::render::Rect centered(int x, int y, int width, int height)
 struct PopupStyle {
     mcui::render::Rect source;
     mcui::render::Rect target;
-    uint32_t fill     = 0x232323;
-    uint32_t border   = 0;
-    bool closeDot     = false;
-    bool closeOutside = true;
+    uint32_t fill   = 0x232323;
+    uint32_t border = 0;
+    bool closeDot   = false;
 };
 
 class Popup {
@@ -34,29 +33,41 @@ public:
     bool open(PopupStyle style, uint32_t now);
     bool close(uint32_t now);
     bool update(uint32_t now);
-    bool draw(mcui::render::Canvas& canvas, uint32_t id) const;
-    mcui::render::Rect bounds() const;
-
-    // Panel layouts use settled screen coordinates. Reveal them around the moving
-    // centre without scaling text or changing hit targets during the spring.
-    template <typename Draw>
-    bool drawContent(mcui::render::Canvas& canvas, Draw draw) const
+    bool active() const
     {
-        if (_state == Open) {
-            return draw(_style.target);
-        }
-        if (_state != Opening) {
+        return _state == Opening || _state == Open;
+    }
+
+    float progress() const
+    {
+        return _progress;
+    }
+
+    void resume(float progress, uint32_t now);
+    void settle();
+    mcui::render::Rect bounds(mcui::render::Rect target = {}) const;
+    mcui::render::Point offset(mcui::render::Rect target = {}) const;
+    bool draw(mcui::render::Canvas& canvas, uint32_t id, mcui::render::Rect target = {}) const;
+
+    template <typename Draw>
+    bool drawContent(mcui::render::Canvas& canvas, Draw draw, mcui::render::Rect target = {}) const
+    {
+        if (_state == Closed) {
             return true;
         }
-        const auto box    = bounds();
-        const auto target = _style.target;
-        const int dx      = box.x + box.width / 2 - (target.x + target.width / 2);
-        const int dy      = box.y + box.height / 2 - (target.y + target.height / 2);
+        if (target.Empty()) {
+            target = _style.target;
+        }
+        if (_state == Open) {
+            return draw(target);
+        }
+        const auto box   = bounds(target);
+        const auto shift = offset(target);
         if (!canvas.PushClip(
-                {int16_t(box.x + 1), int16_t(box.y + 1), int16_t(box.width - 2), int16_t(box.height - 2)})) {
+                {int16_t(box.x + 8), int16_t(box.y + 8), int16_t(box.width - 16), int16_t(box.height - 16)})) {
             return false;
         }
-        if (!canvas.PushTransform(mcui::render::Matrix2D::Translate(dx, dy))) {
+        if (!canvas.PushTransform(mcui::render::Matrix2D::Translate(shift.x, shift.y))) {
             canvas.PopClip();
             return false;
         }
@@ -66,8 +77,6 @@ public:
         return ok;
     }
 
-    // Body controls own their own gestures. Background and close-dot gestures
-    // stay captured through release, even while the window is closing.
     bool intercept(const hal::Input& event, bool allowOutside = false);
 
 private:
@@ -75,12 +84,13 @@ private:
 
     Target target(const hal::Input& event, bool allowOutside) const;
     Target _capture = None;
+    mcui::render::Point _down{};
     PopupStyle _style{};
-    State _state = Closed;
-    mcui::core::SpringState _progress;
-    uint32_t _last      = 0;
-    uint32_t _closed_at = 0;
-    uint8_t _opacity    = 255;
+    State _state       = Closed;
+    float _progress    = 0;
+    float _from        = 0;
+    uint32_t _started  = 0;
+    uint32_t _duration = 0;
 };
 
 class Notices {

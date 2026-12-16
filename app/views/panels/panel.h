@@ -14,7 +14,7 @@ inline bool inside(mcui::render::Rect box, const hal::Input& event)
     return box.Contains({event.x, event.y, 1, 1});
 }
 
-// Only one peripheral owns the pointer at a time, including during dismissal.
+// A closing panel can still draw, but no longer owns the pointer.
 class Panel {
 public:
     Panel(hal::HalBase& devices, Notices& notices, PopupStyle style, uint32_t now, const char* title,
@@ -24,9 +24,14 @@ public:
     virtual bool update(uint32_t now, std::time_t wallTime);
     virtual bool draw(mcui::render::Canvas& canvas) const;
 
-    virtual bool finished() const
+    const Popup& popup() const
     {
-        return _popup.state() == Popup::Closed;
+        return _popup;
+    }
+
+    void resume(float progress, uint32_t now)
+    {
+        _popup.resume(progress, now);
     }
 
 protected:
@@ -50,6 +55,11 @@ protected:
     virtual bool onUpdate(uint32_t now)
     {
         return false;
+    }
+
+    virtual mcui::render::Point contentOffset(const hal::Input&) const
+    {
+        return _popup.offset();
     }
 
     virtual bool containsExtraArea(const hal::Input&) const
@@ -82,8 +92,10 @@ private:
 
     const char* _title;
     bool _play_close_tone;
-    bool _is_pressed = false;
-    bool _has_moved  = false;
+    mcui::render::Point _press_offset{};
+    std::time_t _wall_time = 0;
+    bool _is_pressed       = false;
+    bool _has_moved        = false;
 };
 
 enum class PowerAction { Off, Touch, Shake, Alarm };

@@ -22,45 +22,12 @@ public:
         stop();
     }
 
-    void input(const hal::Input& event) override
-    {
-        if (_is_closing || _popup.state() == Popup::Closing) {
-            return;
-        }
-        if (_popup.state() == Popup::Opening) {
-            if (event.kind == hal::Input::Down) {
-                _pressed_outside = !inside(_window_rect, event);
-            }
-            if (event.kind == hal::Input::Up && _pressed_outside && !inside(_window_rect, event)) {
-                close(event.timeMs);
-            }
-            if (event.kind == hal::Input::Up || event.kind == hal::Input::Cancel) {
-                _pressed_outside = false;
-            }
-            return;
-        }
-        if (_pressed_outside) {
-            if (event.kind == hal::Input::Up && !inside(_window_rect, event)) {
-                request_close(event.timeMs);
-            }
-            if (event.kind == hal::Input::Up || event.kind == hal::Input::Cancel || event.kind == hal::Input::Down) {
-                _pressed_outside = false;
-            }
-            if (event.kind != hal::Input::Down) {
-                return;
-            }
-        }
-        Panel::input(event);
-    }
-
 private:
     hal::CameraFrame _frame;
     bool _is_fullscreen   = false;
     bool _capture_started = false;
     bool _stop_requested  = false;
-    bool _is_closing      = false;
     bool _capture_failed  = false;
-    bool _pressed_outside = false;
     uint32_t _started_at  = 0;
 
     void stop()
@@ -72,43 +39,33 @@ private:
         _stop_requested = true;
     }
 
-    void request_close(uint32_t now)
+    void onClose(uint32_t) override
     {
-        if (!_capture_started) {
-            return close(now);
-        }
         stop();
-        _is_closing = true;
     }
 
-    // Defer shrinking the popup until the camera task has acknowledged stop.
     bool containsExtraArea(const hal::Input&) const override
     {
-        return true;
+        return _is_fullscreen;
     }
 
     void onClick(const hal::Input& event) override
     {
         if (_frame && (_is_fullscreen || (inside(_preview_rect, _press_start) && inside(_preview_rect, event)))) {
             _is_fullscreen = !_is_fullscreen;
-        } else if (!inside(_window_rect, _press_start) && !inside(_window_rect, event)) {
-            request_close(event.timeMs);
         }
     }
 
     bool onUpdate(uint32_t now) override
     {
-        if (_is_closing) {
-            if (_devices.isCameraCapturing()) {
-                return false;
-            }
-            close(now);
-            return true;
-        }
         if (_capture_failed) {
             return false;
         }
         if (!_capture_started) {
+            // A previous panel may still be draining its camera session.
+            if (_devices.isCameraCapturing()) {
+                return false;
+            }
             _devices.startCameraCapture();
             _started_at      = now;
             _capture_started = true;
@@ -133,9 +90,9 @@ private:
     {
         if (!_frame) {
             return label(canvas, 210, 781, 336,
-                         _is_closing       ? "Closing Camera ..."
-                         : _capture_failed ? "Camera unavailable"
-                                           : "Opening Camera ...",
+                         _popup.state() == Popup::Closing && _capture_started ? "Closing Camera ..."
+                         : _capture_failed                                    ? "Camera unavailable"
+                                                                              : "Opening Camera ...",
                          Montserrat24, 0xfafafa);
         }
         // The compositor reads synchronously into its own surfaces. The current
