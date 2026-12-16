@@ -60,9 +60,8 @@ BootView::Step BootView::update(uint32_t now)
                 step.suffixArrived = true;
             }
             if (!_suffix.active) {
-                _phase       = Hold;
-                _started     = now;
-                step.settled = true;
+                _phase   = Hold;
+                _started = now;
             }
             break;
         case Hold:

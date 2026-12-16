@@ -34,6 +34,7 @@ private:
     Control _panel_control       = Control::None;
     Control _pressed_control     = Control::None;
     bool _first_update           = true;
+    bool _ap_requested           = false;
     uint32_t _last_sensor_update = 0;
     uint32_t _last_switch_update = 0;
     uint32_t _last_clock_update  = 0;

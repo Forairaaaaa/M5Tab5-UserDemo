@@ -26,9 +26,10 @@ struct Board final : hal::HalBase {
     {
         events += "sfx ";
     }
-    void startWifiAp() override
+    bool startWifiAp() override
     {
         events += "ap ";
+        return true;
     }
     uint8_t getSpeakerVolume() override
     {
@@ -101,11 +102,11 @@ static int exercise(bool preview, const char* output)
             delayed.now = ms;
             if (!app.update() || app.runningHome()) return 19;
         }
-        if (delayed.events != "80 sfx ap ") return 20;
+        if (delayed.events != "80 sfx ") return 20;
         delayed.now += 999;
-        if (!app.update() || app.runningHome() || delayed.events != "80 sfx ap ") return 21;
+        if (!app.update() || app.runningHome() || delayed.events != "80 sfx ") return 21;
         ++delayed.now;
-        if (!app.update() || !app.runningHome() || delayed.events != "80 sfx ap 60 ") return 22;
+        if (!app.update() || !app.runningHome() || delayed.events != "80 sfx 60 ") return 22;
     }
 
     struct Replay final : hal::InputSource {
@@ -121,11 +122,12 @@ static int exercise(bool preview, const char* output)
     } replay(display);
     tab5::App app(board, replay, *renderer, tab5::BootView::Window);
     std::vector<uint16_t> landing;
-    uint32_t ap = 0;
+    // At a 10 ms step the suffix comes to rest at 2460 ms.
+    constexpr uint32_t settled = 2460;
     bool moving = false, suffix = false;
     for (uint32_t ms = 0; ms < 6000; ms += 10) {
         board.now = 0xffffff00u + ms;
-        if (ms == 120 || (ap && (ms == ap + 500 || ms == ap + 820))) {
+        if (ms == 120 || ms == settled + 500 || ms == settled + 820) {
             // An expose during boot must redraw without repeating startup commands.
             SDL_Event expose{};
             expose.type         = SDL_WINDOWEVENT;
@@ -145,9 +147,8 @@ static int exercise(bool preview, const char* output)
         };
         if (ms == 600) moving = colored(495, 425, 185, 294);
         if (moving && !suffix && board.events.empty()) suffix = colored(790, 300, 450, 115);
-        if (board.events == "80 sfx ap " && !ap) {
-            ap = ms;
-            if (!moving || !suffix || app.runningHome()) return 6;
+        if (ms == settled) {
+            if (board.events != "80 sfx " || !moving || !suffix || app.runningHome()) return 6;
             if (output) {
                 auto* file = std::fopen(output, "wb");
                 if (!file) return 7;
@@ -155,19 +156,19 @@ static int exercise(bool preview, const char* output)
                 std::fclose(file);
             }
         }
-        if (ap && ms == ap + 690) {
+        if (ms == settled + 690) {
             // The left edge has entered. The right side is still white.
             if (!colored(90, 220, 200, 200) || colored(1020, 20, 240, 680) || app.runningHome()) return 23;
         }
-        if (ap && ms == ap + 980) {
+        if (ms == settled + 980) {
             if (app.runningHome() || board.volume != 80) return 24;
             landing.assign(surface.pixels, surface.pixels + tab5::screen.Area());
         }
         if (app.runningHome()) {
-            if (board.events != "80 sfx ap 60 " || !ap || ms < ap + 1000 || ms > ap + 1040) return 8;
+            if (board.events != "80 sfx 60 " || ms != settled + 1000) return 8;
             if (surface.pixels[0] != static_cast<const uint16_t*>(assets::launcher_bg.data)[0]) return 9;
             if (landing.empty() || !std::equal(landing.begin(), landing.end(), surface.pixels)) return 25;
-            std::printf("AP %u ms, home %u ms\n", ap, ms);
+            std::printf("Home %u ms, AP idle\n", ms);
             auto& input = replay.pointer;
             const std::vector<uint16_t> before(surface.pixels, surface.pixels + tab5::screen.Area());
             input.mouse(board.now, 599, 176, true);
@@ -196,7 +197,7 @@ static int exercise(bool preview, const char* output)
             }
             if (!app.update() || board.light != 80) return 10;
             board.now += 1500;
-            if (!app.update() || board.events != "80 sfx ap 60 ") return 11;
+            if (!app.update() || board.events != "80 sfx 60 ") return 11;
             quit();
             return app.update() ? 12 : 0;
         }

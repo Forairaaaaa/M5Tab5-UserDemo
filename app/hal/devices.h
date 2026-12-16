@@ -274,8 +274,10 @@ public:
     {
         return false;
     }
-    virtual void startWifiAp()
+    // Returns true when the background startup request was accepted.
+    virtual bool startWifiAp()
     {
+        return true;
     }
 
     /* --------------------------------- SD Card -------------------------------- */

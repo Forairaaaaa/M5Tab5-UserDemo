@@ -25,6 +25,12 @@ void audio::play_melody(const std::vector<int>& notes, double)
 }
 
 struct Board : hal::HalBase {
+    int requests = 0;
+    bool startWifiAp() override
+    {
+        ++requests;
+        return !deny;
+    }
     bool charge = true, quick = false, ext = true, usb = true, port = false, antenna = false;
     bool a = false, c = false, jack = false, deny = false;
     std::string writes;
@@ -144,7 +150,9 @@ int main(int argc, char** argv)
     advance(0);
     const auto background = screen.pixels;
     tap(331, 177);
+    if (board.requests) return 16;
     advance(1400);
+    if (board.requests != 1) return 17;
     save("-wifi");
     const auto wifi        = screen.pixels;
     const auto description = screen.region({400, 348, 547, 77});
@@ -167,7 +175,7 @@ int main(int argc, char** argv)
     advance(1400);
     advance(2000);
     advance(1400);
-    if (screen.pixels != background) return 5;
+    if (screen.pixels != background || board.requests != 1) return 5;
 
     constexpr int x = TAB5_BOARD_TAB5X;
     tap(925, 287 + x);
@@ -200,5 +208,31 @@ int main(int argc, char** argv)
     if (screen.region(plugs) == usbBoth || melody != std::vector<int>{84, 88, 84, 88}) return 12;
     board.a = board.c = board.jack = false;
     advance(200);
-    return screen.region(plugs) == empty && melody == std::vector<int>{84, 88, 84, 88, 88, 84, 88, 84} ? 0 : 13;
+    if (screen.region(plugs) != empty || melody != std::vector<int>{84, 88, 84, 88, 88, 84, 88, 84}) return 13;
+
+    // Cancelling the first opening must not start the radio. The antenna opens the same card.
+    Board fresh;
+    tab5::HomePresenter lazy(fresh);
+    auto press = [&](int16_t x, int16_t y) {
+        lazy.input({hal::Input::Down, now, x, y});
+        lazy.input({hal::Input::Up, now, x, y});
+    };
+    auto tick = [&](unsigned ms) { lazy.update(now += ms, 1797300516); };
+    tick(0);
+    press(331, 177);
+    tick(80);
+    press(20, 20);
+    tick(1200);
+    if (fresh.requests) return 18;
+    fresh.deny = true;
+    press(257, 170);
+    tick(1200);
+    tick(2000);
+    if (fresh.requests != 1 || !fresh.antenna) return 19;
+    press(20, 20);
+    tick(1200);
+    fresh.deny = false;
+    press(331, 177);
+    tick(1200);
+    return fresh.requests == 2 ? 0 : 20;
 }

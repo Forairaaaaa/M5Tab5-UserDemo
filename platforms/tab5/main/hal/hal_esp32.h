@@ -79,7 +79,7 @@ public:
 
     void setExtAntennaEnable(bool enable) override;
     bool getExtAntennaEnable() override;
-    void startWifiAp() override;
+    bool startWifiAp() override;
 
     bool mountSdCard() override;
     void unmountSdCard() override;
@@ -99,7 +99,6 @@ private:
     void set_gpio_output_capability();
     void hid_init();
     void rs485_init();
-    bool wifi_init();
     void imu_init();
     void update_system_time();
 

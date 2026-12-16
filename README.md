@@ -9,8 +9,9 @@ The [desktop entry](platforms/desktop/main.cpp),
 [device entry](platforms/tab5/main/app_main.cpp) prepare the hardware,
 input and renderer. All three drive [App](app/app.h) through the same
 [update loop](app/app.cpp). The app plays the startup sound as the logo
-appears, starts the access point when it settles and opens the home screen
-one second later.
+appears and opens the home screen one second after the logo settles.
+The first time the Wi-Fi card fully opens, the device starts its access
+point and HTTP server in the background. They stay active when the card closes.
 
 | Directory | What to change here |
 | --- | --- |

@@ -49,13 +49,9 @@ void App::update_boot(uint32_t now)
         _preview->update(now, _devices.wallTime());
     }
 
-    // A delayed frame can cross both animation milestones at once.
     if (step.suffixArrived) {
         _devices.setSpeakerVolume(80);
         _devices.playStartupSfx();
-    }
-    if (step.settled) {
-        _devices.startWifiAp();
     }
     if (step.finished) {
         _devices.setSpeakerVolume(homeVolume);

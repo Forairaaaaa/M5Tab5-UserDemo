@@ -20,7 +20,6 @@ public:
         bool redraw        = false;
         bool prepare       = false;
         bool suffixArrived = false;
-        bool settled       = false;
         bool finished      = false;
     };
 

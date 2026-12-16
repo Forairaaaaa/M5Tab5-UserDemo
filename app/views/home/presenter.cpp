@@ -212,6 +212,10 @@ bool HomePresenter::update(uint32_t now, std::time_t wallTime)
         popup.follow(_depth, now);
     }
     bool changed = _state.wifi.update(now);
+    if (changed && _state.wifi.state() == Popup::Open && !_ap_requested) {
+        _ap_requested = _devices.startWifiAp();
+        if (!_ap_requested) _notices.show("Failed to start Wi-Fi AP", now);
+    }
     if (_panel) {
         changed |= _panel->update(now, wallTime);
         if (_panel->popup().state() == Popup::Closed) {

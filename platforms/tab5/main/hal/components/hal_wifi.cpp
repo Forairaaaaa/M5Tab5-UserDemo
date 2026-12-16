@@ -172,18 +172,7 @@ void wifi_init_softap()
     ESP_LOGI(TAG, "Wi-Fi AP started. SSID:%s password:%s", WIFI_SSID, WIFI_PASS);
 }
 
-static void wifi_ap_test_task(void* param)
-{
-    wifi_init_softap();
-    start_webserver();
-
-    while (1) {
-        vTaskDelay(pdMS_TO_TICKS(1000));
-    }
-    vTaskDelete(NULL);
-}
-
-bool HalEsp32::wifi_init()
+static void start_ap_task(void*)
 {
     ESP_LOGI(TAG, "wifi init");
 
@@ -194,8 +183,9 @@ bool HalEsp32::wifi_init()
     }
     ESP_ERROR_CHECK(ret);
 
-    xTaskCreate(wifi_ap_test_task, "ap", 4096, nullptr, 5, nullptr);
-    return true;
+    wifi_init_softap();
+    start_webserver();
+    vTaskDelete(nullptr);
 }
 
 void HalEsp32::setExtAntennaEnable(bool enable)
@@ -210,7 +200,7 @@ bool HalEsp32::getExtAntennaEnable()
     return _ext_antenna_enable;
 }
 
-void HalEsp32::startWifiAp()
+bool HalEsp32::startWifiAp()
 {
-    wifi_init();
+    return xTaskCreate(start_ap_task, "ap", 4096, nullptr, 5, nullptr) == pdPASS;
 }
