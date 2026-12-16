@@ -87,7 +87,7 @@ private:
             _devices.setExt5vEnable(!_devices.getExt5vEnable());
             bool on = _devices.getExt5vEnable();
             audio::play_tone_from_midi(on ? 87 : 84);
-            _notices.show(on ? "EXT 5V enabled" : "EXT 5V disabled", event.time_ms);
+            _notices.show(on ? "EXT 5V enabled" : "EXT 5V disabled", event.timeMs);
         } else {
             return;
         }

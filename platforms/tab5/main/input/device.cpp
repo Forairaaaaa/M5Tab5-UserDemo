@@ -7,13 +7,14 @@
 #include <cstring>
 
 namespace tab5 {
+
 namespace {
-uint32_t nowMs()
+uint32_t now_ms()
 {
     return esp_timer_get_time() / 1000;
 }
 
-void IRAM_ATTR touchReady(esp_lcd_touch_handle_t handle)
+void IRAM_ATTR touch_ready(esp_lcd_touch_handle_t handle)
 {
     static_assert(std::atomic_bool::is_always_lock_free);
     static_cast<std::atomic_bool*>(handle->config.user_data)->store(true, std::memory_order_relaxed);
@@ -28,28 +29,36 @@ DeviceInput& input()
 
 esp_err_t DeviceInput::open()
 {
-    if (touch_) return ESP_ERR_INVALID_STATE;
-    const auto result = bsp_touch_new(nullptr, &touch_);
-    if (result != ESP_OK) return result;
-    interrupt_ = std::strcmp(bsp_display_get_panel_ic(), "ILI9881C") != 0;
-    if (interrupt_) {
-        return esp_lcd_touch_register_interrupt_callback_with_data(touch_, touchReady, &notified_);
+    if (_touch) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    const auto result = bsp_touch_new(nullptr, &_touch);
+    if (result != ESP_OK) {
+        return result;
+    }
+    _use_interrupt = std::strcmp(bsp_display_get_panel_ic(), "ILI9881C") != 0;
+    if (_use_interrupt) {
+        return esp_lcd_touch_register_interrupt_callback_with_data(_touch, touch_ready, &_notified);
     }
     return ESP_OK;
 }
 
 void DeviceInput::sample(uint32_t now, bool force)
 {
-    if (!touch_) return;
-    if (interrupt_) {
-        if (!notified_.exchange(false, std::memory_order_relaxed) && !force) return;
-    } else if (!force && now - sampled_ < 20) {
+    if (!_touch) {
         return;
     }
-    sampled_ = now;
+    if (_use_interrupt) {
+        if (!_notified.exchange(false, std::memory_order_relaxed) && !force) {
+            return;
+        }
+    } else if (!force && now - _last_sample < 20) {
+        return;
+    }
+    _last_sample = now;
     esp_lcd_touch_point_data_t point{};
     uint8_t count = 0;
-    if (esp_lcd_touch_read_data(touch_) != ESP_OK || esp_lcd_touch_get_data(touch_, &point, &count, 1) != ESP_OK) {
+    if (esp_lcd_touch_read_data(_touch) != ESP_OK || esp_lcd_touch_get_data(_touch, &point, &count, 1) != ESP_OK) {
         pointer.touchError(now);
         return;
     }
@@ -58,20 +67,23 @@ void DeviceInput::sample(uint32_t now, bool force)
 
 bool DeviceInput::poll(hal::Input& event)
 {
-    if (pointer.poll(event)) return true;
-    sample(nowMs());
+    if (pointer.poll(event)) {
+        return true;
+    }
+    sample(now_ms());
     return pointer.poll(event);
 }
 
 void DeviceInput::waitForWake()
 {
-    pointer.suspend(nowMs());
+    pointer.suspend(now_ms());
     // The release that opened the dialog may have been the last ST712x interrupt.
-    sample(nowMs(), true);
+    sample(now_ms(), true);
     while (!pointer.wakeReady()) {
         vTaskDelay(pdMS_TO_TICKS(20));
-        sample(nowMs(), true);
+        sample(now_ms(), true);
     }
-    pointer.resume(nowMs());
+    pointer.resume(now_ms());
 }
+
 }  // namespace tab5

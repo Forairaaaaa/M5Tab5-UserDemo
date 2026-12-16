@@ -32,7 +32,7 @@ public:
                 _pressed_outside = !inside(_window_rect, event);
             }
             if (event.kind == hal::Input::Up && _pressed_outside && !inside(_window_rect, event)) {
-                close(event.time_ms);
+                close(event.timeMs);
             }
             if (event.kind == hal::Input::Up || event.kind == hal::Input::Cancel) {
                 _pressed_outside = false;
@@ -41,7 +41,7 @@ public:
         }
         if (_pressed_outside) {
             if (event.kind == hal::Input::Up && !inside(_window_rect, event)) {
-                request_close(event.time_ms);
+                request_close(event.timeMs);
             }
             if (event.kind == hal::Input::Up || event.kind == hal::Input::Cancel || event.kind == hal::Input::Down) {
                 _pressed_outside = false;
@@ -92,7 +92,7 @@ private:
         if (_frame && (_is_fullscreen || (inside(_preview_rect, _press_start) && inside(_preview_rect, event)))) {
             _is_fullscreen = !_is_fullscreen;
         } else if (!inside(_window_rect, _press_start) && !inside(_window_rect, event)) {
-            request_close(event.time_ms);
+            request_close(event.timeMs);
         }
     }
 
@@ -140,7 +140,7 @@ private:
         }
         // The compositor reads synchronously into its own surfaces. The current
         // frame remains borrowed for exposes until replacement or stop.
-        auto source = SurfaceView::FromRgb565(_frame.pixels(), _frame.width, _frame.height, _frame.stride_bytes / 2);
+        auto source = SurfaceView::FromRgb565(_frame.pixels(), _frame.width, _frame.height, _frame.strideBytes / 2);
         if (_is_fullscreen) {
             return canvas.BlitSurface(211, source, {}, _frame.sequence());
         }

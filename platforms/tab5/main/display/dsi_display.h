@@ -7,6 +7,7 @@
 #include <freertos/semphr.h>
 
 namespace tab5 {
+
 class DsiDisplay final : public Scanout {
 public:
     ~DsiDisplay() override;
@@ -14,16 +15,17 @@ public:
     render::Surface surface() const;
 
 private:
-    esp_err_t enablePpa();
-    void releasePpa();
+    esp_err_t enable_ppa();
+    void release_ppa();
     bool start(int slot, const uint16_t* pixels, render::Rect target) override;
     bool wait(int slot) override;
     bool sync(int firstRow, int rows) override;
 
-    uint16_t* frame_            = nullptr;
-    uint16_t* raster_           = nullptr;
-    ppa_client_handle_t client_ = nullptr;
-    std::array<SemaphoreHandle_t, 2> done_{};
-    std::array<uint16_t*, 2> staging_{};
+    uint16_t* _frame            = nullptr;
+    uint16_t* _raster           = nullptr;
+    ppa_client_handle_t _client = nullptr;
+    std::array<SemaphoreHandle_t, 2> _done{};
+    std::array<uint16_t*, 2> _staging{};
 };
+
 }  // namespace tab5

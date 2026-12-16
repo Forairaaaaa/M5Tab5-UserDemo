@@ -13,96 +13,111 @@ class PointerInput final : public hal::InputSource {
 public:
     bool poll(hal::Input& event) override
     {
-        std::lock_guard guard(lock_);
-        if (!count_) return false;
-        event = queue_[head_];
-        head_ = (head_ + 1) % queue_.size();
-        --count_;
+        std::lock_guard guard(_lock);
+        if (!_count) {
+            return false;
+        }
+        event = _queue[_head];
+        _head = (_head + 1) % _queue.size();
+        --_count;
         return true;
     }
 
     void touch(uint32_t now, bool pressed, uint16_t rawX = 0, uint16_t rawY = 0)
     {
-        std::lock_guard guard(lock_);
-        if (wake_ != Awake) {
-            if (wake_ == Release && !pressed)
-                wake_ = Press;
-            else if (wake_ == Press && pressed)
-                wake_ = Lift;
-            else if (wake_ == Lift && !pressed)
-                wake_ = Ready;
+        std::lock_guard guard(_lock);
+        if (_wake != Awake) {
+            if (_wake == Release && !pressed) {
+                _wake = Press;
+            } else if (_wake == Press && pressed) {
+                _wake = Lift;
+            } else if (_wake == Lift && !pressed) {
+                _wake = Ready;
+            }
             return;
         }
         if (pressed && (rawX >= 720 || rawY >= 1280)) {
-            cancel(now, touch_);
-            touch_.down = true;  // Wait for a real release before accepting another press.
+            cancel(now, _touch);
+            _touch.down = true;  // Wait for a real release before accepting another press.
             return;
         }
-        update(now, touch_, pressed, pressed ? 1279 - rawY : touch_.x, pressed ? rawX : touch_.y);
+        update(now, _touch, pressed, pressed ? 1279 - rawY : _touch.x, pressed ? rawX : _touch.y);
     }
 
     void touchError(uint32_t now)
     {
-        std::lock_guard guard(lock_);
-        cancel(now, touch_);
+        std::lock_guard guard(_lock);
+        cancel(now, _touch);
     }
 
     void mouse(uint32_t now, int dx, int dy, bool left)
     {
-        std::lock_guard guard(lock_);
-        const int16_t x = std::clamp(mouse_.x + dx, 0, 1279);
-        const int16_t y = std::clamp(mouse_.y + dy, 0, 719);
-        if (wake_ != Awake) {
-            mouse_ = {x, y, left};
+        std::lock_guard guard(_lock);
+        const int16_t x = std::clamp(_mouse.x + dx, 0, 1279);
+        const int16_t y = std::clamp(_mouse.y + dy, 0, 719);
+        if (_wake != Awake) {
+            _mouse = {x, y, left};
         } else {
-            if (!connected_ || x != mouse_.x || y != mouse_.y) push({hal::Input::Cursor, now, x, y});
-            update(now, mouse_, left, x, y);
+            if (!_mouse_connected || x != _mouse.x || y != _mouse.y) {
+                push({hal::Input::Cursor, now, x, y});
+            }
+            update(now, _mouse, left, x, y);
         }
-        connected_ = true;
+        _mouse_connected = true;
     }
 
     void disconnect(uint32_t now)
     {
-        std::lock_guard guard(lock_);
-        cancel(now, mouse_);
-        mouse_.down = false;
-        if (connected_) push({hal::Input::HideCursor, now});
-        connected_ = false;
+        std::lock_guard guard(_lock);
+        cancel(now, _mouse);
+        _mouse.down = false;
+        if (_mouse_connected) {
+            push({hal::Input::HideCursor, now});
+        }
+        _mouse_connected = false;
     }
 
     void suspend(uint32_t now)
     {
-        std::lock_guard guard(lock_);
-        head_ = count_ = 0;
-        owner_         = nullptr;
+        std::lock_guard guard(_lock);
+        _head = _count = 0;
+        _owner         = nullptr;
         push({hal::Input::Cancel, now});
-        wake_ = Release;
+        _wake = Release;
     }
 
     bool wakeReady()
     {
-        std::lock_guard guard(lock_);
-        return wake_ == Ready;
+        std::lock_guard guard(_lock);
+        return _wake == Ready;
     }
 
     void resume(uint32_t now)
     {
-        std::lock_guard guard(lock_);
-        if (wake_ != Ready) return;
-        touch_.down = false;
-        wake_       = Awake;
-        if (connected_) push({hal::Input::Cursor, now, mouse_.x, mouse_.y});
+        std::lock_guard guard(_lock);
+        if (_wake != Ready) {
+            return;
+        }
+        _touch.down = false;
+        _wake       = Awake;
+        if (_mouse_connected) {
+            push({hal::Input::Cursor, now, _mouse.x, _mouse.y});
+        }
     }
 
 private:
     struct Pointer {
-        int16_t x = 0, y = 0;
+        int16_t x = 0;
+        int16_t y = 0;
         bool down = false;
     };
+
     void cancel(uint32_t now, Pointer& pointer)
     {
-        if (owner_ != &pointer) return;
-        owner_ = nullptr;
+        if (_owner != &pointer) {
+            return;
+        }
+        _owner = nullptr;
         push({hal::Input::Cancel, now});
     }
 
@@ -110,12 +125,12 @@ private:
     {
         const auto previous = pointer;
         pointer             = {x, y, down};
-        if (!previous.down && down && !owner_) {
-            owner_ = &pointer;
+        if (!previous.down && down && !_owner) {
+            _owner = &pointer;
             push({hal::Input::Down, now, x, y});
-        } else if (owner_ == &pointer) {
+        } else if (_owner == &pointer) {
             if (!down) {
-                owner_ = nullptr;
+                _owner = nullptr;
                 push({hal::Input::Up, now, x, y});
             } else if (previous.x != x || previous.y != y) {
                 push({hal::Input::Move, now, x, y});
@@ -125,25 +140,31 @@ private:
 
     void push(hal::Input event)
     {
-        if (count_ == queue_.size()) {
+        if (_count == _queue.size()) {
             // Missing an edge must never turn an interrupted drag into a click.
-            owner_           = nullptr;
-            head_            = 0;
-            count_           = 1;
-            queue_[0]        = {hal::Input::Cancel, event.time_ms};
-            queue_[count_++] = {connected_ ? hal::Input::Cursor : hal::Input::HideCursor, event.time_ms, mouse_.x,
-                                mouse_.y};
-            if (event.kind != hal::Input::Cursor && event.kind != hal::Input::HideCursor) return;
+            _owner           = nullptr;
+            _head            = 0;
+            _count           = 1;
+            _queue[0]        = {hal::Input::Cancel, event.timeMs};
+            _queue[_count++] = {_mouse_connected ? hal::Input::Cursor : hal::Input::HideCursor, event.timeMs, _mouse.x,
+                                _mouse.y};
+            if (event.kind != hal::Input::Cursor && event.kind != hal::Input::HideCursor) {
+                return;
+            }
         }
-        queue_[(head_ + count_++) % queue_.size()] = event;
+        _queue[(_head + _count++) % _queue.size()] = event;
     }
 
-    enum Wake { Awake, Release, Press, Lift, Ready } wake_ = Awake;
-    std::mutex lock_;
-    Pointer mouse_{640, 360}, touch_;
-    Pointer* owner_ = nullptr;
-    bool connected_ = false;
-    std::array<hal::Input, 64> queue_{};
-    size_t head_ = 0, count_ = 0;
+    enum Wake { Awake, Release, Press, Lift, Ready } _wake = Awake;
+
+    std::mutex _lock;
+    Pointer _mouse{640, 360};
+    Pointer _touch;
+    Pointer* _owner       = nullptr;
+    bool _mouse_connected = false;
+    std::array<hal::Input, 64> _queue{};
+    size_t _head  = 0;
+    size_t _count = 0;
 };
+
 }  // namespace tab5

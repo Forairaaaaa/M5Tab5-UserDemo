@@ -44,7 +44,7 @@ bool HomePresenter::input(const hal::Input& event)
             break;
         case hal::Input::Up:
             if (std::exchange(_pressed_control, None) == hit && hit != None) {
-                activate(hit, event.time_ms);
+                activate(hit, event.timeMs);
                 return true;
             }
             break;

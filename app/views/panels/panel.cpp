@@ -31,7 +31,7 @@ void Panel::input(const hal::Input& event)
     auto before = _popup.state();
     if (_popup.intercept(event, containsExtraArea(event))) {
         if (before == Popup::Open && _popup.state() == Popup::Closing) {
-            dismiss(event.time_ms);
+            dismiss(event.timeMs);
         }
         return;
     }

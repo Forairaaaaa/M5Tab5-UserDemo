@@ -156,7 +156,7 @@ private:
         local_time.tm_sec   = _time_values[2];
         local_time.tm_isdst = -1;
         _devices.setRtcTime(local_time);
-        _notices.show("Set RTC time to " + format_date(local_time) + " " + format_time(local_time), event.time_ms);
+        _notices.show("Set RTC time to " + format_date(local_time) + " " + format_time(local_time), event.timeMs);
     }
 
     bool onDraw(Canvas& canvas) const override

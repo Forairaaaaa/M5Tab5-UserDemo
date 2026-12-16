@@ -66,9 +66,9 @@ private:
     void onClick(const hal::Input& event) override
     {
         if (inside(button(false), _press_start) && inside(button(false), event)) {
-            close(event.time_ms);
+            close(event.timeMs);
         } else if (inside(button(true), _press_start) && inside(button(true), event)) {
-            confirm(event.time_ms);
+            confirm(event.timeMs);
         }
     }
 

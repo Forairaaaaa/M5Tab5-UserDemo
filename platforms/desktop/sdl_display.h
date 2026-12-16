@@ -14,20 +14,21 @@ public:
 
     bool open();
     tab5::render::Surface surface();
-    bool poll(hal::Input& event) override;
+    bool poll(hal::Input& input) override;
     void BeginFrame(const tab5::render::Rect&) override;
     void Present(const tab5::render::Rect& area, const tab5::render::Surface& src) override;
     void EndFrame() override;
+
     bool presented() const override
     {
-        return ok_;
+        return _frame_ok;
     }
 
 private:
-    SDL_Window* window_     = nullptr;
-    SDL_Renderer* renderer_ = nullptr;
-    SDL_Texture* texture_   = nullptr;
-    std::vector<uint16_t> pixels_;
-    bool initialized_ = false;
-    bool ok_          = false;
+    SDL_Window* _window     = nullptr;
+    SDL_Renderer* _renderer = nullptr;
+    SDL_Texture* _texture   = nullptr;
+    std::vector<uint16_t> _pixels;
+    bool _initialized = false;
+    bool _frame_ok    = false;
 };

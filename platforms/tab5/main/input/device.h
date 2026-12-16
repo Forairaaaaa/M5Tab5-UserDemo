@@ -16,12 +16,14 @@ public:
 
 private:
     void sample(uint32_t now, bool force = false);
-    esp_lcd_touch_handle_t touch_ = nullptr;
-    bool interrupt_               = false;
-    std::atomic_bool notified_{false};
-    uint32_t sampled_ = 0;
+
+    esp_lcd_touch_handle_t _touch = nullptr;
+    bool _use_interrupt           = false;
+    std::atomic_bool _notified{false};
+    uint32_t _last_sample = 0;
 };
 
 // The USB host and touch interrupt live for the lifetime of the firmware.
 DeviceInput& input();
+
 }  // namespace tab5

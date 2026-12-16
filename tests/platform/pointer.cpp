@@ -12,7 +12,7 @@ int main()
     for (auto [x, y] : std::array<std::array<int, 2>, 5>{{{0, 0}, {1279, 0}, {0, 719}, {1279, 719}, {640, 360}}}) {
         source.touch(0xffffffff, true, y, 1279 - x);
         source.touch(0, false);
-        if (!expect(Input::Down, x, y) || event.time_ms != 0xffffffff || !expect(Input::Up, x, y) || event.time_ms)
+        if (!expect(Input::Down, x, y) || event.timeMs != 0xffffffff || !expect(Input::Up, x, y) || event.timeMs)
             return 1;
     }
     source.mouse(1, 0, 0, false);

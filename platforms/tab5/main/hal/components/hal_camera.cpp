@@ -411,7 +411,7 @@ static void camera_capture(void* context)
     ppa_client_handle_t ppa_handle   = nullptr;
     hal::CameraFrames* frames        = nullptr;
     uint32_t invalid_frame_count     = 0;
-    const size_t expected_line_size  = hal::CameraFrame::stride_bytes;
+    const size_t expected_line_size  = hal::CameraFrame::strideBytes;
     const size_t expected_frame_size = hal::CameraFrame::bytes;
 
     do {

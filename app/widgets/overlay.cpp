@@ -104,7 +104,7 @@ bool Popup::intercept(const hal::Input& event, bool allowOutside)
     if (event.kind == hal::Input::Up || event.kind == hal::Input::Cancel) {
         const auto previous = std::exchange(_capture, None);
         if (event.kind == hal::Input::Up && previous == hit && (hit == Dot || hit == Background)) {
-            close(event.time_ms);
+            close(event.timeMs);
         }
     }
     return true;

@@ -6,48 +6,63 @@ using namespace mcui::render;
 
 SdlDisplay::~SdlDisplay()
 {
-    if (texture_) SDL_DestroyTexture(texture_);
-    if (renderer_) SDL_DestroyRenderer(renderer_);
-    if (window_) SDL_DestroyWindow(window_);
-    if (initialized_) SDL_QuitSubSystem(SDL_INIT_VIDEO);
+    if (_texture) {
+        SDL_DestroyTexture(_texture);
+    }
+    if (_renderer) {
+        SDL_DestroyRenderer(_renderer);
+    }
+    if (_window) {
+        SDL_DestroyWindow(_window);
+    }
+    if (_initialized) {
+        SDL_QuitSubSystem(SDL_INIT_VIDEO);
+    }
 }
 
 bool SdlDisplay::open()
 {
-    if (initialized_) return texture_ != nullptr;
-    constexpr int w = tab5::screen.width, h = tab5::screen.height;
-    initialized_ = SDL_InitSubSystem(SDL_INIT_VIDEO) == 0;
-    if (initialized_) {
-        window_ = SDL_CreateWindow(TAB5_BOARD_NAME, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, w, h, 0);
+    if (_initialized) {
+        return _texture != nullptr;
     }
-    if (window_) renderer_ = SDL_CreateRenderer(window_, -1, 0);
-    if (renderer_) texture_ = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_RGB565, SDL_TEXTUREACCESS_STREAMING, w, h);
-    if (!texture_) {
+    constexpr int width  = tab5::screen.width;
+    constexpr int height = tab5::screen.height;
+    _initialized         = SDL_InitSubSystem(SDL_INIT_VIDEO) == 0;
+    if (_initialized) {
+        _window = SDL_CreateWindow(TAB5_BOARD_NAME, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, width, height, 0);
+    }
+    if (_window) {
+        _renderer = SDL_CreateRenderer(_window, -1, 0);
+    }
+    if (_renderer) {
+        _texture = SDL_CreateTexture(_renderer, SDL_PIXELFORMAT_RGB565, SDL_TEXTUREACCESS_STREAMING, width, height);
+    }
+    if (!_texture) {
         APP_LOGE("sdl", "Open display: %s", SDL_GetError());
         return false;
     }
-    pixels_.resize(w * h);
+    _pixels.resize(width * height);
     return true;
 }
 
 Surface SdlDisplay::surface()
 {
-    return Surface::FromBytes(pixels_.data(), tab5::screen.width, tab5::screen.height, tab5::screen.width * 2,
+    return Surface::FromBytes(_pixels.data(), tab5::screen.width, tab5::screen.height, tab5::screen.width * 2,
                               PixelFormat::kRgb565);
 }
 
 bool SdlDisplay::poll(hal::Input& input)
 {
     using Event = hal::Input;
-    SDL_Event e;
-    while (SDL_PollEvent(&e)) {
-        const auto time = e.common.timestamp;
-        switch (e.type) {
+    SDL_Event event;
+    while (SDL_PollEvent(&event)) {
+        const auto time = event.common.timestamp;
+        switch (event.type) {
             case SDL_QUIT:
                 input = {Event::Quit, time};
                 return true;
             case SDL_WINDOWEVENT:
-                switch (e.window.event) {
+                switch (event.window.event) {
                     case SDL_WINDOWEVENT_CLOSE:
                         input = {Event::Quit, time};
                         return true;
@@ -60,20 +75,26 @@ bool SdlDisplay::poll(hal::Input& input)
                 }
                 break;
             case SDL_RENDER_DEVICE_RESET:
-                if (texture_) SDL_DestroyTexture(texture_);
-                texture_ = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_RGB565, SDL_TEXTUREACCESS_STREAMING,
+                if (_texture) {
+                    SDL_DestroyTexture(_texture);
+                }
+                _texture = SDL_CreateTexture(_renderer, SDL_PIXELFORMAT_RGB565, SDL_TEXTUREACCESS_STREAMING,
                                              tab5::screen.width, tab5::screen.height);
-                input    = {texture_ ? Event::Expose : Event::Quit, time};
+                input    = {_texture ? Event::Expose : Event::Quit, time};
                 return true;
             case SDL_MOUSEBUTTONDOWN:
             case SDL_MOUSEBUTTONUP:
-                if (e.button.button != SDL_BUTTON_LEFT) break;
-                input = {e.type == SDL_MOUSEBUTTONDOWN ? Event::Down : Event::Up, time, int16_t(e.button.x),
-                         int16_t(e.button.y)};
+                if (event.button.button != SDL_BUTTON_LEFT) {
+                    break;
+                }
+                input = {event.type == SDL_MOUSEBUTTONDOWN ? Event::Down : Event::Up, time, int16_t(event.button.x),
+                         int16_t(event.button.y)};
                 return true;
             case SDL_MOUSEMOTION:
-                if (!(e.motion.state & SDL_BUTTON_LMASK)) break;
-                input = {Event::Move, time, int16_t(e.motion.x), int16_t(e.motion.y)};
+                if (!(event.motion.state & SDL_BUTTON_LMASK)) {
+                    break;
+                }
+                input = {Event::Move, time, int16_t(event.motion.x), int16_t(event.motion.y)};
                 return true;
         }
     }
@@ -82,21 +103,23 @@ bool SdlDisplay::poll(hal::Input& input)
 
 void SdlDisplay::BeginFrame(const Rect&)
 {
-    ok_ = true;
+    _frame_ok = true;
 }
 
 void SdlDisplay::Present(const Rect& area, const Surface& src)
 {
     SDL_Rect region{area.x, area.y, area.width, area.height};
-    if (SDL_UpdateTexture(texture_, &region, src.pixels, src.stride_bytes) != 0) ok_ = false;
+    if (SDL_UpdateTexture(_texture, &region, src.pixels, src.stride_bytes) != 0) {
+        _frame_ok = false;
+    }
 }
 
 void SdlDisplay::EndFrame()
 {
-    if (ok_ && SDL_RenderCopy(renderer_, texture_, nullptr, nullptr) == 0) {
-        SDL_RenderPresent(renderer_);
+    if (_frame_ok && SDL_RenderCopy(_renderer, _texture, nullptr, nullptr) == 0) {
+        SDL_RenderPresent(_renderer);
     } else {
         APP_LOGE("sdl", "Present frame: %s", SDL_GetError());
-        ok_ = false;
+        _frame_ok = false;
     }
 }
