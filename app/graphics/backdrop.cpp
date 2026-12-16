@@ -22,6 +22,7 @@ constexpr float _blur_sigma   = 0.2f * _offset;
 constexpr int _radius         = int(4 * _blur_sigma) + 1;
 constexpr int _padding        = int(_width * _shrink / (2 * (1 - _shrink))) + _radius + 2;
 constexpr int _stride         = _width + 2 * _padding;
+constexpr int _rows           = _height + 2 * _padding;
 
 // A rounded rectangle is a box minus four corner cutouts. Cache the Gaussian
 // integral of one cutout so the moving card can reuse it at any size.
@@ -189,19 +190,52 @@ struct Backdrop::Cache {
     Shadow shadow;
     std::array<Kernel, 129> kernels;
     std::unique_ptr<uint16_t[]> source, frame;
+    std::unique_ptr<uint8_t[]> flat;
     Focus current{}, outgoing{};
     float depth = -1;
 
+    // Largest uniform square starting at each pixel, capped at the widest filter footprint.
+    void indexUniformAreas()
+    {
+        flat.reset(new (std::nothrow) uint8_t[_stride * _rows]);
+        if (!flat) return;
+        std::fill_n(flat.get(), _stride * _rows, 1);
+        for (int y = _rows - 2; y >= 0; --y) {
+            for (int x = _stride - 2; x >= 0; --x) {
+                const int i = y * _stride + x;
+                if (source[i] != source[i + 1] || source[i] != source[i + _stride] ||
+                    source[i] != source[i + _stride + 1])
+                    continue;
+                flat[i] =
+                    1 + std::min({flat[i + 1], flat[i + _stride], flat[i + _stride + 1], uint8_t(2 * _radius + 1)});
+            }
+        }
+    }
+
+    Rgb filtered(Sample u, Sample v, const Kernel& kernel) const
+    {
+        // Bilinear interpolation samples one extra row and column beyond the Gaussian.
+        const int r     = kernel.radius;
+        const int first = (v.index - r) * _stride + u.index - r;
+        if (flat && flat[first] >= 2 * r + 2) {
+            Rgb color{};
+            color.add(source[first], 1.f);
+            return color;
+        }
+        return sample(source.get(), u, v, kernel);
+    }
+
     bool build(const uint16_t* pixels)
     {
-        source.reset(new (std::nothrow) uint16_t[_stride * (_height + 2 * _padding)]);
+        source.reset(new (std::nothrow) uint16_t[_stride * _rows]);
         frame.reset(new (std::nothrow) uint16_t[screen.Area()]);
         if (!source || !frame) return false;
         // Extend into the artwork's own paper color through the scale transform.
-        std::fill_n(source.get(), _stride * (_height + 2 * _padding), pixels[0]);
+        std::fill_n(source.get(), _stride * _rows, pixels[0]);
         for (int y = 0; y < _height; ++y) {
             std::copy_n(pixels + y * _width, _width, source.get() + (y + _padding) * _stride + _padding);
         }
+        indexUniformAreas();
         for (size_t i = 0; i < kernels.size(); ++i) kernels[i].init(_blur_sigma * i / (kernels.size() - 1));
         return true;
     }
@@ -236,7 +270,7 @@ struct Backdrop::Cache {
                 float amount = now * shadow.coverage(focus, x, y);
                 if (previous > 0) amount += previous * shadow.coverage(outgoing, x, y);
                 const auto index = int(std::min(1.f, 2 * amount) * (kernels.size() - 1) + 0.5f);
-                const auto color = sample(source.get(), Sample(x, _width, scale), v, kernels[index]);
+                const auto color = filtered(Sample(x, _width, scale), v, kernels[index]);
                 frame[y * _width + x] =
                     composite(color.mix(paper, fade), brightness * (1 - _shadow_alpha * amount), x, y);
             }
