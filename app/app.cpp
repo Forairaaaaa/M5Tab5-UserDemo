@@ -49,7 +49,7 @@ void App::update_boot(uint32_t now)
         _preview->update(now, _devices.wallTime());
     }
 
-    if (step.suffixArrived) {
+    if (step.playSound) {
         _devices.setSpeakerVolume(80);
         _devices.playStartupSfx();
     }

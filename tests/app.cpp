@@ -95,15 +95,15 @@ static int exercise(bool preview, const char* output, tab5::BootView::Transition
     }
 
     {
-        // A long pause can bring the suffix to rest in the same update that triggers audio.
+        // A long pause can skip the entire fade. Play the sound once and keep the original deadline.
         Board delayed;
         tab5::App app(delayed, display, *renderer);
-        for (uint32_t ms : {0u, 400u, 4400u, 8400u}) {
+        for (uint32_t ms : {0u, 120u, 2100u, 2100u}) {
             delayed.now = ms;
             if (!app.update() || app.runningHome()) return 19;
         }
         if (delayed.events != "80 sfx ") return 20;
-        delayed.now += 999;
+        delayed.now = 3459;
         if (!app.update() || app.runningHome() || delayed.events != "80 sfx ") return 21;
         ++delayed.now;
         if (!app.update() || !app.runningHome() || delayed.events != "80 sfx 60 ") return 22;
@@ -122,12 +122,11 @@ static int exercise(bool preview, const char* output, tab5::BootView::Transition
     } replay(display);
     tab5::App app(board, replay, *renderer, transition);
     std::vector<uint16_t> landing;
-    // At a 10 ms step the suffix comes to rest at 2460 ms.
-    constexpr uint32_t settled = 2460;
-    bool moving = false, suffix = false;
+    constexpr uint32_t enter = 3010;
+    std::vector<uint16_t> half;
     for (uint32_t ms = 0; ms < 6000; ms += 10) {
         board.now = 0xffffff00u + ms;
-        if (ms == 120 || ms == settled + 500 || ms == settled + 820) {
+        if (ms == 120 || ms == 700 || ms == 1200 || ms == enter - 50 || ms == enter + 270) {
             // An expose during boot must redraw without repeating startup commands.
             SDL_Event expose{};
             expose.type         = SDL_WINDOWEVENT;
@@ -137,7 +136,8 @@ static int exercise(bool preview, const char* output, tab5::BootView::Transition
             replay.pointer.touch(board.now, false);
         }
         if (!app.update() || board.light != 100) return 4;
-        if (ms < 400 && (!board.events.empty() || app.runningHome())) return 5;
+        if (ms < 990 && (!board.events.empty() || app.runningHome())) return 5;
+        if (ms >= 1050 && ms < enter + 450 && board.events != "80 sfx ") return 6;
         const auto surface = display.surface();
         auto colored       = [&](int x, int y, int w, int h) {
             for (int row = y; row < y + h; ++row)
@@ -145,10 +145,35 @@ static int exercise(bool preview, const char* output, tab5::BootView::Transition
                     if (surface.pixels[row * surface.stride_px + col] != 0xffff) return true;
             return false;
         };
-        if (ms == 600) moving = colored(495, 425, 185, 294);
-        if (moving && !suffix && board.events.empty()) suffix = colored(790, 300, 450, 115);
-        if (ms == settled) {
-            if (board.events != "80 sfx " || !moving || !suffix || app.runningHome()) return 6;
+        if (ms == 200 && colored(0, 0, 1280, 720)) return 27;
+        if (ms == 600) {
+            if (!colored(500, 300, 160, 115) || colored(697, 300, 85, 115) || !colored(1160, 650, 120, 70)) return 28;
+            if (colored(490, 420, 300, 300) || colored(790, 300, 490, 115)) return 29;
+            half.assign(surface.pixels, surface.pixels + tab5::screen.Area());
+        }
+        if (ms == 890) {
+            // Halfway through its fade the suffix is still to the right of its resting position.
+            if (!colored(800, 300, 200, 115) || colored(697, 300, 85, 115)) return 31;
+            for (int y = 300; y < 415; ++y) {
+                for (int x = 800; x < 1000; ++x) {
+                    const auto pixel = surface.pixels[y * surface.stride_px + x];
+                    if ((pixel >> 11) < 14 || ((pixel >> 5) & 63) < 30 || (pixel & 31) < 14) return 32;
+                }
+            }
+        }
+        if (ms == 1800) {
+            if (!colored(697, 300, 85, 115) || colored(790, 300, 490, 115)) return 33;
+            // A stationary fade blends each final pixel with white at the same location.
+            for (size_t i = 0; i < half.size(); ++i) {
+                // The suffix entered after the TAB fade started.
+                if (i % surface.stride_px >= 665 && i / surface.stride_px < 420) continue;
+                const auto full = surface.pixels[i];
+                for (int shift : {0, 5, 11}) {
+                    const int mask     = shift == 5 ? 63 : 31;
+                    const int expected = (mask + ((full >> shift) & mask)) / 2;
+                    if (std::abs(((half[i] >> shift) & mask) - expected) > 1) return 30;
+                }
+            }
             if (output) {
                 auto* file = std::fopen(output, "wb");
                 if (!file) return 7;
@@ -156,20 +181,20 @@ static int exercise(bool preview, const char* output, tab5::BootView::Transition
                 std::fclose(file);
             }
         }
-        if (ms == settled + 590) {
+        if (ms == enter + 40) {
             // The departing wordmark and the incoming home must be visible at the same time.
             if (!colored(490, 300, 300, 115) || !colored(0, 300, 64, 115)) return 26;
         }
-        if (ms == settled + 690) {
+        if (ms == enter + 140) {
             // The left edge has entered. The right side is still white.
             if (!colored(90, 220, 200, 200) || colored(1020, 20, 240, 680) || app.runningHome()) return 23;
         }
-        if (ms == settled + 980) {
+        if (ms == enter + 430) {
             if (app.runningHome() || board.volume != 80) return 24;
             landing.assign(surface.pixels, surface.pixels + tab5::screen.Area());
         }
         if (app.runningHome()) {
-            if (board.events != "80 sfx 60 " || ms != settled + 1000) return 8;
+            if (board.events != "80 sfx 60 " || ms != enter + 450) return 8;
             if (surface.pixels[0] != static_cast<const uint16_t*>(assets::launcher_bg.data)[0]) return 9;
             if (landing.empty() || !std::equal(landing.begin(), landing.end(), surface.pixels)) return 25;
             std::printf("Home %u ms, AP idle\n", ms);

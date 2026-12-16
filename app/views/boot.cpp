@@ -4,7 +4,6 @@
 #include <graphics/theme.h>
 #include <views/home/presenter.h>
 #include <assets/images.h>
-#include <algorithm>
 #include <cmath>
 #include <numbers>
 
@@ -16,78 +15,93 @@ constexpr int _tab_y    = TAB5_BOARD_TAB5X ? 321 : 309;
 constexpr int _suffix_x = TAB5_BOARD_TAB5X ? 667 : 692;
 constexpr int _suffix_y = TAB5_BOARD_TAB5X ? 321 : 308;
 
-// Original boot timings with damping ratio 0.8.
-constexpr mcui::core::SpringConfig spring(float seconds)
+constexpr uint32_t _suffix_start = 780;
+constexpr uint32_t _enter_at     = 3010;
+// Keep the original 400 ms suffix spring and its damping ratio.
+constexpr float _omega = 2 * std::numbers::pi_v<float> / (0.4f / 1.2f);
+constexpr mcui::core::SpringConfig _spring{_omega * _omega, 1.6f * _omega, 0.1f};
+
+uint8_t opacity(uint32_t ms, uint32_t start, uint32_t duration)
 {
-    const float omega = 2 * std::numbers::pi_v<float> / (seconds * 1.2f);
-    return {omega * omega, 1.6f * omega, 0.1f};
+    if (ms <= start) return 0;
+    if (ms >= start + duration) return 255;
+    const float t = float(ms - start) / duration;
+    return std::lround(255 * t * t * (3.f - 2.f * t));
+}
+
+bool draw_part(render::Canvas& canvas, uint32_t id, const render::SurfaceView& image, int16_t x, int16_t y,
+               uint8_t alpha)
+{
+    if (!alpha || x >= screen.width) return true;
+    if (!canvas.BlitSurface(id, image, {x, y})) return false;
+    return alpha == 255 ||
+           canvas.FillRect(id + 1, {x, y, image.width, image.height}, render::Color::FromHex(0xffffff, 255 - alpha));
+}
+
+render::Rect logo_bounds()
+{
+    return {_tab_x, _suffix_y, int16_t(_suffix_x + assets::logo_suffix.width - _tab_x),
+            int16_t(_tab_y + assets::logo_tab.height - _suffix_y)};
+}
+
+bool draw_logo(render::Canvas& canvas, render::Rect)
+{
+    return canvas.BlitSurface(100, assets::logo_tab, {_tab_x, _tab_y}) &&
+           canvas.BlitSurface(102, assets::logo_suffix, {_suffix_x, _suffix_y});
+}
+
+bool draw_retreat(render::Canvas& canvas, HomeEntrance::Logo pose)
+{
+    const auto part = [&](uint32_t id, const render::SurfaceView& image, int x, int y) {
+        auto m = render::Matrix2D::Scale(pose.scale, pose.scale);
+        m.tx   = 640 + (x - 640) * pose.scale;
+        m.ty   = 360 + (y - 360) * pose.scale;
+        return canvas.BlitTransform(id, image, m, render::SampleMode::kBilinear, 0, render::BlendMode::kSrcOver,
+                                    pose.alpha);
+    };
+    return part(100, assets::logo_tab, _tab_x, _tab_y) && part(102, assets::logo_suffix, _suffix_x, _suffix_y);
 }
 }  // namespace
 
 BootView::Step BootView::update(uint32_t now)
 {
-    const auto elapsed = now - _started;
-    const auto delta   = now - _last;
-    _last              = now;
-    _entrance.prepareNext();
-    Step step;
-    switch (_phase) {
-        case Start:
-            _phase   = _transition == BakedWindow ? Prepare : Delay;
-            _started = now;
-            _tab.SnapTo(785);
-            _suffix.SnapTo(_suffix_x + 618);
-            return {.redraw = true};
-        case Prepare:
-            // The first frame enabled the backlight. Capture the home with its actual brightness.
-            _phase       = Delay;
-            step.prepare = step.redraw = true;
-            [[fallthrough]];
-        case Delay:
-            if (elapsed >= 400) {
-                _phase   = Tab;
-                _started = now;
-                _tab.SetTarget(_tab_y);
-            }
-            return step;
-        case Tab:
-            _tab.Step(delta, spring(0.6f));
-            _fade = 255 - 255 * std::min<uint32_t>(elapsed, 600) / 600;
-            if (!_tab.active) {
-                _phase = Suffix;
-                _fade  = 0;
-                _suffix.SetTarget(_suffix_x);
-            }
-            break;
-        case Suffix:
-            _suffix.Step(delta, spring(0.4f));
-            if (!_suffix_arrived && _suffix.value < _suffix_x + 8) {
-                _suffix_arrived    = true;
-                step.suffixArrived = true;
-            }
-            if (!_suffix.active) {
-                _phase   = Hold;
-                _started = now;
-            }
-            break;
-        case Hold:
-        case Enter: {
-            constexpr uint32_t hold  = 1000;
-            constexpr uint32_t start = hold - HomeEntrance::duration;
-            if (elapsed >= hold) {
-                _entrance.release();
-                return {.finished = true};
-            }
-            if (_transition == Cut) return {};
-            if (_transition == Window && _phase == Hold && elapsed >= start - 80) {
-                _phase       = Enter;
-                step.prepare = step.redraw = true;
-            }
-            if (elapsed > start) step.redraw |= _entrance.advance(elapsed - start);
-            return step;
-        }
+    if (!_running) {
+        _running = true;
+        _started = now;
+        _suffix.SnapTo(_suffix_x + 618);
+        _suffix.SetTarget(_suffix_x);
+        return {.redraw = true};
     }
-    step.redraw = true;
+    const auto elapsed = now - _started;
+    Step step;
+    if (elapsed > _suffix_start && _suffix.active) {
+        const auto age = elapsed - _suffix_start;
+        const auto x   = std::lround(_suffix.value);
+        _suffix.Step(age - _suffix_elapsed, _spring);
+        _suffix_elapsed  = age;
+        const auto alpha = opacity(age, 0, 220);
+        step.redraw      = std::lround(_suffix.value) != x || alpha != _suffix_opacity;
+        _suffix_opacity  = alpha;
+    }
+    if (!_sound_played && _suffix.value < _suffix_x + 8) {
+        _sound_played = step.playSound = true;
+    }
+    if (elapsed >= _enter_at + HomeEntrance::duration) {
+        _entrance.release();
+        step.finished = true;
+        return step;
+    }
+
+    const auto next = opacity(elapsed, 200, 800);
+    step.redraw |= next != _opacity;
+    _opacity = next;
+    // The first frame enabled the backlight. On device, use the entire logo
+    // sequence to bake the entrance, including ticks without a redraw.
+    if (!_prepared && (_transition == BakedWindow || (_transition == Window && elapsed >= _enter_at - 80))) {
+        _prepared = step.prepare = step.redraw = true;
+    }
+    _entrance.prepareNext();
+    if (elapsed > _enter_at) step.redraw |= _entrance.advance(elapsed - _enter_at);
     return step;
 }
 
@@ -95,50 +109,25 @@ bool BootView::draw(render::Canvas& canvas, const HomePresenter* preview)
 {
     if (preview) {
         if (!_entrance.draw(canvas, [&](auto& body, auto) { return preview->draw(body); })) return false;
-        const auto elapsed = _entrance.elapsed();
-        if (_transition == BakedWindow && _phase == Delay) {
-            _entrance.prepareLogo(canvas,
-                                  {_tab_x, _suffix_y, int16_t(_suffix_x + assets::logo_suffix.width - _tab_x),
-                                   int16_t(_tab_y + assets::logo_tab.height - _suffix_y)},
-                                  [](auto& body, auto) {
-                                      return body.BlitSurface(100, assets::logo_tab, {_tab_x, _tab_y}) &&
-                                             body.BlitSurface(102, assets::logo_suffix, {_suffix_x, _suffix_y});
-                                  });
-        }
-        if (elapsed >= HomeEntrance::logoDuration) return true;
-        if (elapsed) {
-            const HomeEntrance::Logo pose(elapsed);
-            if (_transition == Window) {
-                const auto part = [&](uint32_t id, const render::SurfaceView& image, int x, int y) {
-                    auto m = render::Matrix2D::Scale(pose.scale, pose.scale);
-                    m.tx   = 640 + (x - 640) * pose.scale;
-                    m.ty   = 360 + (y - 360) * pose.scale;
-                    return canvas.BlitTransform(id, image, m, render::SampleMode::kBilinear, 0,
-                                                render::BlendMode::kSrcOver, pose.alpha);
-                };
-                if (!part(100, assets::logo_tab, _tab_x, _tab_y) ||
-                    !part(102, assets::logo_suffix, _suffix_x, _suffix_y))
-                    return false;
-            }
-            const auto gray = 255 - (255 - 0xcc) * pose.alpha / 255;
-            return label(canvas, 103, 1220, 680, "V1.0", Montserrat24, gray * 0x010101);
+        if (_transition == BakedWindow && !_entrance.elapsed()) {
+            _entrance.prepareLogo(canvas, logo_bounds(), draw_logo);
         }
     }
-    const int16_t y = std::lround(_tab.value);
-    const int16_t x = std::lround(_suffix.value);
-    if (y < screen.height) {
-        if (!canvas.BlitSurface(100, assets::logo_tab, {_tab_x, y})) {
+
+    const auto elapsed = _entrance.elapsed();
+    if (elapsed >= HomeEntrance::logoDuration) return true;
+    auto alpha = _opacity;
+    if (elapsed) {
+        const HomeEntrance::Logo pose(elapsed);
+        if (_transition == Window && !draw_retreat(canvas, pose)) return false;
+        alpha = pose.alpha;
+    } else {
+        if (!draw_part(canvas, 100, assets::logo_tab, _tab_x, _tab_y, alpha) ||
+            !draw_part(canvas, 102, assets::logo_suffix, std::lround(_suffix.value), _suffix_y, _suffix_opacity))
             return false;
-        }
-        if (_fade && !canvas.FillRect(101, {_tab_x, y, assets::logo_tab.width, assets::logo_tab.height},
-                                      render::Color::FromHex(0xffffff, _fade))) {
-            return false;
-        }
     }
-    if (x < screen.width && !canvas.BlitSurface(102, assets::logo_suffix, {x, _suffix_y})) {
-        return false;
-    }
-    return label(canvas, 103, 1220, 680, "V1.0", Montserrat24, 0xcccccc);
+    const auto gray = 255 - (255 - 0xcc) * alpha / 255;
+    return label(canvas, 104, 1220, 680, "V1.0", Montserrat24, gray * 0x010101);
 }
 
 }  // namespace tab5

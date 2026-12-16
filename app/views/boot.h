@@ -17,26 +17,25 @@ public:
     }
 
     struct Step {
-        bool redraw        = false;
-        bool prepare       = false;
-        bool suffixArrived = false;
-        bool finished      = false;
+        bool redraw    = false;
+        bool prepare   = false;
+        bool playSound = false;
+        bool finished  = false;
     };
 
     Step update(uint32_t now);
     bool draw(mcui::render::Canvas& canvas, const HomePresenter* preview);
 
 private:
-    enum Phase { Start, Prepare, Delay, Tab, Suffix, Hold, Enter };
-
     Transition _transition;
-    Phase _phase         = Start;
-    uint32_t _started    = 0;
-    uint32_t _last       = 0;
-    uint8_t _fade        = 255;
-    bool _suffix_arrived = false;
-    mcui::core::SpringState _tab;
+    uint32_t _started  = 0;
+    uint8_t _opacity   = 0;
+    bool _running      = false;
+    bool _prepared     = false;
+    bool _sound_played = false;
     mcui::core::SpringState _suffix;
+    uint32_t _suffix_elapsed = 0;
+    uint8_t _suffix_opacity  = 0;
     HomeEntrance _entrance;
 };
 
