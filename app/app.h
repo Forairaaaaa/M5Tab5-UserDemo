@@ -13,7 +13,8 @@ class HomePresenter;
 // The platform owns the devices, input source and renderer for the entire session.
 class App {
 public:
-    App(hal::HalBase& devices, hal::InputSource& input, Renderer& renderer);
+    App(hal::HalBase& devices, hal::InputSource& input, Renderer& renderer,
+        BootView::Transition transition = BootView::Cut);
     ~App();
     App(const App&)            = delete;
     App& operator=(const App&) = delete;
@@ -34,6 +35,7 @@ private:
     hal::InputSource& _input;
     Renderer& _renderer;
     BootView _boot;
+    std::unique_ptr<HomePresenter> _preview;
     std::unique_ptr<HomePresenter> _home;
     mcui::render::Point _cursor{};
     bool _cursor_visible = false;

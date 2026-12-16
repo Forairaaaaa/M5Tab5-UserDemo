@@ -9,6 +9,7 @@ namespace tab5 {
 class HomePresenter {
 public:
     explicit HomePresenter(hal::HalBase& devices);
+    HomePresenter(hal::HalBase& devices, uint8_t volume);
     bool input(const hal::Input& event);
     bool update(uint32_t now, std::time_t wallTime);
     bool draw(mcui::render::Canvas& canvas) const;

@@ -27,7 +27,7 @@ async function exercise(browser, board, viewport) {
     return Array.from(bytes);
   }, [x, y, w, h]);
 
-  // Use static artwork to identify the actual board after the shared boot animation.
+  // Sample the rightmost icon edge. Flat fills match before the window has landed.
   const bg = readFileSync(`${__dirname}/../../app/assets/images/${board}/launcher_bg.1280x720.rgb565`);
   const sample = (x, y) => bg.readUInt16LE((y * 1280 + x) * 2);
   const home = () => page.waitForFunction(([paper, button, ap, gpio]) => {
@@ -36,9 +36,9 @@ async function exercise(browser, board, viewport) {
       const [r, g, b] = ctx.getImageData(x, y, 1, 1).data;
       return (r >> 3) << 11 | (g >> 2) << 5 | (b >> 3);
     };
-    return pixel(0, 0) === paper && pixel(1200, 12) === button &&
+    return pixel(0, 0) === paper && pixel(1253, 43) === button &&
       pixel(395, 151) === ap && pixel(206, 325) === gpio;
-  }, [sample(0, 0), sample(1200, 12), sample(395, 151), sample(206, 325)], { timeout: 10000 });
+  }, [sample(0, 0), sample(1253, 43), sample(395, 151), sample(206, 325)], { timeout: 10000 });
   await home();
   const corner = await pixels(1100, 5, 170, 85);
   const original = await pixels(385, 150, 24, 12);

@@ -119,12 +119,13 @@ static int exercise(bool preview, const char* output)
         SdlDisplay& sdl;
         tab5::PointerInput pointer;
     } replay(display);
-    tab5::App app(board, replay, *renderer);
+    tab5::App app(board, replay, *renderer, tab5::BootView::Window);
+    std::vector<uint16_t> landing;
     uint32_t ap = 0;
     bool moving = false, suffix = false;
     for (uint32_t ms = 0; ms < 6000; ms += 10) {
         board.now = 0xffffff00u + ms;
-        if (ms == 120 || (ap && ms == ap + 500)) {
+        if (ms == 120 || (ap && (ms == ap + 500 || ms == ap + 820))) {
             // An expose during boot must redraw without repeating startup commands.
             SDL_Event expose{};
             expose.type         = SDL_WINDOWEVENT;
@@ -154,9 +155,18 @@ static int exercise(bool preview, const char* output)
                 std::fclose(file);
             }
         }
+        if (ap && ms == ap + 690) {
+            // The left edge has entered. The right side is still white.
+            if (!colored(90, 220, 200, 200) || colored(1020, 20, 240, 680) || app.runningHome()) return 23;
+        }
+        if (ap && ms == ap + 980) {
+            if (app.runningHome() || board.volume != 80) return 24;
+            landing.assign(surface.pixels, surface.pixels + tab5::screen.Area());
+        }
         if (app.runningHome()) {
             if (board.events != "80 sfx ap 60 " || !ap || ms < ap + 1000 || ms > ap + 1040) return 8;
             if (surface.pixels[0] != static_cast<const uint16_t*>(assets::launcher_bg.data)[0]) return 9;
+            if (landing.empty() || !std::equal(landing.begin(), landing.end(), surface.pixels)) return 25;
             std::printf("AP %u ms, home %u ms\n", ap, ms);
             auto& input = replay.pointer;
             const std::vector<uint16_t> before(surface.pixels, surface.pixels + tab5::screen.Area());

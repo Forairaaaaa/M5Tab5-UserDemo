@@ -6,8 +6,8 @@
 
 namespace tab5 {
 
-App::App(hal::HalBase& devices, hal::InputSource& input, Renderer& renderer)
-    : _devices(devices), _input(input), _renderer(renderer)
+App::App(hal::HalBase& devices, hal::InputSource& input, Renderer& renderer, BootView::Transition transition)
+    : _devices(devices), _input(input), _renderer(renderer), _boot(transition)
 {
     audio::prepare_click_tones();
     _renderer.invalidate();
@@ -39,8 +39,15 @@ bool App::poll_input()
 
 void App::update_boot(uint32_t now)
 {
-    const auto step = _boot.update(now);
+    constexpr uint8_t homeVolume = 60;
+    const auto step              = _boot.update(now);
     _needs_redraw |= step.redraw;
+
+    if (step.prepare) {
+        // Use the landing volume in the frozen view without changing the startup sound.
+        _preview = std::make_unique<HomePresenter>(_devices, homeVolume);
+        _preview->update(now, _devices.wallTime());
+    }
 
     // A delayed frame can cross both animation milestones at once.
     if (step.suffixArrived) {
@@ -51,8 +58,13 @@ void App::update_boot(uint32_t now)
         _devices.startWifiAp();
     }
     if (step.finished) {
-        _devices.setSpeakerVolume(60);
-        _home = std::make_unique<HomePresenter>(_devices);
+        _devices.setSpeakerVolume(homeVolume);
+        if (_preview) {
+            _home = std::move(_preview);
+        } else {
+            _home = std::make_unique<HomePresenter>(_devices);
+            _home->update(now, _devices.wallTime());
+        }
         _renderer.invalidate();
         _needs_redraw = true;
     }
@@ -67,14 +79,13 @@ bool App::update()
     const auto now = _devices.millis();
     if (!_home) {
         update_boot(now);
-    }
-    if (_home) {
+    } else {
         _needs_redraw |= _home->update(now, _devices.wallTime());
     }
 
     if (_needs_redraw) {
         _needs_redraw = !_renderer.frame([&](mcui::render::Canvas& canvas) {
-            const bool drawn = _home ? _home->draw(canvas) : _boot.draw(canvas);
+            const bool drawn = _home ? _home->draw(canvas) : _boot.draw(canvas, _preview.get());
             if (!drawn) {
                 return false;
             }

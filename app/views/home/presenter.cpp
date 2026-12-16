@@ -9,10 +9,14 @@ namespace tab5 {
 
 using enum HomeView::Control;
 
-HomePresenter::HomePresenter(hal::HalBase& devices) : _devices(devices)
+HomePresenter::HomePresenter(hal::HalBase& devices) : HomePresenter(devices, devices.getSpeakerVolume())
+{
+}
+
+HomePresenter::HomePresenter(hal::HalBase& devices, uint8_t volume) : _devices(devices)
 {
     _state.brightness.text = std::to_string(_devices.getDisplayBrightness());
-    _state.volume.text     = std::to_string(_devices.getSpeakerVolume());
+    _state.volume.text     = std::to_string(volume);
     _state.panelIc         = "LCD IC: " + _devices.getDisplayPanelIc();
     read_switches(0);
 }
