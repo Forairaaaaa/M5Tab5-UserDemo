@@ -78,8 +78,9 @@ To iterate, leave the server running, rebuild with `./platforms/web/build.sh tab
 or `./platforms/web/build.sh tab5`, then refresh the corresponding page.
 
 The optional [browser smoke test](tests/web/preview.cjs) exercises both
-layouts, including scaled touch input, interrupted transitions and GPIO
-scrolling. With both builds served, run it from the project root in a subshell.
+layouts, including scaled touch input, interrupted transitions, GPIO and SD
+scrolling, and music controls. With both builds served, run it from the project
+root in a subshell.
 
 ```bash
 (

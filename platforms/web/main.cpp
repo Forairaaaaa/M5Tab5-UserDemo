@@ -25,6 +25,23 @@ public:
     {
         return ticks();
     }
+
+    bool mountSdCard() override
+    {
+        return true;
+    }
+
+    std::vector<FileEntry_t> scanSdCard(const std::string&) override
+    {
+        std::vector<FileEntry_t> files{{"DCIM", true},
+                                       {"Music", true},
+                                       {"Recordings", true},
+                                       {"Microphone_Test_2026-12-16_16-30-00_stereo.wav", false}};
+        for (int i = 1; i <= 20; ++i) {
+            files.push_back({"Capture_" + std::to_string(1000 + i) + ".jpg", false});
+        }
+        return files;
+    }
 };
 
 class WebDisplay final : public tab5::Display, public hal::InputSource {
