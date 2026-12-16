@@ -159,20 +159,18 @@ private:
 
     bool draw_pin(Canvas& canvas, int i, Rect r) const
     {
-        const int id    = 220 + i * 4;
+        const int id    = 220 + i * 3;
         const bool high = _pin_high[i];
         const auto hit  = button(r);
         const bool held = pressed(hit.Intersect(list_area(i >= 6)));
         const int y     = hit.y + hit.height / 2;
-        const Rect track{hit.x, int16_t(y - 22), hit.width, 44};
-        const Rect thumb{int16_t(high ? track.Right() - 38 : track.x + 6), int16_t(y - 16), 32, 32};
-        const uint32_t fill = high ? 0xff866e : 0x323c39;
-        const uint32_t down = high ? 0xe47560 : 0x46534e;
+        const Rect face{hit.x, int16_t(y - 22), hit.width, 44};
+        const uint32_t fill = high ? 0xff866e : 0x363638;
+        const uint32_t down = high ? 0xe47560 : 0x4a4a4c;
         return label(canvas, id, r.x, y, "G" + std::to_string(_gpio_pins[i]), Montserrat24, 0xfafafa, Align::Left) &&
-               canvas.RoundRect(id + 1, track, 22, Color::FromHex(held ? down : fill)) &&
-               canvas.RoundRect(id + 2, thumb, 16, Color::FromHex(high ? 0x481b14 : 0x75d29c)) &&
-               label(canvas, id + 3, track.x + (high ? 43 : 77), y, high ? "HIGH" : "LOW", Montserrat18,
-                     high ? 0x361611 : 0xe1eee7);
+               canvas.RoundRect(id + 1, face, 12, Color::FromHex(held ? down : fill)) &&
+               label(canvas, id + 2, face.x + face.width / 2, y, high ? "HIGH" : "LOW", Montserrat18,
+                     high ? 0x361611 : 0xd8d8dc);
     }
 
     bool draw_group(Canvas& canvas, int g) const

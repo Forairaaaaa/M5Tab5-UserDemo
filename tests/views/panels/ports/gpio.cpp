@@ -66,7 +66,7 @@ int main(int, char** argv)
         r.tap(250, 325);
         r.swipe(250, 568, 521);
         const auto partial = r.pixels;
-        r.tap(250, 274);  // The first switch has scrolled underneath the title.
+        r.tap(250, 274);  // The first button has scrolled underneath the title.
         if (r.pixels != partial || b.levels.size() != 4) return 13;
         r.swipe(250, 568, 259);
         if (!thumb(331, 238, 618, true) || !thumb(1075, 72, 619, false) || ext() != ext_low) return 7;
