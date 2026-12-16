@@ -68,12 +68,17 @@ async function exercise(browser, board, viewport) {
   // Switch to GPIO before the RTC closing spring comes to rest.
   await click(1053, 245);
   await page.waitForTimeout(delay);
+  const count = () => pixels(236, 248, 80, 32);
+  const zero = await count();
   const pin = await pixels(206, 325);
-  assert.ok(pin[1] > 150 && pin[0] < 120, "GPIO output must start low");
+  assert.ok(pin[1] > pin[0] + 60 && pin[1] > 150, "LOW thumb must start on the left");
   await tap(250, 325);
   await page.waitForTimeout(120);
   const high = await pixels(206, 325);
-  assert.ok(high[0] > 180 && high[1] < 100, "GPIO output must toggle high");
+  assert.ok(high[0] > high[1] + 80 && high[0] > 180, "GPIO output must toggle high");
+  assert.ok((await pixels(293, 321))[0] < 100, "HIGH thumb must move right");
+  const one = await count();
+  assert.notDeepEqual(one, zero);
   const before = await pixels(585, 122, 56, 40);
   await page.mouse.move(...xy(740, 540));
   await page.mouse.down();
@@ -81,6 +86,8 @@ async function exercise(browser, board, viewport) {
   await page.mouse.up();
   await page.waitForTimeout(120);
   assert.notDeepEqual(await pixels(585, 122, 56, 40), before);
+  assert.deepEqual(await count(), one);
+  assert.deepEqual(await pixels(206, 325), high);
   await tap(442, 326);
   await home();
   assert.deepEqual(errors, []);

@@ -57,14 +57,19 @@ bool Popup::drawSkeleton(Canvas& canvas, uint32_t id, Rect box, bool secondary) 
             block(5, 28, 90, 66, 20);
             break;
         case Skeleton::Pins:
-            block(39, 5, 22, 3, 46);
+            // One block per pin keeps both groups within the moving-card budget.
             if (secondary) {
-                for (int i = 0; i < 6; ++i) {
-                    block(5, 11 + 15 * i, 43, 11);
-                    block(52, 11 + 15 * i, 43, 11);
+                block(5, 4, 14, 4, 46);
+                block(83, 4, 12, 3);
+                for (int i = 0; i < 7; ++i) {
+                    const int y = 12 + i * 88 / 7;
+                    block(5, y, 41, 7);
+                    block(54, y, 41, 7);
                 }
             } else {
-                for (int i = 0; i < 4; ++i) block(8, 15 + 21 * i, 84, 16);
+                block(9, 5, 31, 4, 46);
+                block(70, 5, 21, 3);
+                for (int i = 0; i < 5; ++i) block(9, 16 + i * 83 / 5, 82, 10);
             }
             break;
         case Skeleton::Console:
