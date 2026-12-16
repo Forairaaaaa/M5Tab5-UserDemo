@@ -2,7 +2,7 @@
 
 namespace tab5 {
 
-// Warm the scaled artwork while the boot animation runs.
+// Prepare the native-resolution Gaussian planes while the boot animation runs.
 void prepare_backdrop();
 
 }  // namespace tab5

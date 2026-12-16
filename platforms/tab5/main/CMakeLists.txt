@@ -15,7 +15,7 @@ set(MY_HAL_SRCS
 
 if(NOT CONFIG_ESP32P4_SELECTS_REV_LESS_V3)
     list(FILTER APP_LAYER_SRCS EXCLUDE REGEX "/graphics/backdrop[.]cpp$")
-    list(APPEND MY_HAL_SRCS display/backdrop.cpp display/shadow.cpp)
+    list(APPEND MY_HAL_SRCS display/backdrop.cpp display/gaussian.cpp display/shadow.cpp)
 endif()
 
 idf_component_register(
@@ -45,7 +45,7 @@ else()
         VERBATIM)
     target_include_directories(${COMPONENT_LIB} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
     set_source_files_properties(display/shadow.cpp PROPERTIES OBJECT_DEPENDS "${shadow_table}")
-    set_source_files_properties(display/backdrop.cpp display/shadow.cpp PROPERTIES COMPILE_OPTIONS "-O3")
+    set_source_files_properties(display/backdrop.cpp display/gaussian.cpp display/shadow.cpp PROPERTIES COMPILE_OPTIONS "-O3")
     target_compile_definitions(${COMPONENT_LIB} PRIVATE TAB5_BOARD_TAB5X=1)
 endif()
 

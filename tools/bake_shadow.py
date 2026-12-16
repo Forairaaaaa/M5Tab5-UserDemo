@@ -4,7 +4,7 @@ from pathlib import Path
 import sys
 
 RADIUS = 24
-REACH = 44
+REACH = 52
 SIGMA = 18.0
 
 
@@ -21,6 +21,22 @@ def corner(x, y):
     return round(max(0, value) * 255)
 
 
+def blend(amount):
+    levels = (0, 0.5, 0.725, 1, 1.35, 1.8)
+    sigma = levels[-1] * min(1, 2 * amount)
+    index = next(i for i in range(len(levels) - 1) if sigma <= levels[i + 1])
+    lo, hi = levels[index:index + 2]
+    t = (sigma - lo) / (hi - lo)
+    if index == 0 and sigma > 0:
+        def center(s):
+            return (1 + 2 * math.exp(-0.5 / (s * s))) ** -2
+
+        t = (1 - center(sigma)) / (1 - center(hi))
+    gain = round(256 * (1 - 0.5 * amount))
+    right = round(gain * t)
+    return index, gain - right, right
+
+
 if __name__ == "__main__":
     with Path(sys.argv[1]).open("w", encoding="ascii") as out:
         out.write(f"constexpr int reach = {REACH}, radius = {RADIUS};\n")
@@ -29,4 +45,9 @@ if __name__ == "__main__":
         for y in range(-REACH, end + 1):
             row = [corner(x + 0.5, y + 0.5) for x in range(-REACH, end + 1)]
             out.write("    {" + ", ".join(map(str, row)) + "},\n")
+        out.write("};\n")
+
+        out.write("constexpr Blend blends[] = {\n")
+        for i in range(256):
+            out.write("    {%d, %d, %d},\n" % blend(i / 255))
         out.write("};\n")

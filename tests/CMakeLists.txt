@@ -107,6 +107,7 @@ add_custom_command(OUTPUT "${shadow_table}"
 add_executable(backdrop_device
     platform/backdrop.cpp
     "${root}/platforms/tab5/main/display/backdrop.cpp"
+    "${root}/platforms/tab5/main/display/gaussian.cpp"
     "${root}/platforms/tab5/main/display/shadow.cpp"
     "${shadow_table}")
 target_include_directories(backdrop_device PRIVATE "${CMAKE_CURRENT_BINARY_DIR}" "${root}/platforms/tab5/main" views/panels graphics)

@@ -1,22 +1,20 @@
 #include "shadow.h"
 #include <algorithm>
 #include <cmath>
-#include <cstring>
 
 namespace tab5 {
 namespace {
 using namespace mcui::render;
+
+constexpr int _shift  = 9;
+constexpr int _stride = screen.width;
+// Fold the dark shadow into both interpolation weights. At small sigmas
+// the sampled Gaussian is almost a delta, so interpolate by center weight.
+struct Blend {
+    int plane, a, b;
+};
+
 #include "shadow_table.inc"
-
-constexpr int _shift      = 9;
-constexpr int _stride     = screen.width;
-constexpr uint32_t _mask  = 0x07e0f81f;
-constexpr uint32_t _round = 0x02008010;
-
-inline uint32_t spread(uint16_t p)
-{
-    return (p | uint32_t(p) << 16) & _mask;
-}
 
 inline unsigned mask(Rect box, int x, int y)
 {
@@ -32,42 +30,15 @@ inline unsigned mask(const Backdrop::Focus& focus, int x, int y)
     return focus.secondary.Empty() ? a : std::max(a, mask(focus.secondary, x, y));
 }
 
-// One Gaussian sample and one weight per 2x2 cell. Keep the original four
-// pixels for weak shadows, mixing in the coarse blur only near the card.
-inline void filter(const uint16_t* p, uint16_t* out, unsigned amount, int x, int y)
+inline uint16_t filter(const Gaussian::Planes& planes, int index, unsigned amount, int x, int y)
 {
+    if (!amount) return planes[0][index];
+    const auto mix   = blends[amount];
+    const unsigned a = planes[mix.plane][index], b = planes[mix.plane + 1][index];
+    // Match the reference's stationary R2 dither, including on flat paper.
     const unsigned bias = (0xc13fa9a9u * x + 0x91e10da5u * y) >> 24;
-    const unsigned dark = (amount + bias * 16) >> 12;
-    if (!dark) {
-        std::memcpy(out, p, 4);
-        std::memcpy(out + _stride, p + _stride, 4);
-        return;
-    }
-    const uint32_t a = spread(p[0]), b = spread(p[1]), c = spread(p[_stride]), d = spread(p[_stride + 1]);
-    const unsigned weight = std::min(32u, amount >> 10);
-    uint32_t blur         = 0;
-    if (weight >= 3) {
-        uint32_t sum = a + b + c + d;
-        if (amount > 12000 && x > 1 && y > 1 && x < _stride - 2 && y < screen.height - 2) {
-            // Sample at +/-1.5 px with one third the inner cell's weight per tap.
-            sum = 3 * sum + spread(p[-_stride - 1]) + spread(p[2 - _stride]) + spread(p[2 * _stride - 1]) +
-                  spread(p[2 * _stride + 2]);
-            blur = ((sum + (_round >> 1)) >> 4) & _mask;
-        } else {
-            blur = ((sum + (_round >> 3)) >> 2) & _mask;
-        }
-    }
-    const unsigned gain     = 32 - dark;
-    const unsigned diffuse  = weight >= 3 ? (weight * gain + 16) >> 5 : 0;
-    const uint32_t lighting = blur * diffuse + _round;
-    auto shade              = [=](uint32_t v) {
-        uint32_t color = ((v * (gain - diffuse) + lighting) >> 5) & _mask;
-        return uint16_t(color | (color >> 16));
-    };
-    out[0]           = shade(a);
-    out[1]           = shade(b);
-    out[_stride]     = shade(c);
-    out[_stride + 1] = shade(d);
+    auto channel        = [&](unsigned left, unsigned right) { return (left * mix.a + right * mix.b + bias) >> 8; };
+    return uint16_t(channel(a >> 11, b >> 11) << 11 | channel(a >> 5 & 63, b >> 5 & 63) << 5 | channel(a & 31, b & 31));
 }
 
 bool same(Rect a, Rect b)
@@ -82,15 +53,20 @@ void CardShadow::switchCard()
     _strength = -1;
 }
 
-void CardShadow::add(Rect box)
+void CardShadow::add(Rect box, bool opaque)
 {
     if (box.Empty()) return;
     auto band = [&](int x, int y, int w, int h) {
         Rect r = screen.Intersect({int16_t(x), int16_t(y), int16_t(w), int16_t(h)});
-        if (!r.Empty()) _bands[_count++] = r.AlignTo(2, 2, screen);
+        if (!r.Empty()) _bands[_count++] = r;
     };
     const int left = box.x - reach;
     const int top  = box.y - reach + _shift;
+    // The outgoing card no longer covers its shadow after a switch.
+    if (!opaque) {
+        band(left, top, box.width + 2 * reach, box.height + 2 * reach);
+        return;
+    }
     // Omit the solid interior and retain the four small rounded corners.
     band(left, top, box.width + 2 * reach, reach + 1 - _shift);
     band(left, box.Bottom() - 1, box.width + 2 * reach, reach + 1 + _shift);
@@ -102,35 +78,35 @@ void CardShadow::add(Rect box)
     }
 }
 
-bool CardShadow::draw(Canvas& canvas, const uint16_t* source, uint16_t* pixels, float depth, Focus focus)
+bool CardShadow::draw(Canvas& canvas, Gaussian& blur, uint16_t* pixels, float depth, Focus focus)
 {
     const int strength = std::lround(std::clamp(depth, 0.f, 1.f) * 255);
     const int current  = std::clamp(int(std::lround(focus.progress * 255)), 0, strength);
     const int prior    = _outgoing.primary.Empty() ? 0 : strength - current;
     focus.progress     = current;
-    if (_source != source || _strength != strength || current != _last.progress ||
+    if (_strength != strength || current != _last.progress || _last.opaque != focus.opaque ||
         !same(_last.primary, focus.primary) || !same(_last.secondary, focus.secondary)) {
-        _source   = source;
         _strength = strength;
         _last     = focus;
         _count    = 0;
         ++_version;
         if (current) {
-            add(focus.primary);
-            add(focus.secondary);
+            add(focus.primary, focus.opaque);
+            add(focus.secondary, focus.opaque);
         }
         if (prior) {
-            add(_outgoing.primary);
-            add(_outgoing.secondary);
+            add(_outgoing.primary, false);
+            add(_outgoing.secondary, false);
         }
         for (size_t i = 0; i < _count; ++i) {
             const Rect r = _bands[i];
-            for (int y = r.y; y < r.Bottom(); y += 2) {
-                for (int x = r.x; x < r.Right(); x += 2) {
+            blur.refresh(r);
+            for (int y = r.y; y < r.Bottom(); ++y) {
+                for (int x = r.x; x < r.Right(); ++x) {
                     unsigned amount = current * mask(focus, x, y - _shift);
                     if (prior) amount += prior * mask(_outgoing, x, y - _shift);
                     const int index = y * _stride + x;
-                    filter(source + index, pixels + index, amount, x, y);
+                    pixels[index]   = filter(blur.planes(), index, (amount + 127) / 255, x, y);
                 }
             }
         }
@@ -138,7 +114,7 @@ bool CardShadow::draw(Canvas& canvas, const uint16_t* source, uint16_t* pixels, 
     for (size_t i = 0; i < _count; ++i) {
         const auto r    = _bands[i];
         const auto view = SurfaceView::FromRgb565(pixels + r.y * _stride + r.x, r.width, r.height, _stride);
-        if (!canvas.BlitSurface(2 + i, view, {r.x, r.y}, _version)) return false;
+        if (!canvas.BlitSurface(32 + i, view, {r.x, r.y}, _version)) return false;
     }
     return true;
 }

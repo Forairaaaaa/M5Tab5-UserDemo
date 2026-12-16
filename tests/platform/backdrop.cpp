@@ -2,6 +2,7 @@
 #include "screen.h"
 #include <assets/images.h>
 #include <display/backdrop.h>
+#include <cmath>
 
 using namespace mcui::render;
 
@@ -11,39 +12,67 @@ int main(int, char** argv)
     unsigned captures = 0;
     bool marker       = true;
     tab5::Backdrop layer;
-    auto draw = [&](float depth, Rect primary = {}, Rect secondary = {}) {
-        const tab5::Backdrop::Focus focus{primary, secondary, 24, depth, true};
+    auto green = [&](int x, int y) { return (display.pixels[y * 1280 + x] >> 5) & 63; };
+    auto draw  = [&](float depth, Rect primary = {}, Rect secondary = {}, float progress = -1) {
+        const tab5::Backdrop::Focus focus{primary, secondary, 24, progress < 0 ? depth : progress, true};
         return display.renderer->frame([&](Canvas& canvas) {
             return layer.draw(canvas, depth, focus, [&](Canvas& c, Rect) {
                 ++captures;
                 return c.BlitSurface(1, assets::launcher_bg, {}) &&
-                       (!marker || c.FillRect(2, {592, 320, 96, 80}, Color::FromHex(0xff00ff)));
+                       (!marker || (c.FillRect(2, {576, 296, 128, 150}, Color::FromHex(0)) &&
+                                    c.FillRect(3, {640, 296, 64, 150}, Color::FromHex(0xffffff))));
             });
         });
     };
-    // A press before the warm-up task publishes its first level still freezes the home.
+    // A press before the warm-up task publishes its planes still freezes the home.
     if (!draw(0.2f) || !draw(1) || captures != 1) return 1;
     layer = {};
     tab5::prepare_backdrop();
     if (!draw(0.01f)) return 2;
     const auto raw = display.pixels;
+    // The vertical step at x=640 cuts across the moving shadow. Frozen
+    // controls participate in the same Gaussian as the static artwork.
+    constexpr Rect box{420, 142, 440, 200};
     std::vector<TestScreen::Pixels> levels;
     for (int i = 0; i <= 6; ++i) {
-        if (!draw(i / 6.f)) return 3;
-        if (i && display.pixels == levels.back()) return 4;
+        const float progress = i / 6.f;
+        if (!draw(progress) || display.pixels != raw) return 3;
+        if (!draw(progress, box)) return 4;
+        if (!std::equal(raw.begin(), raw.begin() + 80 * 1280, display.pixels.begin())) return 5;
+        for (int d = 0; d < 65; ++d) {
+            const float amount = progress * 0.5f * std::erfc((d + 0.5f - 9) / (std::sqrt(2.f) * 18));
+            const float sigma  = 1.8f * std::min(1.f, 2 * amount);
+            const float white  = 63 * (1 - 0.5f * amount);
+            float sum          = 1;
+            if (sigma > 0) {
+                for (int k = 1; k <= 8; ++k) sum += 2 * std::exp(-0.5f * k * k / (sigma * sigma));
+            }
+            // The first pixel on the dark side receives half the off-center mass.
+            const float edge = white * (1 - 1 / sum) / 2;
+            if (std::abs(green(639, box.Bottom() + d) - edge) > 2 ||
+                std::abs(green(640, box.Bottom() + d) - (white - edge)) > 2 ||
+                std::abs(green(675, box.Bottom() + d) - white) > 1.25f)
+                return 6;
+        }
         levels.push_back(display.pixels);
     }
-    if (captures != 2 || display.pixels.front() == raw.front()) return 5;
-    const auto magenta = display.pixels[360 * 1280 + 640];
-    if ((magenta >> 11) < 27 || (magenta & 31) < 27 || ((magenta >> 5) & 63) > 8) return 6;
+    // Switching exposes the former card's interior. Its shadow must
+    // remain there while the new card starts at zero progress.
+    layer.switchCard();
+    if (!draw(1, {880, 100, 200, 400}, {}, 0) || green(675, 300) >= 45) return 18;
+    layer.switchCard();
     marker = false;
     for (int i = 6; i >= 0; --i) {
-        if (!draw(i / 6.f) || display.pixels != levels[i]) return 7;
+        if (!draw(i / 6.f, box) || display.pixels != levels[i]) return 7;
     }
     if (captures != 2) return 8;
-    // Removed controls must not survive on a cached level, even after skipping levels.
+    // Erase both the original marker and its entire filter footprint.
     layer = {};
-    if (!draw(1) || display.pixels[360 * 1280 + 640] == magenta) return 9;
+    if (!draw(1, box)) return 9;
+    auto restored = display.pixels;
+    tab5::prepare_backdrop();
+    layer = {};
+    if (!draw(1, box) || display.pixels != restored || !draw(1)) return 9;
     auto clear = display.pixels;
     const Rect left{180, 220, 360, 180}, right{720, 160, 400, 320};
     if (!draw(1, left, right)) return 10;
