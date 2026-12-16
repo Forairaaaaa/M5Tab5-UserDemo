@@ -13,10 +13,10 @@ bool Popup::drawSkeleton(Canvas& canvas, uint32_t id, Rect box, bool secondary) 
     bool ok         = true;
     // Coordinates are percentages of the moving card. Keep even small blocks inside its rounded corners.
     auto block = [&](int x, int y, int w, int h, int tint = 30) {
-        const int left   = std::max(8, box.width * x / 100);
-        const int top    = std::max(8, box.height * y / 100);
-        const int width  = std::min(box.width - 8, box.width * (x + w) / 100) - left;
-        const int height = std::min(box.height - 8, box.height * (y + h) / 100) - top;
+        const int left   = std::max(contentInset, box.width * x / 100);
+        const int top    = std::max(contentInset, box.height * y / 100);
+        const int width  = std::min(box.width - contentInset, box.width * (x + w) / 100) - left;
+        const int height = std::min(box.height - contentInset, box.height * (y + h) / 100) - top;
         if (width <= 0 || height <= 0) return;
         const Rect rect{int16_t(box.x + left), int16_t(box.y + top), int16_t(width), int16_t(height)};
         auto color = Color::FromHex(0xffffff);

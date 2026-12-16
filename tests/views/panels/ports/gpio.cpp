@@ -29,8 +29,9 @@ int main(int, char** argv)
         auto thumb = [&](int x, int top, int bottom, bool scrolled) {
             const auto pixel = [&](int y) { return r.pixels[y * 1280 + x]; };
             const auto panel = r.pixels[(top + 20) * 1280 + x - 12];
-            return pixel(top + 12) == panel && pixel(bottom - 12) == panel && (pixel(top + 26) == panel) == scrolled &&
-                   (pixel(bottom - 26) != panel) == scrolled;
+            return pixel(top + 20) == panel && pixel(bottom - 20) == panel &&
+                   (pixel(top + tab5::cardRadius + 2) == panel) == scrolled &&
+                   (pixel(bottom - tab5::cardRadius - 2) != panel) == scrolled;
         };
         if (!thumb(331, 238, 618, false) || !thumb(1075, 72, 619, false)) return 6;
         b.levels.clear();

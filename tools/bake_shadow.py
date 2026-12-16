@@ -3,7 +3,7 @@ import math
 from pathlib import Path
 import sys
 
-RADIUS = 24
+RADIUS = 36
 REACH = 52
 SIGMA = 18.0
 

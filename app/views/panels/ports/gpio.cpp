@@ -155,7 +155,7 @@ private:
             ok &= label(canvas, id + 3, r.x + 162, r.y + 31, _pin_high[i] ? "HIGH" : "LOW", theme::body, 0xffffff);
         }
         canvas.PopClip();
-        ok &= scrollbar(canvas, 212 + g, box, height(g), _offsets[g], Popup::cornerRadius);
+        ok &= scrollbar(canvas, 212 + g, box, height(g), _offsets[g], cardRadius);
         return ok;
     }
 };

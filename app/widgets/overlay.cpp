@@ -155,7 +155,7 @@ bool Popup::draw(Canvas& canvas, uint32_t id, const Snapshot::Paint& content, Re
     auto fill          = Color::FromHex(_style.fill);
     auto border        = Color::FromHex(_style.border);
     fill.a = border.a = opacity;
-    if (!canvas.RoundRect(id, box, cornerRadius, fill, 1, border)) {
+    if (!canvas.RoundRect(id, box, cardRadius, fill, 1, border)) {
         return false;
     }
 
@@ -170,9 +170,8 @@ bool Popup::draw(Canvas& canvas, uint32_t id, const Snapshot::Paint& content, Re
                 return false;
             }
         } else {
-            // Inset the rectangular image just inside the rounded corners.
-            if (!canvas.PushClip(
-                    {int16_t(box.x + 8), int16_t(box.y + 8), int16_t(box.width - 16), int16_t(box.height - 16)})) {
+            if (!canvas.PushClip({int16_t(box.x + contentInset), int16_t(box.y + contentInset),
+                                  int16_t(box.width - 2 * contentInset), int16_t(box.height - 2 * contentInset)})) {
                 return false;
             }
             const bool ok = preview.draw(canvas, id + 2, target, offset(target), opacity, _style.fill, content);

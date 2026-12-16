@@ -61,6 +61,13 @@ int main(int, char** argv)
                     std::fprintf(stderr, "Missing preview for %s (%u) at %u ms\n", entry.name, id, replay.now);
                     return false;
                 }
+                // Every preview, including AP and the two GPIO groups, stays inside the card arc.
+                if (box->type != CmdType::kRoundRect || box->payload.round_rect.radius != tab5::cardRadius)
+                    return false;
+                const int dx     = std::min(image->clip.x - box->bounds.x, box->bounds.Right() - image->clip.Right());
+                const int dy     = std::min(image->clip.y - box->bounds.y, box->bounds.Bottom() - image->clip.Bottom());
+                const int radius = tab5::cardRadius;
+                if ((radius - dx) * (radius - dx) + (radius - dy) * (radius - dy) > radius * radius) return false;
                 const auto& src    = image->payload.blit_surface.src;
                 const auto* pixels = static_cast<const uint16_t*>(src.data);
                 if (std::all_of(pixels, pixels + src.width * src.height,

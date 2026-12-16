@@ -277,7 +277,7 @@ bool HomePresenter::draw(mcui::render::Canvas& canvas) const
     const auto motion    = popup.motion();
     const Backdrop::Focus focus{popup.bounds(),
                                 secondary.Empty() ? secondary : popup.bounds(secondary),
-                                Popup::cornerRadius,
+                                cardRadius,
                                 motion.value / 1000.f,
                                 popup.opacity() == 255,
                                 motion.velocity / 1000.f,

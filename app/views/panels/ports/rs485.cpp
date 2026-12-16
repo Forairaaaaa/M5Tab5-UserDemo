@@ -104,7 +104,7 @@ private:
 
     bool onDraw(Canvas& canvas) const override
     {
-        bool ok = canvas.RoundRect(210, _log_area, 10, Color::FromHex(0x383838));
+        bool ok = canvas.RoundRect(210, _log_area, 16, Color::FromHex(0x383838));
         ok &= canvas.RoundRect(211, _send_button, 18, Color::FromHex(0x616161));
         ok &= label(canvas, 212, 828, 534, "Send \"Hello M5Stack!\"", theme::body, 0xe7e7e7);
         ok &= label(canvas, 213, 426, 521, "Port: RS485", Montserrat18, 0xdedede, Align::Left);
@@ -126,7 +126,7 @@ private:
                         Align::Left);
         }
         canvas.PopClip();
-        return ok && scrollbar(canvas, 250, _log_area, height(), _offset);
+        return ok && scrollbar(canvas, 250, _log_area, height(), _offset, 12);
     }
 };
 

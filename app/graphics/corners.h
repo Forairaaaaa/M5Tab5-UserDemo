@@ -5,6 +5,8 @@
 
 namespace tab5 {
 
+inline constexpr int cardRadius = 36;
+
 // Cover only the four corners of an image on a solid surface. The original
 // RGB565 blit stays opaque, including when the source is a borrowed camera frame.
 template <int Radius>

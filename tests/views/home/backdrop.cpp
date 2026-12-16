@@ -30,7 +30,7 @@ static bool shadow_profile()
     int captures = 0;
     auto draw    = [&](float depth, float progress, Rect primary, Rect secondary = {}) {
         return display.renderer->frame([&](Canvas& canvas) {
-            const tab5::Backdrop::Focus focus{primary, secondary, tab5::Popup::cornerRadius, progress, progress > 0};
+            const tab5::Backdrop::Focus focus{primary, secondary, tab5::cardRadius, progress, progress > 0};
             return backdrop.draw(canvas, depth, focus, [&](Canvas& body, Rect box) {
                 ++captures;
                 // A contrasting marker at the screen edge detects any shift or tint.

@@ -16,7 +16,7 @@ public:
     MicTestWindow(Board& devices, Notices& notices, uint32_t now, bool headphone)
         : Panel(devices, notices, headphone ? _headphone_style : _dual_mic_style, now, nullptr),
           _use_headphone(headphone),
-          _record_button(headphone ? centered(-155, 104, 72, 72) : centered(52, -217, 72, 72))
+          _record_button(headphone ? centered(-155, 111, 72, 72) : centered(52, -217, 72, 72))
     {
     }
 
@@ -73,7 +73,7 @@ private:
     {
         bool ok;
         if (_use_headphone) {
-            ok = _primary_waveform.draw(canvas, 300, 296, 464);
+            ok = _primary_waveform.draw(canvas, 300, 296, 471);
             ok &= label(canvas, 210, 351, 560, _headphone_connected ? "Headphone Connected" : "Headphone Disconnected",
                         Montserrat18, _headphone_connected ? 0x2fc57b : 0xd04848);
         } else {

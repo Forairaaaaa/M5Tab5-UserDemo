@@ -70,7 +70,7 @@ private:
 
     bool onDraw(Canvas& canvas) const override
     {
-        bool ok = canvas.RoundRect(210, _list_area, 10, Color::FromHex(0x393939));
+        bool ok = canvas.RoundRect(210, _list_area, 20, Color::FromHex(0x393939));
         if (_state == Missing) {
             return ok && label(canvas, 211, 600, 349, "SD Card not mounted.", Montserrat24, 0xfd4444) &&
                    label(canvas, 212, 600, 409, "Please insert SD Card and reboot.", Montserrat24, 0xfd4444);
@@ -97,7 +97,7 @@ private:
             ok &= canvas.Text(id++, {int16_t(393 - _scroll_x), int16_t(top)}, entry.name.c_str(), Montserrat24, color);
         }
         canvas.PopClip();
-        return ok && scrollbar(canvas, 250, _list_area, height(), _scroll_y);
+        return ok && scrollbar(canvas, 250, _list_area, height(), _scroll_y, 16);
     }
 };
 

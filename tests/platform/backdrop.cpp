@@ -15,8 +15,8 @@ int main(int, char** argv)
     auto green = [&](int x, int y) { return (display.pixels[y * 1280 + x] >> 5) & 63; };
     auto draw  = [&](float depth, Rect primary = {}, Rect secondary = {}, float progress = -1, float velocity = 0,
                     bool closing = false, Rect destination = {}, Rect secondTarget = {}) {
-        const tab5::Backdrop::Focus focus{primary,     secondary, 24,      progress < 0 ? depth : progress,
-                                          true,        velocity,  closing, destination,
+        const tab5::Backdrop::Focus focus{primary,     secondary, tab5::cardRadius, progress < 0 ? depth : progress,
+                                          true,        velocity,  closing,          destination,
                                           secondTarget};
         return display.renderer->frame([&](Canvas& canvas) {
             return layer.draw(canvas, depth, focus, [&](Canvas& c, Rect) {

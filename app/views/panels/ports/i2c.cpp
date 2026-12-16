@@ -103,6 +103,9 @@ private:
 
     bool onDraw(Canvas& canvas) const override
     {
+        // The chart's rectangular padding would otherwise paint over the card corners.
+        if (!pushClip(canvas, {_table.x, _power_button.y, _table.width, _table.Bottom() - _power_button.y}))
+            return false;
         bool ok = canvas.BlitSurface(210, _scan_internal ? assets::internal_i2c_dev_chart : assets::porta_i2c_dev_chart,
                                      {34, 181});
         ok &= roundCorners<9>(canvas, 212, _table, Color::FromHex(_surface));
@@ -112,6 +115,7 @@ private:
             }
             ok &= roundCorners<6>(canvas, 216, _power_face, Color::FromHex(_surface));
         }
+        canvas.PopClip();
         for (int address = 0; address < 128; ++address) {
             if (_detected_addresses[address]) {
                 ok &= label(canvas, 220 + address, 106 + 27 * (address % 16), 306 + 27 * (address / 16),

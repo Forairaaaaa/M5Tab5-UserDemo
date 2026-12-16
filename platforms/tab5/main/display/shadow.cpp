@@ -1,4 +1,5 @@
 #include "shadow.h"
+#include <graphics/corners.h>
 #include <algorithm>
 #include <cmath>
 #ifdef ESP_PLATFORM
@@ -21,6 +22,7 @@ struct Blend {
 };
 
 #include "shadow_table.inc"
+static_assert(radius == cardRadius);
 
 inline unsigned mask(Rect box, int x, int y)
 {

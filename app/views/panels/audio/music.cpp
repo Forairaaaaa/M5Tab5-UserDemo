@@ -91,7 +91,7 @@ private:
 
     bool onDraw(Canvas& canvas) const override
     {
-        bool ok = canvas.RoundRect(210, {695, 400, 243, 153}, 12, Color::FromHex(0x5a5a5a));
+        bool ok = canvas.RoundRect(210, {695, 399, 243, 154}, 12, Color::FromHex(0x5a5a5a));
         ok &= _aec_waveform.draw(canvas, 300, 816, 459);
         ok &= label(canvas, 211, 816, 535, "Speaker Output Capture", Montserrat16, 0xd6d6d6);
         uint32_t color      = 0x31d584;

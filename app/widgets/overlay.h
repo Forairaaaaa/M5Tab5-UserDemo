@@ -1,5 +1,6 @@
 #pragma once
 
+#include <graphics/corners.h>
 #include <graphics/snapshot.h>
 #include <hal/input.h>
 #include <mooncake_ui/core/animator.h>
@@ -29,7 +30,6 @@ struct PopupStyle {
 
 class Popup {
 public:
-    static constexpr int cornerRadius = 24;
     enum State { Closed, Opening, Open, Closing };
     enum class Hit { Bounds, ExtraContent, Trigger };
 
@@ -71,6 +71,8 @@ public:
     bool intercept(const hal::Input& event, Hit hit = Hit::Bounds);
 
 private:
+    // A rectangle inset by one third of the radius clears the arc and its antialiased border.
+    static constexpr int contentInset = (cardRadius + 2) / 3;
     enum Target { None, Consume, Dot, Background };
 
     bool drawSkeleton(mcui::render::Canvas& canvas, uint32_t id, mcui::render::Rect box, bool secondary) const;

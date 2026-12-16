@@ -10,7 +10,7 @@ using namespace mcui::render;
 
 constexpr Rect _window_rect   = centered(141, 0, 800, 480);
 constexpr Rect _preview_rect  = centered(141, 0, 760, 440);
-constexpr int _preview_radius = 16;
+constexpr int _preview_radius = cardRadius - (_preview_rect.x - _window_rect.x);
 
 class CameraWindow final : public Panel {
 public:
