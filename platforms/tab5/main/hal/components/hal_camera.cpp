@@ -32,12 +32,12 @@ static constexpr int CAMERA_HEIGHT = hal::CameraFrame::height;
 
 static const char* TAG = "camera";
 
-#define EXAMPLE_VIDEO_BUFFER_COUNT    2
-#define MEMORY_TYPE                   V4L2_MEMORY_MMAP
-#define CAM_DEV_PATH                  ESP_VIDEO_MIPI_CSI_DEVICE_NAME
-#define CAMERA_TASK_STACK_SIZE        (8 * 1024)
-#define CAMERA_TASK_PRIORITY          5
-#define CAMERA_INVALID_LOG_INTERVAL   30
+#define EXAMPLE_VIDEO_BUFFER_COUNT  2
+#define MEMORY_TYPE                 V4L2_MEMORY_MMAP
+#define CAM_DEV_PATH                ESP_VIDEO_MIPI_CSI_DEVICE_NAME
+#define CAMERA_TASK_STACK_SIZE      (8 * 1024)
+#define CAMERA_TASK_PRIORITY        5
+#define CAMERA_INVALID_LOG_INTERVAL 30
 #ifndef ARRAY_SIZE
 #define ARRAY_SIZE(arr) (sizeof(arr) / sizeof(arr[0]))
 #endif
@@ -404,7 +404,7 @@ static void legacy_p4_clear_sensor_black_level()
 
 static void camera_capture(void* context)
 {
-    const uint32_t id = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(context));
+    const uint32_t id                = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(context));
     esp_err_t result                 = ESP_OK;
     esp_err_t cleanup_result         = ESP_OK;
     cam_t* camera                    = nullptr;
@@ -636,8 +636,8 @@ void HalEsp32::startCameraCapture()
         return;
     }
     auto* context = reinterpret_cast<void*>(static_cast<uintptr_t>(id));
-    if (xTaskCreatePinnedToCore(camera_capture, "cam", CAMERA_TASK_STACK_SIZE, context, CAMERA_TASK_PRIORITY,
-                                nullptr, 0) != pdPASS) {
+    if (xTaskCreatePinnedToCore(camera_capture, "cam", CAMERA_TASK_STACK_SIZE, context, CAMERA_TASK_PRIORITY, nullptr,
+                                0) != pdPASS) {
         capture.finish(id, false);
         ESP_LOGE(TAG, "Failed to create camera task");
     }

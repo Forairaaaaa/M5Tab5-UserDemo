@@ -28,7 +28,7 @@ void HalEsp32::init()
     esp_chip_info(&chip_info);
     const bool chip_is_v3 = chip_info.revision >= 300;
     ESP_LOGI(_tag, "chip revision v%d.%d, board variant: %s", chip_info.revision / 100, chip_info.revision % 100,
-                   TAB5_BOARD_TAB5X ? "Tab5X" : "Tab5");
+             TAB5_BOARD_TAB5X ? "Tab5X" : "Tab5");
     if (chip_is_v3 != (TAB5_BOARD_TAB5X == 1)) {
         ESP_LOGW(_tag, "board variant does not match the chip revision");
     }
@@ -203,8 +203,8 @@ void HalEsp32::getRtcTime(tm* time)
 
 void HalEsp32::setRtcTime(tm time)
 {
-    ESP_LOGI(_tag, "set rtc time to %d/%d/%d %02d:%02d:%02d", time.tm_year + 1900, time.tm_mon + 1,
-                   time.tm_mday, time.tm_hour, time.tm_min, time.tm_sec);
+    ESP_LOGI(_tag, "set rtc time to %d/%d/%d %02d:%02d:%02d", time.tm_year + 1900, time.tm_mon + 1, time.tm_mday,
+             time.tm_hour, time.tm_min, time.tm_sec);
     rx8130.setTime(&time);
     delay(50);
 
@@ -216,8 +216,8 @@ void HalEsp32::update_system_time()
     ESP_LOGI(_tag, "update system time");
     struct tm time;
     rx8130.getTime(&time);
-    ESP_LOGI(_tag, "sync to rtc time: %d-%02d-%02d %02d:%02d:%02d", time.tm_year + 1900,
-                   time.tm_mon + 1, time.tm_mday, time.tm_hour, time.tm_min, time.tm_sec);
+    ESP_LOGI(_tag, "sync to rtc time: %d-%02d-%02d %02d:%02d:%02d", time.tm_year + 1900, time.tm_mon + 1, time.tm_mday,
+             time.tm_hour, time.tm_min, time.tm_sec);
     struct timeval now;
     now.tv_sec  = mktime(&time);
     now.tv_usec = 0;
@@ -244,7 +244,7 @@ std::vector<hal::HalBase::FileEntry_t> HalEsp32::scanSdCard(const std::string& d
 {
     std::vector<hal::HalBase::FileEntry_t> file_entries;
     std::string target_path = "/sd" + dirPath;
-    DIR* dir = opendir(target_path.c_str());
+    DIR* dir                = opendir(target_path.c_str());
     if (dir == nullptr) {
         ESP_LOGE(_tag, "failed to open directory: %s", target_path.c_str());
         return file_entries;

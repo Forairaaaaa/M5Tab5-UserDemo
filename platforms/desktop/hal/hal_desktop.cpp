@@ -72,7 +72,7 @@ std::time_t HalDesktop::wallTime()
 void HalDesktop::setRtcTime(tm time)
 {
     time.tm_isdst = -1;
-    auto target = std::mktime(&time);
+    auto target   = std::mktime(&time);
     if (target != -1) _rtc_offset = target - std::time(nullptr);
 }
 
