@@ -21,9 +21,9 @@ def corner(x, y):
     return round(max(0, value) * 255)
 
 
-def blend(amount):
+def blend(amount, quality):
     levels = (0, 0.5, 0.725, 1, 1.35, 1.8)
-    sigma = levels[-1] * min(1, 2 * amount)
+    sigma = levels[-1] * quality * min(1, 2 * amount)
     index = next(i for i in range(len(levels) - 1) if sigma <= levels[i + 1])
     lo, hi = levels[index:index + 2]
     t = (sigma - lo) / (hi - lo)
@@ -47,7 +47,10 @@ if __name__ == "__main__":
             out.write("    {" + ", ".join(map(str, row)) + "},\n")
         out.write("};\n")
 
-        out.write("constexpr Blend blends[] = {\n")
-        for i in range(256):
-            out.write("    {%d, %d, %d},\n" % blend(i / 255))
+        out.write("constexpr Blend blends[][256] = {\n")
+        for step in range(1, 9):
+            out.write("    {\n")
+            for i in range(256):
+                out.write("        {%d, %d, %d},\n" % blend(i / 255, step / 8))
+            out.write("    },\n")
         out.write("};\n")

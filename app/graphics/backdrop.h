@@ -13,6 +13,8 @@ public:
         int radius;
         float progress;
         bool opaque;
+        float velocity = 0;  // Card travel per second.
+        bool closing   = false;
     };
 
     Backdrop();

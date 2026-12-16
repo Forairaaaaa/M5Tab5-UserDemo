@@ -11,7 +11,7 @@ constexpr int _stride = screen.width;
 // Fold the dark shadow into both interpolation weights. At small sigmas
 // the sampled Gaussian is almost a delta, so interpolate by center weight.
 struct Blend {
-    int plane, a, b;
+    uint16_t plane, a, b;
 };
 
 #include "shadow_table.inc"
@@ -30,10 +30,35 @@ inline unsigned mask(const Backdrop::Focus& focus, int x, int y)
     return focus.secondary.Empty() ? a : std::max(a, mask(focus.secondary, x, y));
 }
 
-inline uint16_t filter(const Gaussian::Planes& planes, int index, unsigned amount, int x, int y)
+// During rapid travel share only the shadow strength across four pixels.
+// The RGB565 colors still come from four separate frozen home pixels.
+void shade(const uint16_t* source, uint16_t* target, Rect band, const Backdrop::Focus& focus, int current,
+           const Backdrop::Focus& outgoing, int prior)
+{
+    for (int y = band.y; y < band.Bottom(); y += 2) {
+        for (int x = band.x; x < band.Right(); x += 2) {
+            unsigned amount = current * mask(focus, x, y - _shift);
+            if (prior) amount += prior * mask(outgoing, x, y - _shift);
+            const unsigned bias = (0xc13fa9a9u * x + 0x91e10da5u * y) >> 24;
+            const unsigned gain = 32 - ((amount + bias * 16) >> 12);
+            auto darken         = [gain](uint32_t p) {
+                constexpr uint32_t channels = 0x07e0f81fu;
+                const auto color            = ((((p | (p << 16)) & channels) * gain + 0x02008010u) >> 5) & channels;
+                return uint16_t(color | (color >> 16));
+            };
+            const int i             = y * _stride + x;
+            target[i]               = darken(source[i]);
+            target[i + 1]           = darken(source[i + 1]);
+            target[i + _stride]     = darken(source[i + _stride]);
+            target[i + _stride + 1] = darken(source[i + _stride + 1]);
+        }
+    }
+}
+
+inline uint16_t filter(const Blend* table, const Gaussian::Planes& planes, int index, unsigned amount, int x, int y)
 {
     if (!amount) return planes[0][index];
-    const auto mix   = blends[amount];
+    const auto mix   = table[amount];
     const unsigned a = planes[mix.plane][index], b = planes[mix.plane + 1][index];
     // Match the reference's stationary R2 dither, including on flat paper.
     const unsigned bias = (0xc13fa9a9u * x + 0x91e10da5u * y) >> 24;
@@ -78,14 +103,16 @@ void CardShadow::add(Rect box, bool opaque)
     }
 }
 
-bool CardShadow::draw(Canvas& canvas, Gaussian& blur, uint16_t* pixels, float depth, Focus focus)
+bool CardShadow::draw(Canvas& canvas, Gaussian& blur, uint16_t* pixels, float depth, Focus focus, float quality)
 {
     const int strength = std::lround(std::clamp(depth, 0.f, 1.f) * 255);
     const int current  = std::clamp(int(std::lround(focus.progress * 255)), 0, strength);
     const int prior    = _outgoing.primary.Empty() ? 0 : strength - current;
+    const int detail   = std::lround(quality * std::size(blends));
     focus.progress     = current;
-    if (_strength != strength || current != _last.progress || _last.opaque != focus.opaque ||
+    if (_quality != detail || _strength != strength || current != _last.progress || _last.opaque != focus.opaque ||
         !same(_last.primary, focus.primary) || !same(_last.secondary, focus.secondary)) {
+        _quality  = detail;
         _strength = strength;
         _last     = focus;
         _count    = 0;
@@ -99,14 +126,19 @@ bool CardShadow::draw(Canvas& canvas, Gaussian& blur, uint16_t* pixels, float de
             add(_outgoing.secondary, false);
         }
         for (size_t i = 0; i < _count; ++i) {
-            const Rect r = _bands[i];
+            auto& r = _bands[i];
+            if (!detail) {
+                r = r.AlignTo(2, 2, screen);
+                shade(blur.planes()[0], pixels, r, focus, current, _outgoing, prior);
+                continue;
+            }
             blur.refresh(r);
             for (int y = r.y; y < r.Bottom(); ++y) {
                 for (int x = r.x; x < r.Right(); ++x) {
                     unsigned amount = current * mask(focus, x, y - _shift);
                     if (prior) amount += prior * mask(_outgoing, x, y - _shift);
                     const int index = y * _stride + x;
-                    pixels[index]   = filter(blur.planes(), index, (amount + 127) / 255, x, y);
+                    pixels[index]   = filter(blends[detail - 1], blur.planes(), index, (amount + 127) / 255, x, y);
                 }
             }
         }

@@ -13,8 +13,10 @@ int main(int, char** argv)
     bool marker       = true;
     tab5::Backdrop layer;
     auto green = [&](int x, int y) { return (display.pixels[y * 1280 + x] >> 5) & 63; };
-    auto draw  = [&](float depth, Rect primary = {}, Rect secondary = {}, float progress = -1) {
-        const tab5::Backdrop::Focus focus{primary, secondary, 24, progress < 0 ? depth : progress, true};
+    auto draw  = [&](float depth, Rect primary = {}, Rect secondary = {}, float progress = -1, float velocity = 0,
+                    bool closing = false) {
+        const tab5::Backdrop::Focus focus{primary, secondary, 24,     progress < 0 ? depth : progress,
+                                          true,    velocity,  closing};
         return display.renderer->frame([&](Canvas& canvas) {
             return layer.draw(canvas, depth, focus, [&](Canvas& c, Rect) {
                 ++captures;
@@ -56,6 +58,18 @@ int main(int, char** argv)
         }
         levels.push_back(display.pixels);
     }
+    // The same rectangle can be moving, reversing or at rest. Only the
+    // blur radius changes with speed, even if no geometry changed.
+    if (!draw(1, box, {}, 1, 5) || green(639, 342) || green(675, 342) >= 48) return 19;
+    auto fast = display.pixels;
+    if (!draw(1, box, {}, 1, -5) || display.pixels != fast || display.renderer->stats().dirty_pixels) return 20;
+    if (!draw(1, box, {}, 1, 0.75f) || green(639, 342) == 0) return 21;
+    // Rendering the same spring sample twice must not advance the ramp.
+    if (!draw(1, box, {}, 1, 0.75f) || display.renderer->stats().dirty_pixels) return 23;
+    const int edge = green(639, 342);
+    if (!draw(1, box) || green(639, 342) <= edge || display.pixels != levels.back()) return 22;
+    if (!draw(1, box, {}, 1, -0.1f, true) || display.pixels != fast) return 24;
+    if (!draw(1, box) || display.pixels != levels.back()) return 25;
     // Switching exposes the former card's interior. Its shadow must
     // remain there while the new card starts at zero progress.
     layer.switchCard();

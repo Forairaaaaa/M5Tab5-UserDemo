@@ -11,11 +11,13 @@ namespace tab5 {
 class CardShadow {
 public:
     void switchCard();
-    bool draw(render::Canvas& canvas, Gaussian& blur, uint16_t* pixels, float depth, Backdrop::Focus focus);
+    bool draw(render::Canvas& canvas, Gaussian& blur, uint16_t* pixels, float depth, Backdrop::Focus focus,
+              float quality);
 
 private:
     using Focus = Backdrop::Focus;
     Focus _last{}, _outgoing{};
+    int _quality      = -1;
     int _strength     = -1;
     uint32_t _version = 0;
     std::array<render::Rect, 32> _bands{};
