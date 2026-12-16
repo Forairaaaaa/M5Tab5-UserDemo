@@ -22,7 +22,8 @@ public:
     Pixels frame = Pixels(tab5::framePixels);
     Pixels back  = Pixels(tab5::framePixels);
     Pixels staging[2]{Pixels(tab5::stripPixels), Pixels(tab5::stripPixels)};
-    int submissions = 0, waits = 0, flips = 0, reject = -1, stalled = -1;
+    int submissions = 0, waits = 0, flips = 0, scales = 0, reject = -1, stalled = -1;
+    bool rejectScale = false;
     bool bad = false, failSubmit = false, scanning = false;
 
 private:
@@ -31,6 +32,20 @@ private:
         Rect target{};
         Pixels snapshot;
     } active[2];
+
+    bool scale(const SurfaceView& src, float factor) override
+    {
+        ++scales;
+        if (rejectScale) return false;
+        if (active[0].data || active[1].data || back_buffer() != back.data() || src.width * factor != 1280 ||
+            src.height * factor != 720)
+            bad = true;
+        const auto* pixels = static_cast<const uint16_t*>(src.data);
+        for (int y = 0; y < 720; ++y)
+            for (int x = 0; x < 1280; ++x)
+                back_buffer()[(1279 - x) * 720 + y] = pixels[int(y / factor) * src.width + int(x / factor)];
+        return true;
+    }
 
     bool start(int slot, const uint16_t* data, Rect target) override
     {
@@ -120,6 +135,42 @@ static bool overlays(const Pixels& image)
     return true;
 }
 
+static bool scaled_frames()
+{
+    Panel panel;
+    Pixels raster(tab5::stripPixels);
+    const auto surface = Surface::FromBytes(raster.data(), 1280, tab5::stripRows, 2560, PixelFormat::kRgb565);
+    auto renderer      = std::make_unique<tab5::Renderer>(panel, surface);
+    auto background    = [](Canvas& canvas) { return canvas.FillRect(1, tab5::screen, Color::FromHex(0xffffff)); };
+    if (!renderer->frame(background)) return false;
+    const auto strips = panel.submissions;
+    Pixels source(1024 * 576, 0x001f);
+    auto draw = [&](Canvas& canvas, float factor = 2.f) {
+        const int w = int(1280 / factor), h = int(720 / factor);
+        return canvas.BlitTransform(2, SurfaceView::FromRgb565(source.data(), w, h, w), Matrix2D::Scale(factor, factor),
+                                    SampleMode::kBilinear, 1, BlendMode::kSrcOver, 255, false, {}, EdgeMode::kClamp);
+    };
+    for (float factor : {2.5f, 2.f, 1.25f}) {
+        if (!renderer->frame([&](Canvas& canvas) { return draw(canvas, factor); }) ||
+            !matches(panel, Pixels(tab5::framePixels, 0x001f)))
+            return false;
+    }
+    if (panel.scales != 3 || panel.submissions != strips) return false;
+    // An unchanged command list from before the direct frames still needs a full repaint.
+    if (!renderer->frame(background) || !matches(panel, Pixels(tab5::framePixels, 0xffff))) return false;
+    auto cursor = [&](Canvas& canvas) {
+        return draw(canvas) && canvas.FillRect(3, {0, 0, 16, 16}, Color::FromHex(0xff0000));
+    };
+    if (!renderer->frame(cursor) || panel.scales != 3 || panel.frame[1279 * 720] != 0xf800) return false;
+    panel.rejectScale = true;
+    if (!renderer->frame(draw) || panel.scales != 4 || !matches(panel, Pixels(tab5::framePixels, 0x001f))) return false;
+    panel.rejectScale = false;
+    panel.scanning    = true;
+    if (renderer->frame(draw) || renderer->frame(draw) || panel.scales != 5) return false;
+    panel.scanning = false;
+    return renderer->frame(background) && matches(panel, Pixels(tab5::framePixels, 0xffff));
+}
+
 int main()
 {
     Pixels image(tab5::framePixels);
@@ -127,6 +178,7 @@ int main()
         for (int x = 0; x < 1280; ++x) image[y * 1280 + x] = (y << 6) | (x & 63);
     }
     if (!overlays(image)) return 23;
+    if (!scaled_frames()) return 24;
     image.front()     = 0xf800;
     image[1279]       = 0x07e0;
     image[719 * 1280] = 0x001f;

@@ -17,6 +17,8 @@ public:
 private:
     esp_err_t enable_ppa(const void* front, const void* back);
     void release_ppa();
+    bool scale(const render::SurfaceView& src, float factor) override;
+    bool rotate(const render::SurfaceView& src, render::Rect target, float factor, SemaphoreHandle_t done);
     bool start(int slot, const uint16_t* pixels, render::Rect target) override;
     bool wait(int slot) override;
     bool submit(uint16_t* frame) override;

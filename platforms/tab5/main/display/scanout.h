@@ -45,6 +45,28 @@ public:
         return *this;
     }
 
+    bool presentScaled(const render::DrawCmd& cmd) final
+    {
+        if (!_accelerated || cmd.type != render::CmdType::kBlitSurface || !cmd.clip.Contains(screen) ||
+            cmd.alpha_mask || cmd.dither || cmd.blend_mode != render::BlendMode::kSrcOver)
+            return false;
+        const auto& blit = cmd.payload.blit_surface;
+        const auto& src  = blit.src;
+        const auto& m    = blit.transform;
+        if (blit.opacity != 255 || blit.sample_mode != render::SampleMode::kBilinear ||
+            blit.edge_mode != render::EdgeMode::kClamp || !src.Valid() || src.format != render::PixelFormat::kRgb565 ||
+            src.stride_bytes != 2 * src.width || m.b || m.c || m.tx || m.ty || m.a != m.d || m.a <= 1 ||
+            src.width * m.a != screen.width || src.height * m.d != screen.height)
+            return false;
+
+        BeginFrame(screen);
+        if (!_frame_ok) return true;
+        if (!scale(src, m.a)) return false;
+        _updated.mark(physical(screen));
+        EndFrame();
+        return true;
+    }
+
     void WaitSurfaceReady(const render::Surface& src) final
     {
         if (!_frame_ok) return;
@@ -150,6 +172,7 @@ protected:
         return ready(1) && first;
     }
 
+    virtual bool scale(const render::SurfaceView&, float)                     = 0;
     virtual bool start(int slot, const uint16_t* pixels, render::Rect target) = 0;
     virtual bool wait(int slot)                                               = 0;
     virtual bool submit(uint16_t* frame)                                      = 0;

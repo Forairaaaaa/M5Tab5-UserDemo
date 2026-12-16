@@ -16,6 +16,7 @@ static_assert(BSP_LCD_H_RES == nativeWidth && BSP_LCD_V_RES == nativeHeight && B
 
 bool IRAM_ATTR transfer_complete(ppa_client_handle_t, ppa_event_data_t*, void* data)
 {
+    if (!data) return false;
     BaseType_t wake = pdFALSE;
     xSemaphoreGiveFromISR(static_cast<SemaphoreHandle_t>(data), &wake);
     return wake == pdTRUE;
@@ -133,12 +134,25 @@ esp_err_t DsiDisplay::enable_ppa(const void* front, const void* back)
 
 bool DsiDisplay::start(int slot, const uint16_t* pixels, render::Rect target)
 {
+    const auto src = render::SurfaceView::FromRgb565(pixels, target.height, target.width, target.height);
+    return rotate(src, target, 1.f, _done[slot]);
+}
+
+bool DsiDisplay::scale(const render::SurfaceView& src, float factor)
+{
+    // PPA truncates fractional scales to multiples of 1/16. Never leave a stale edge.
+    if (factor >= 256 || factor * 16 != int(factor * 16)) return false;
+    // The caller owns this PSRAM frame. Complete the read before returning.
+    return rotate(src, physical(screen), factor, nullptr);
+}
+
+bool DsiDisplay::rotate(const render::SurfaceView& src, render::Rect target, float factor, SemaphoreHandle_t done)
+{
     // IDF 5.5.5 SRM writes back the input and invalidates the aligned output rows.
-    // The input is packed, so the rotated rectangle gives both original dimensions.
     ppa_srm_oper_config_t op{};
-    op.in.buffer = pixels;
-    op.in.pic_w = op.in.block_w = target.height;
-    op.in.pic_h = op.in.block_h = target.width;
+    op.in.buffer = src.data;
+    op.in.pic_w = op.in.block_w = src.width;
+    op.in.pic_h = op.in.block_h = src.height;
     op.in.srm_cm                = PPA_SRM_COLOR_MODE_RGB565;
     op.out.buffer               = back_buffer();
     op.out.buffer_size          = _frame_bytes;
@@ -148,15 +162,15 @@ bool DsiDisplay::start(int slot, const uint16_t* pixels, render::Rect target)
     op.out.block_offset_y       = target.y;
     op.out.srm_cm               = PPA_SRM_COLOR_MODE_RGB565;
     op.rotation_angle           = PPA_SRM_ROTATION_ANGLE_90;
-    op.scale_x = op.scale_y = 1.0f;
+    op.scale_x = op.scale_y = factor;
     op.alpha_update_mode    = PPA_ALPHA_NO_CHANGE;
-    op.mode                 = PPA_TRANS_MODE_NON_BLOCKING;
-    op.user_data            = _done[slot];
+    op.mode                 = done ? PPA_TRANS_MODE_NON_BLOCKING : PPA_TRANS_MODE_BLOCKING;
+    op.user_data            = done;
     const auto result       = ppa_do_scale_rotate_mirror(_client, &op);
     if (result == ESP_OK) {
         return true;
     }
-    ESP_LOGW(_tag, "PPA rejected strip (%s), switching to CPU after drain", esp_err_to_name(result));
+    ESP_LOGW(_tag, "PPA rejected transfer (%s)", esp_err_to_name(result));
     return false;
 }
 
