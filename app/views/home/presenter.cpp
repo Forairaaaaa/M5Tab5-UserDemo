@@ -59,7 +59,7 @@ bool HomePresenter::input(const hal::Input& event)
 
 void HomePresenter::activate(Control control, uint32_t now)
 {
-    const float progress = _panel && control == _panel_control ? _panel->popup().progress() : 0;
+    const auto motion = _panel && control == _panel_control ? _panel->popup().motion() : mcui::core::SpringState{};
     _panel.reset();
     if (_state.wifi.state() == Popup::Closing && control != Wifi && control != Antenna) {
         _state.wifi = {};
@@ -120,8 +120,8 @@ void HomePresenter::activate(Control control, uint32_t now)
             return;
     }
     _panel_control = control;
-    if (progress > 0) {
-        _panel->resume(progress, now);
+    if (motion.active) {
+        _panel->resume(motion, now);
     }
 }
 

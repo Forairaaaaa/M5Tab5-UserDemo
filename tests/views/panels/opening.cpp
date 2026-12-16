@@ -80,7 +80,7 @@ int main(int, char** argv)
         replay.advance(40);
         replay.save("closing-" + name);
         if (!preview()) return 4;
-        replay.advance(160);
+        replay.advance(600);
         if (replay.pixels != home || board.starts) return 5;
     }
 }

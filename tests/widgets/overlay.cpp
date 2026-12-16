@@ -38,11 +38,17 @@ int main()
     if (!popup.open(normal, now) || popup.open(normal, now) || !advance(80)) return 2;
     if (popup.bounds().width <= 60 || popup.bounds().width >= 600) return 3;
     const auto mid = popup.bounds();
+    mcui::core::SpringState original;
+    original.SetTarget(1000);
+    original.Step(80, {171.35f, 20.94f, 0.5f});
+    if (popup.motion().value != original.value || popup.motion().velocity != original.velocity) return 30;
     click(1200, 530);
     if (passed || popup.state() != Popup::Closing || popup.bounds().width != mid.width) return 4;
-    if (!advance(40) || popup.bounds().width >= mid.width) return 21;
-    const auto width = popup.bounds().width;
-    if (!popup.open(normal, now) || popup.bounds().width != width || !advance(260) || popup.state() != Popup::Open)
+    if (popup.motion().velocity != original.velocity || !advance(160) || popup.bounds().width >= mid.width) return 21;
+    const auto velocity = popup.motion().velocity;
+    const auto width    = popup.bounds().width;
+    if (!popup.open(normal, now) || popup.bounds().width != width || popup.motion().velocity != velocity ||
+        !advance(1000) || popup.state() != Popup::Open)
         return 22;
     const auto opened = display.pixels;
     if (empty == opened) return 5;
@@ -53,7 +59,7 @@ int main()
     click(1200, 530);
     if (popup.state() != Popup::Closing || !advance(60)) return 7;
     click(1200, 530);
-    if (passed != 2 || !advance(120) || popup.state() != Popup::Closed || display.pixels != empty) return 8;
+    if (passed != 2 || !advance(500) || popup.state() != Popup::Closed || display.pixels != empty) return 8;
     auto wifi     = normal;
     wifi.closeDot = true;
     if (!popup.open(wifi, now) || !advance(40)) return 10;
@@ -61,7 +67,7 @@ int main()
     send(Input::Down, moving.Right() - 30, moving.y + 26);
     if (!advance(400) || popup.state() != Popup::Opening) return 11;
     send(Input::Up, moving.Right() - 30, moving.y + 26);
-    if (popup.state() != Popup::Closing || !advance(180) || !popup.open(wifi, now) || !advance(260)) return 23;
+    if (popup.state() != Popup::Closing || !advance(500) || !popup.open(wifi, now) || !advance(1000)) return 23;
     const auto behind = display.pixels;
     for (int i = 0; i < 4; ++i) {
         notices.show("Notice " + std::to_string(i), now, 6000);
@@ -99,13 +105,13 @@ int main()
     };
     if (!popup.open(normal, now) || !render(60, 0xff0000, 0xf800) || !render(40, 0x0000ff, 0xf800) || paints != 1)
         return 24;
-    if (!render(160, 0x00ff00, 0x07e0) || paints != 2 || !popup.close(now)) return 25;
+    if (!render(1000, 0x00ff00, 0x07e0) || paints != 2 || !popup.close(now)) return 25;
     if (!render(20, 0x00ff00, 0x07e0) || !render(40, 0x0000ff, 0x07e0) || paints != 3) return 26;
-    if (!advance(120) || display.pixels != empty) return 27;
+    if (!advance(500) || display.pixels != empty) return 27;
 
     auto retained          = normal;
     retained.retainPreview = true;
-    if (!popup.open(retained, now) || !render(60, 0xff0000, 0xf800) || !render(200, 0xff0000, 0xf800) || paints != 4)
+    if (!popup.open(retained, now) || !render(60, 0xff0000, 0xf800) || !render(1000, 0xff0000, 0xf800) || paints != 4)
         return 28;
-    if (!popup.close(now) || !render(40, 0xff0000, 0xf800) || paints != 4 || !advance(160)) return 29;
+    if (!popup.close(now) || !render(40, 0xff0000, 0xf800) || paints != 4 || !advance(500)) return 29;
 }

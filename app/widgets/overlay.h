@@ -41,12 +41,12 @@ public:
         return _state == Opening || _state == Open;
     }
 
-    float progress() const
+    mcui::core::SpringState motion() const
     {
-        return _progress;
+        return _motion;
     }
 
-    void resume(float progress, uint32_t now);
+    void resume(mcui::core::SpringState motion, uint32_t now);
     void settle();
     mcui::render::Rect bounds(mcui::render::Rect target = {}) const;
     mcui::render::Point offset(mcui::render::Rect target = {}) const;
@@ -69,11 +69,9 @@ private:
     PopupStyle _style{};
     // GPIO shows two independent contents on the same timeline.
     mutable std::array<Snapshot, 2> _previews;
-    State _state       = Closed;
-    float _progress    = 0;
-    float _from        = 0;
-    uint32_t _started  = 0;
-    uint32_t _duration = 0;
+    State _state = Closed;
+    mcui::core::SpringState _motion;
+    uint32_t _last = 0;
 };
 
 class Notices {

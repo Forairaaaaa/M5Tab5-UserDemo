@@ -70,21 +70,21 @@ int main(int, char** argv)
     r.event(Input::Down, 495, 275);
     r.advance(350);
     r.event(Input::Up, 495, 275);
-    r.advance(200);
+    r.advance(600);
     if (b.ports || b.releases || b.scans || b.gains || b.captures || b.stops || b.cameras || b.dimmed ||
         r.pixels != home)
         return 1;
 
     r.tap(x, y);
-    r.advance(270);
+    r.advance(1000);
     r.tap(1239, 536);
     if (b.ports != 1 || b.releases != 1 || b.scans != 1 || b.dimmed) return 2;
     r.tap(1239, 536);
     if (b.dimmed != 1 || b.releases != 1) return 3;
 
-    // The RS485 button is still displaced to the right at 130 ms.
+    // The RS485 button is still displaced to the right at 210 ms.
     r.tap(1137, 365);
-    r.advance(129);
+    r.advance(209);
     r.event(Input::Down, 1010, 535);
     r.advance(25);
     r.event(Input::Up, 1010, 535);
@@ -93,14 +93,14 @@ int main(int, char** argv)
     r.tap(10, 10);
     r.advance(45);
     r.tap(1053, 245);
-    r.advance(129);
+    r.advance(209);
     // MBUS and Ext.Port1 share a clock but have different origins on this frame.
     r.tap(1023, 146);
     if (b.pins != 24 || b.toggles != 1) return 5;
     r.tap(10, 10);
     r.advance(50);
     r.tap(1053, 245);
-    r.advance(300);
+    r.advance(1000);
     if (b.pins != 48 || b.toggles != 1) return 6;
     r.dismiss();
 

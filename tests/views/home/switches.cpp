@@ -155,7 +155,7 @@ int main(int argc, char** argv)
     advance(60);
     if (screen.pixels == wifi || screen.pixels == background || !board.writes.empty()) return 14;
     tap(331, 177);
-    advance(300);
+    advance(1000);
     if (screen.pixels != wifi || tones != 2 || !board.writes.empty()) return 15;
     tap(257, 170);
     advance(1200);

@@ -29,9 +29,9 @@ public:
         return _popup;
     }
 
-    void resume(float progress, uint32_t now)
+    void resume(mcui::core::SpringState motion, uint32_t now)
     {
-        _popup.resume(progress, now);
+        _popup.resume(motion, now);
     }
 
 protected:

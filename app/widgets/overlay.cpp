@@ -10,8 +10,8 @@ namespace tab5 {
 using namespace mcui::render;
 
 namespace {
-constexpr uint32_t _open_ms  = 260;
-constexpr uint32_t _close_ms = 180;
+// Original 0.4 s springs, bounce 0.2 for windows and 0.3 for messages.
+constexpr mcui::core::SpringConfig _popup_spring{171.35f, 20.94f, 0.5f};
 constexpr mcui::core::SpringConfig _notice_spring{171.35f, 18.33f, 0.5f};
 
 bool contains(Rect rect, const hal::Input& event)
@@ -26,17 +26,17 @@ bool Popup::open(PopupStyle style, uint32_t now)
         return false;
     }
     _style = style;
-    resume(_progress, now);
+    resume(_motion, now);
     return true;
 }
 
-void Popup::resume(float progress, uint32_t now)
+void Popup::resume(mcui::core::SpringState motion, uint32_t now)
 {
     _state   = Opening;
     _capture = None;
-    _from = _progress = progress;
-    _started          = now;
-    _duration         = std::max(1L, std::lround(_open_ms * std::sqrt(1 - progress)));
+    _last    = now;
+    _motion  = motion;
+    _motion.SetTarget(1000);
 }
 
 void Popup::settle()
@@ -44,8 +44,8 @@ void Popup::settle()
     if (!_style.retainPreview) {
         invalidatePreview();
     }
-    _progress = 1;
-    _state    = Open;
+    _motion.SnapTo(1000);
+    _state = Open;
 }
 
 bool Popup::close(uint32_t now)
@@ -53,10 +53,9 @@ bool Popup::close(uint32_t now)
     if (!active()) {
         return false;
     }
-    _state    = Closing;
-    _from     = _progress;
-    _started  = now;
-    _duration = std::max(1L, std::lround(_close_ms * std::sqrt(_progress)));
+    _state = Closing;
+    _last  = now;
+    _motion.SetTarget(0);
     return true;
 }
 
@@ -65,27 +64,24 @@ bool Popup::update(uint32_t now)
     if (_state != Opening && _state != Closing) {
         return false;
     }
-    const auto elapsed    = std::min(now - _started, _duration);
-    const float remaining = 1.f - float(elapsed) / _duration;
+    _motion.Step(now - _last, _popup_spring);
+    _last = now;
     if (_state == Closing) {
-        _progress = _from * remaining * remaining;
-        if (elapsed == _duration) {
+        if (_motion.value <= _popup_spring.rest_epsilon) {
+            _motion.SnapTo(0);
             invalidatePreview();
             _state = Closed;
         }
-    } else {
-        _progress = 1 - (1 - _from) * remaining * remaining * remaining;
+    } else if (!_motion.active && _capture == None) {
         // Do not start the device while a dismissal is still held down.
-        if (elapsed == _duration && _capture == None) {
-            settle();
-        }
+        settle();
     }
     return true;
 }
 
 Rect Popup::bounds(Rect target) const
 {
-    const auto blend = [&](int a, int b) { return int16_t(std::lround(a + (b - a) * _progress)); };
+    const auto blend = [&](int a, int b) { return int16_t(std::lround(a + (b - a) * _motion.value / 1000)); };
     const auto a     = _style.source;
     const auto b     = target.Empty() ? _style.target : target;
     return {blend(a.x, b.x), blend(a.y, b.y), blend(a.width, b.width), blend(a.height, b.height)};
@@ -144,7 +140,7 @@ bool Popup::draw(Canvas& canvas, uint32_t id, const Snapshot::Paint& content, Re
 
     const auto target  = secondary.Empty() ? _style.target : secondary;
     const auto box     = bounds(target);
-    const auto opacity = uint8_t(255 * std::min(1.f, _progress * 5));
+    const auto opacity = uint8_t(255 * std::clamp(_motion.value / 120.f, 0.f, 1.f));
     auto fill          = Color::FromHex(_style.fill);
     auto border        = Color::FromHex(_style.border);
     fill.a = border.a = opacity;
