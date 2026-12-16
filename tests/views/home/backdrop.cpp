@@ -47,7 +47,7 @@ static bool shadow_profile()
         if (!draw(progress, progress, box)) return false;
         // Half a pixel to the first sample outside each edge. The shadow is offset down by 9.
         const float brightness = 1 - 0.06f * progress;
-        const float fade       = 0.10f * progress;
+        const float fade       = 0.20f * progress;
         const float white      = 63 * (1 - fade) * brightness;
         auto expected          = [&](float distance) {
             const float coverage = 0.5f * std::erfc(distance / (std::sqrt(2.f) * 18));
@@ -85,7 +85,7 @@ static bool shadow_profile()
     constexpr Rect left{720, 240, 156, 200}, right{1090, 240, 120, 200};
     if (!draw(0.5f, 0, left, right) || green(800, 440) != ((midway[440 * 1280 + 800] >> 5) & 63)) return false;
     if (!draw(1, 1, left, right) || green(876, 350) > 46 || green(1089, 350) > 46 ||
-        std::abs(green(980, 350) - 63 * 0.90f * 0.94f) > 1)
+        std::abs(green(980, 350) - 63 * 0.80f * 0.94f) > 1)
         return false;
     // A geometry change alone invalidates the cache. Overlapping shadows never double-darken the gap.
     const auto first = green(876, 350);

@@ -13,7 +13,7 @@ using Focus          = Backdrop::Focus;
 constexpr int _width = screen.width, _height = screen.height;
 constexpr float _shrink      = 0.04f;
 constexpr float _dim_alpha   = 0.06f;
-constexpr float _paper_alpha = 0.10f;
+constexpr float _paper_alpha = 0.20f;
 // A soft black shadow and a much smaller amount of defocus in its footprint.
 constexpr int _offset         = _height / 80;
 constexpr int _shadow_sigma   = 2 * _offset;
