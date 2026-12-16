@@ -9,172 +9,254 @@ namespace tab5 {
 
 namespace {
 using namespace mcui::render;
+using Focus          = Backdrop::Focus;
 constexpr int _width = screen.width, _height = screen.height;
 constexpr float _shrink = 0.04f;
-// Light appearance of UIBlurEffect.Style.regular, including the source-over tint.
-constexpr float _max_sigma  = 30.f;
-constexpr float _saturation = 1.8f;
-constexpr float _tint_white = 1.f;
-constexpr float _tint_alpha = 0.30f;
-constexpr int _radius       = int(4 * _max_sigma);
-// Only keep the filter tails that can come into view as the artwork recedes.
-constexpr int _margin = int(_width * _shrink / (2 * (1 - _shrink))) + 2;
-constexpr int _stride = _width + 2 * _margin;
+// A soft black shadow and a much smaller amount of defocus in its footprint.
+constexpr int _offset         = _height / 80;
+constexpr int _shadow_sigma   = 2 * _offset;
+constexpr float _shadow_alpha = 0.5f;
+constexpr float _blur_sigma   = 0.2f * _offset;
+constexpr int _radius         = int(4 * _blur_sigma) + 1;
+constexpr int _padding        = int(_width * _shrink / (2 * (1 - _shrink))) + _radius + 2;
+constexpr int _stride         = _width + 2 * _padding;
 
-// A normalized, symmetric Gaussian in source pixels. Both passes run at 1280x720.
-struct Gaussian {
-    int radius;
-    std::array<float, _radius + 1> weights{};
-
-    explicit Gaussian(float sigma) : radius(int(std::ceil(4 * sigma)))
+// A rounded rectangle is a box minus four corner cutouts. Cache the Gaussian
+// integral of one cutout so the moving card can reuse it at any size.
+class Shadow {
+public:
+    bool prepare(int radius)
     {
-        float sum  = 1;
-        weights[0] = 1;
-        for (int i = 1; i <= radius; ++i) {
-            weights[i] = std::exp(-0.5f * i * i / (sigma * sigma));
-            sum += 2 * weights[i];
+        if (radius == _radius && _corner) return true;
+        _radius = radius;
+        _side   = 2 * _extent + radius;
+        _corner.reset(new (std::nothrow) float[_side * _side]{});
+        if (!_corner) return false;
+        auto cdf = [](float x) { return 0.5f * std::erfc(-x / (_shadow_sigma * std::sqrt(2.f))); };
+        for (int x = -_extent; x < _extent; ++x) _edge[x + _extent] = cdf(x + 0.5f);
+        for (int row = 0; row < radius; ++row) {
+            const float dy    = radius - row - 0.5f;
+            const float inset = radius - std::sqrt(radius * radius - dy * dy);
+            for (int x = 0; x < _side; ++x) {
+                const float left  = x - _extent + 0.5f;
+                const float strip = cdf(left) - cdf(left - inset);
+                for (int y = 0; y < _side; ++y) {
+                    const int top = y - _extent - row;
+                    _corner[y * _side + x] += strip * (edge(top) - edge(top - 1));
+                }
+            }
         }
-        for (auto& weight : weights) weight /= sum;
+        return true;
     }
 
-    float at(int offset) const
+    float coverage(const Focus& focus, int x, int y) const
     {
-        return std::abs(offset) <= radius ? weights[std::abs(offset)] : 0;
+        const auto first = coverage(focus.primary, x, y - _offset);
+        if (focus.secondary.Empty()) return first;
+        return std::max(first, coverage(focus.secondary, x, y - _offset));
+    }
+
+private:
+    static constexpr int _extent = 4 * _shadow_sigma;
+    int _radius = 0, _side = 0;
+    std::array<float, 2 * _extent> _edge{};
+    std::unique_ptr<float[]> _corner;
+
+    float edge(int d) const
+    {
+        if (d < -_extent) return 0;
+        if (d >= _extent) return 1;
+        return _edge[d + _extent];
+    }
+
+    float cutout(int x, int y) const
+    {
+        if (x >= _extent + _radius || y >= _extent + _radius) return 0;
+        return _corner[(y + _extent) * _side + x + _extent];
+    }
+
+    float coverage(Rect box, int x, int y) const
+    {
+        const int left = x - box.x, right = box.width - 1 - left;
+        const int top = y - box.y, bottom = box.height - 1 - top;
+        if (std::min({left, right, top, bottom}) < -_extent) return 0;
+        const float area = (edge(left) + edge(right) - 1) * (edge(top) + edge(bottom) - 1);
+        return std::max(0.f,
+                        area - cutout(left, top) - cutout(right, top) - cutout(left, bottom) - cutout(right, bottom));
+    }
+};
+
+// Small, normalized Gaussian kernels for the backdrop itself, in source pixels.
+struct Kernel {
+    int radius = 0;
+    std::array<float, 2 * _radius + 3> weights{};
+
+    void init(float sigma)
+    {
+        radius    = int(std::ceil(4 * sigma));
+        float sum = 0;
+        for (int i = -radius; i <= radius; ++i) {
+            const float w            = i == 0 ? 1.f : std::exp(-0.5f * i * i / (sigma * sigma));
+            weights[_radius + 1 + i] = w;
+            sum += w;
+        }
+        for (auto& w : weights) w /= sum;
+    }
+
+    float weight(int i, float fraction) const
+    {
+        const auto* center = weights.data() + _radius + 1;
+        return center[i] + fraction * (center[i - 1] - center[i]);
     }
 };
 
 struct Sample {
-    int first;
+    int index;
     float fraction;
-
-    Sample(int index, int size, float scale)
+    Sample(int pos, int length, float scale)
     {
-        const float center = (size - 1) * 0.5f;
-        const float pos    = (index - center) / scale + center;
-        first              = int(std::floor(pos));
-        fraction           = pos - first;
+        const float center = (length - 1) * 0.5f;
+        const float value  = (pos - center) / scale + center + _padding;
+        index              = int(value);
+        fraction           = value - index;
     }
 };
 
-// Screen-space R2 dithering keeps smooth RGB565 gradients stationary.
-float threshold(int x, int y)
-{
-    const uint32_t phase = 0xc13fa9a9u * x + 0x91e10da5u * y;
-    return ((phase >> 24) + 0.5f) / 256;
-}
+struct Rgb {
+    float r, g, b;
 
-// Saturate the blurred colors and composite the tint before quantizing.
-uint16_t composite(float r, float g, float b, float progress, float bias)
-{
-    const float luma  = 0.2126f * r + 0.7152f * g + 0.0722f * b;
-    const float gain  = 1 + (_saturation - 1) * progress;
-    const float alpha = _tint_alpha * progress;
-    const auto encode = [&](float component, int maxCode) {
-        const float saturated = std::clamp(luma + gain * (component - luma), 0.f, 1.f);
-        return int((saturated + alpha * (_tint_white - saturated)) * maxCode + bias);
-    };
-    return uint16_t((encode(r, 31) << 11) | (encode(g, 63) << 5) | encode(b, 31));
-}
+    void add(uint16_t p, float weight)
+    {
+        r += (p >> 11) * weight;
+        g += ((p >> 5) & 63) * weight;
+        b += (p & 31) * weight;
+    }
+};
 
-template <int Shift, int Mask, typename Write>
-void channel(const uint16_t* source, float* scratch, const Gaussian& kernel, float scale, Write write)
+// Fold bilinear sampling into both axes of the local Gaussian.
+Rgb sample(const uint16_t* source, Sample u, Sample v, const Kernel& kernel)
 {
-    // The two launcher assets have different paper colors at their corners.
-    const float paper = (source[0] >> Shift) & Mask;
-#ifdef _OPENMP
-#pragma omp parallel for num_threads(8) schedule(static)
-#endif
-    for (int y = 0; y < _height; ++y) {
-        // Extend the artwork into its own paper color. Keep the filter tails
-        // outside the scaled image so there's no visible rectangular cut.
-        float line[_stride + 2 * _radius];
-        float* samples = line + _radius;
-        std::fill_n(line, _radius + _margin, paper);
-        std::fill_n(samples + _margin + _width, _radius + _margin, paper);
-        auto* dst = scratch + y * _stride;
-        for (int x = 0; x < _width; ++x) {
-            samples[x + _margin] = (source[y * _width + x] >> Shift) & Mask;
-        }
-        for (int x = 0; x < _stride; ++x) {
-            dst[x] = samples[x] * kernel.weights[0];
-        }
-        for (int i = 1; i <= kernel.radius; ++i) {
-            const float w = kernel.weights[i];
-            for (int x = 0; x < _stride; ++x) {
-                dst[x] += (samples[x - i] + samples[x + i]) * w;
-            }
+    const auto* center = source + v.index * _stride + u.index;
+    Rgb color{};
+    if (!kernel.radius) {
+        color.add(center[0], (1 - u.fraction) * (1 - v.fraction));
+        color.add(center[1], u.fraction * (1 - v.fraction));
+        color.add(center[_stride], (1 - u.fraction) * v.fraction);
+        color.add(center[_stride + 1], u.fraction * v.fraction);
+        return color;
+    }
+    for (int y = -kernel.radius; y <= kernel.radius + 1; ++y) {
+        const auto* line = center + y * _stride;
+        const float wy   = kernel.weight(y, v.fraction);
+        for (int x = -kernel.radius; x <= kernel.radius + 1; ++x) {
+            color.add(line[x], wy * kernel.weight(x, u.fraction));
         }
     }
+    return color;
+}
 
-#ifdef _OPENMP
-#pragma omp parallel for num_threads(8) schedule(static)
-#endif
-    for (int y = 0; y < _height; ++y) {
-        // Fold the vertical subpixel translation into the convolution weights.
-        const Sample v(y, _height, scale);
-        float line[_stride]{};
-        float outside = 0;
-        for (int i = -kernel.radius; i <= kernel.radius + 1; ++i) {
-            const float w = kernel.at(i) * (1 - v.fraction) + kernel.at(i - 1) * v.fraction;
-            int row       = v.first + i;
-            if (row < 0 || row >= _height) {
-                outside += paper * w;
-                continue;
-            }
-            const auto* src = scratch + row * _stride;
-            for (int x = 0; x < _stride; ++x) {
-                line[x] += src[x] * w;
-            }
-        }
-        for (int x = 0; x < _width; ++x) {
-            const Sample u(x, _width, scale);
-            const int i       = u.first + _margin;
-            const float a     = line[i];
-            const float value = a + (line[i + 1] - a) * u.fraction + outside;
-            write(x, y, std::clamp(value / Mask, 0.f, 1.f));
-        }
-    }
+uint16_t composite(Rgb rgb, float shadow, int x, int y)
+{
+    // Stationary R2 dithering keeps the dark tail smooth on RGB565.
+    const uint32_t phase     = 0xc13fa9a9u * x + 0x91e10da5u * y;
+    const float bias         = ((phase >> 24) + 0.5f) / 256;
+    const float transmission = 1 - _shadow_alpha * shadow;
+    auto encode              = [&](float channel) { return int(channel * transmission + bias); };
+    return uint16_t((encode(rgb.r) << 11) | (encode(rgb.g) << 5) | encode(rgb.b));
+}
+
+bool same(Rect a, Rect b)
+{
+    return a.x == b.x && a.y == b.y && a.width == b.width && a.height == b.height;
+}
+
+// Skip only the solid interior, leaving the border and antialiased corners intact.
+bool covered(Rect box, int radius, int x, int y)
+{
+    const int dx = std::min(x - box.x, box.x + box.width - 1 - x);
+    const int dy = std::min(y - box.y, box.y + box.height - 1 - y);
+    return dx >= 1 && dy >= 1 && (dx >= radius || dy >= radius);
 }
 }  // namespace
 
-void Backdrop::compose(const uint16_t* source, float progress)
+struct Backdrop::Cache {
+    Shadow shadow;
+    std::array<Kernel, 129> kernels;
+    std::unique_ptr<uint16_t[]> source, frame;
+    Focus current{}, outgoing{};
+    float depth = -1;
+
+    bool build(const uint16_t* pixels)
+    {
+        source.reset(new (std::nothrow) uint16_t[_stride * (_height + 2 * _padding)]);
+        frame.reset(new (std::nothrow) uint16_t[screen.Area()]);
+        if (!source || !frame) return false;
+        // Extend into the artwork's own paper color through the scale transform.
+        std::fill_n(source.get(), _stride * (_height + 2 * _padding), pixels[0]);
+        for (int y = 0; y < _height; ++y) {
+            std::copy_n(pixels + y * _width, _width, source.get() + (y + _padding) * _stride + _padding);
+        }
+        for (size_t i = 0; i < kernels.size(); ++i) kernels[i].init(_blur_sigma * i / (kernels.size() - 1));
+        return true;
+    }
+
+    bool compose(float progress, Focus focus)
+    {
+        if (progress == depth && focus.progress == current.progress && same(focus.primary, current.primary) &&
+            same(focus.secondary, current.secondary) && focus.radius == current.radius &&
+            focus.opaque == current.opaque)
+            return false;
+        current           = focus;
+        depth             = progress;
+        const float scale = 1 - _shrink * depth;
+        // The new spring starts at zero while the background keeps its depth.
+        const float now      = std::min(depth, focus.progress);
+        const float previous = outgoing.primary.Empty() ? 0.f : depth - now;
+#ifdef _OPENMP
+#pragma omp parallel for num_threads(8) schedule(static)
+#endif
+        for (int y = 0; y < _height; ++y) {
+            const Sample v(y, _height, scale);
+            for (int x = 0; x < _width; ++x) {
+                if (focus.opaque &&
+                    (covered(focus.primary, focus.radius, x, y) || covered(focus.secondary, focus.radius, x, y))) {
+                    frame[y * _width + x] = 0;
+                    continue;
+                }
+                float amount = now * shadow.coverage(focus, x, y);
+                if (previous > 0) amount += previous * shadow.coverage(outgoing, x, y);
+                const auto index      = int(std::min(1.f, 2 * amount) * (kernels.size() - 1) + 0.5f);
+                const auto color      = sample(source.get(), Sample(x, _width, scale), v, kernels[index]);
+                frame[y * _width + x] = composite(color, amount, x, y);
+            }
+        }
+        return true;
+    }
+};
+Backdrop::Backdrop()                               = default;
+Backdrop::~Backdrop()                              = default;
+Backdrop& Backdrop::operator=(Backdrop&&) noexcept = default;
+
+void Backdrop::switchCard()
 {
-    const Gaussian kernel(_max_sigma * progress);
-    const float scale = 1 - _shrink * progress;
-    // Reuse the red plane for the finished frame once all three channels are available.
-    auto* red   = _frame.get();
-    auto* green = red + screen.Area();
-    channel<11, 31>(source, _scratch.get(), kernel, scale,
-                    [&](int x, int y, float r) { red[y * _width + x] = uint16_t(r * 65535 + 0.5f); });
-    channel<5, 63>(source, _scratch.get(), kernel, scale,
-                   [&](int x, int y, float g) { green[y * _width + x] = uint16_t(g * 65535 + 0.5f); });
-    channel<0, 31>(source, _scratch.get(), kernel, scale, [&](int x, int y, float b) {
-        const int i = y * _width + x;
-        red[i]      = composite(red[i] / 65535.f, green[i] / 65535.f, b, progress, threshold(x, y));
-    });
+    if (_cache) _cache->outgoing = _cache->current;
 }
 
-bool Backdrop::draw(Canvas& canvas, float progress, const Snapshot::Paint& paint)
+bool Backdrop::draw(Canvas& canvas, float depth, Focus focus, const Snapshot::Paint& paint)
 {
+    const bool first   = !_home.ready();
     const auto* source = _home.freeze(canvas, screen, 0xffffff, paint);
-    if (!source) {
-        return paint(canvas, screen);
+    if (!source) return paint(canvas, screen);
+    if (first) {
+        _cache.reset(new (std::nothrow) Cache);
+        if (_cache && !_cache->build(source)) _cache.reset();
     }
-    if (_step < 0) {
-        _scratch.reset(new (std::nothrow) float[_stride * _height]);
-        _frame.reset(new (std::nothrow) uint16_t[2 * screen.Area()]);
-        if (!_scratch || !_frame) {
-            _scratch.reset();
-            _frame.reset();
-        }
-    }
-    const int step = std::lround(std::clamp(progress, 0.f, 1.f) * 256);
-    if (_step != step) {
-        if (step && _frame) compose(source, step / 256.f);
-        _step = step;
-        ++_version;
-    }
-    const auto* pixels = step && _frame ? _frame.get() : source;
+    if (_cache && !_cache->shadow.prepare(focus.radius)) _cache.reset();
+    auto quantize  = [](float p) { return std::round(std::clamp(p, 0.f, 1.f) * 256) / 256; };
+    focus.progress = quantize(focus.progress);
+    depth          = quantize(depth);
+    if (_cache && _cache->compose(depth, focus)) ++_version;
+    const auto* pixels = _cache && depth > 0 ? _cache->frame.get() : source;
     return canvas.BlitSurface(1, SurfaceView::FromRgb565(pixels, _width, _height, _width), {}, _version);
 }
 

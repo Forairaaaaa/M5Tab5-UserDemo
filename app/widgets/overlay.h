@@ -26,6 +26,7 @@ struct PopupStyle {
 
 class Popup {
 public:
+    static constexpr int cornerRadius = 24;
     enum State { Closed, Opening, Open, Closing };
     enum class Hit { Bounds, ExtraContent, Trigger };
 
@@ -41,6 +42,7 @@ public:
     {
         return _state == Opening || _state == Open;
     }
+    uint8_t opacity() const;
 
     mcui::core::SpringState motion() const
     {

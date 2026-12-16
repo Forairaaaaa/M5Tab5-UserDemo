@@ -137,6 +137,11 @@ bool Popup::intercept(const hal::Input& event, Hit hit)
     return true;
 }
 
+uint8_t Popup::opacity() const
+{
+    return uint8_t(255 * std::clamp(_motion.value / 120.f, 0.f, 1.f));
+}
+
 bool Popup::draw(Canvas& canvas, uint32_t id, const Snapshot::Paint& content, Rect secondary) const
 {
     if (_state == Closed) {
@@ -145,11 +150,11 @@ bool Popup::draw(Canvas& canvas, uint32_t id, const Snapshot::Paint& content, Re
 
     const auto target  = secondary.Empty() ? _style.target : secondary;
     const auto box     = bounds(target);
-    const auto opacity = uint8_t(255 * std::clamp(_motion.value / 120.f, 0.f, 1.f));
+    const auto opacity = this->opacity();
     auto fill          = Color::FromHex(_style.fill);
     auto border        = Color::FromHex(_style.border);
     fill.a = border.a = opacity;
-    if (!canvas.RoundRect(id, box, 24, fill, 1, border)) {
+    if (!canvas.RoundRect(id, box, cornerRadius, fill, 1, border)) {
         return false;
     }
 

@@ -83,6 +83,7 @@ void HomePresenter::activate(Control control, uint32_t now)
             return toggle(control, now);
         case Antenna:
         case Wifi:
+            if (_panel) _backdrop.switchCard();
             _panel.reset();
             return toggle(control, now);
         case Rtc:
@@ -125,6 +126,9 @@ void HomePresenter::activate(Control control, uint32_t now)
         case None:
         case ControlCount:
             return;
+    }
+    if (_panel_control != control || _state.wifi.state() == Popup::Closing) {
+        _backdrop.switchCard();
     }
     if (_state.wifi.state() == Popup::Closing) {
         _state.wifi = {};
@@ -268,7 +272,10 @@ bool HomePresenter::update(uint32_t now, std::time_t wallTime)
 
 bool HomePresenter::draw(mcui::render::Canvas& canvas) const
 {
-    const bool home = _frozen ? _backdrop.draw(canvas, _depth.value / 1000.f,
+    const auto& popup = _panel ? _panel->popup() : _state.wifi;
+    const Backdrop::Focus focus{popup.bounds(), _panel ? _panel->secondaryBounds() : mcui::render::Rect{},
+                                Popup::cornerRadius, popup.motion().value / 1000.f, popup.opacity() == 255};
+    const bool home = _frozen ? _backdrop.draw(canvas, _depth.value / 1000.f, focus,
                                                [&](auto& body, auto) { return _view.draw(body, _state); })
                               : _view.draw(canvas, _state);
     return home && _view.drawWifi(canvas, _state) && (!_panel || _panel->draw(canvas)) && _notices.draw(canvas);

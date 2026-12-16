@@ -9,9 +9,10 @@
 ## Decisions
 
 - 保留 Flash 中按板型嵌入的 RGB565 原画，在启动过渡时捕获完整主页。两种板型使用各自原图的底色扩展边缘。
-- 参考 [Dominic 对 UIKit 滤镜和着色层的实测记录](https://gist.github.com/dominicstop/adf7c5178fe7e18d1ddc69eff880b9b1)，浅色 regular 依次使用半径 30 的高斯、1.8 倍饱和度和 30% 白色 source-over 着色。对比的 prominent 使用半径 20、1.8 倍饱和度和 80% 浅灰着色，电路图的色块过淡，预览选用 regular。三项参数随开合进度变化，不额外调整明暗。
-- 依据 [Flutter 团队的原生模糊对照实验，第 14 页](https://files.flutter-io.cn/flutter-design-docs/Flutter_iOS_PlatformView_BackdropFilter.pdf#page=14)，用 inputRadius 作为高斯标准差。桌面预览保留原始分辨率做分离卷积，核半径为四倍标准差。缩放使用双线性插值，合成后抖动量化到 RGB565。使用可选的 OpenMP 并行加速。
-- 开合期间复用冻结的源图、单通道浮点中间缓冲及两张 16 位色彩平面，合计约 8.94 MiB。红色平面复用为合成图，停稳后直接复用合成图。设备端需要在此画质基准上验证预烘焙与缓存策略。
+- 对比全屏浅色材质和大范围渐进虚化后，改为窄范围暗色投影。参考 [Luke Meyrick 的灵动岛复刻](https://codepen.io/lukemeyrick/pen/poVyEdZ)，其展开状态把半透明黑色投影和带渐变蒙版的轻微背景虚化分开处理。按示例设备高度 80em 换算到 720 像素，投影下移 9 像素、标准差 18 像素、黑色不透明度 50%，背景虚化标准差上限 1.8 像素。参数来自第三方示例和本项目的尺度换算，未取得 iOS 系统实测值。
+- [投影的高斯标准差作用于形状的透明度蒙版](https://www.w3.org/TR/filter-effects-1/#funcdef-filter-drop-shadow)。参考 [Evan Wallace 的圆角投影分析](https://madebyevan.com/shaders/fast-rounded-rectangle-shadows/)，直边用高斯累积分布计算，四角扣除预先积分的圆角缺口。随卡片当前轮廓移动，GPIO 双卡取两组投影的较大值。
+- 参考 [VariableBlur 的逐像素蒙版用法](https://raw.githubusercontent.com/nikstar/VariableBlur/main/Sources/VariableBlur/VariableBlur.swift)，项目用投影覆盖度驱动局部高斯标准差，覆盖度达到一半时取上限，远处只做双线性缩放。对原图采样后合成黑色投影，最后抖动量化到 RGB565。保留原画色彩，去掉白色着色层和全图饱和度调整。
+- 模拟器缓存冻结源图、带边缘扩展的采样图、合成图、圆角积分表和高斯核，合计约 5.68 MiB。只在卡片完全不透明时跳过被遮挡的内部，保留抗锯齿边缘和圆角。停稳后直接复用合成图。设备端需要在此画质基准上验证预烘焙与缓存策略。
 - 主页采样暂停到完全退出，通知和卡片独立推进。换卡保留背景连续性。缓存不足时仍能打开和关闭窗口。
 - 分开验证桌面手感、固件编译与实机带宽和 PSRAM 预算。
 

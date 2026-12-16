@@ -38,9 +38,14 @@ private:
     int _active_group   = 0;
     int _initial_offset = 0;
 
+    Rect secondaryBounds() const override
+    {
+        return _popup.bounds(_panel_bounds[1]);
+    }
+
     bool containsExtraArea(const hal::Input& event) const override
     {
-        return inside(_popup.bounds(_panel_bounds[1]), event);
+        return inside(secondaryBounds(), event);
     }
 
     Point contentOffset(const hal::Input& event) const override

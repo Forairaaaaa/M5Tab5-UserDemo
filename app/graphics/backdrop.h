@@ -7,15 +7,24 @@ namespace tab5 {
 // One frozen home screen for an entire sequence of opens, reversals and closes.
 class Backdrop {
 public:
-    bool draw(mcui::render::Canvas& canvas, float progress, const Snapshot::Paint& paint);
+    struct Focus {
+        mcui::render::Rect primary;
+        mcui::render::Rect secondary;
+        int radius;
+        float progress;
+        bool opaque;
+    };
+
+    Backdrop();
+    ~Backdrop();
+    Backdrop& operator=(Backdrop&&) noexcept;
+    void switchCard();
+    bool draw(mcui::render::Canvas& canvas, float depth, Focus focus, const Snapshot::Paint& paint);
 
 private:
-    void compose(const uint16_t* source, float progress);
-
+    struct Cache;
     Snapshot _home;
-    std::unique_ptr<float[]> _scratch;
-    std::unique_ptr<uint16_t[]> _frame;
-    int _step         = -1;
+    std::unique_ptr<Cache> _cache;
     uint32_t _version = 0;
 };
 

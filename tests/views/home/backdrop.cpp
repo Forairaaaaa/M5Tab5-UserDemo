@@ -20,93 +20,76 @@ struct Board : PanelBoard {
     }
 };
 
-// A Gaussian-filtered step is the normal CDF. Check both axes independently
-// at the native resolution, allowing one green channel code for RGB565.
-static bool gaussian_profile()
+// The shadow on a white background follows the Gaussian integral of the
+// card's alpha. A separate black/white edge reveals the local backdrop blur.
+static bool shadow_profile()
 {
     using namespace mcui::render;
     TestScreen display;
     tab5::Backdrop backdrop;
-    int captures      = 0;
-    const auto swatch = Color::FromHex(0x986868);
+    int captures = 0;
+    auto draw    = [&](float depth, float progress, Rect primary, Rect secondary = {}) {
+        return display.renderer->frame([&](Canvas& canvas) {
+            const tab5::Backdrop::Focus focus{primary, secondary, tab5::Popup::cornerRadius, progress, true};
+            return backdrop.draw(canvas, depth, focus, [&](Canvas& body, Rect box) {
+                ++captures;
+                return body.FillRect(1, box, Color::FromHex(0)) &&
+                       body.FillRect(2, {640, 0, 640, 720}, Color::FromHex(0xffffff));
+            });
+        });
+    };
+    auto green = [&](int x, int y) { return (display.pixels[y * 1280 + x] >> 5) & 63; };
+    constexpr Rect box{380, 240, 610, 200};
     std::vector<uint16_t> midway;
     for (float progress : {0.5f, 1.f, 0.5f}) {
-        if (!display.renderer->frame([&](Canvas& canvas) {
-                return backdrop.draw(canvas, progress, [&](Canvas& body, Rect box) {
-                    ++captures;
-                    return body.FillRect(1, box, Color::FromHex(0)) &&
-                           body.FillRect(2, {640, 360, 480, 360}, Color::FromHex(0xffffff)) &&
-                           body.FillRect(3, {40, 10, 320, 320}, swatch) &&
-                           body.FillRect(4, {400, 10, 320, 320}, Color::FromHex(0xfe610d));
-                });
-            }))
-            return false;
-        const float scale = 1 - 0.04f * progress;
-        const float sigma = 30 * progress * scale;
-        const float tint  = 0.30f * progress;
-        auto step         = [&](float d) {
-            const float white = 0.5f * (1 + std::erf(d / (std::sqrt(2.f) * sigma)));
-            return 63 * (tint + (1 - tint) * white);
+        if (!draw(progress, progress, box)) return false;
+        // Half a pixel to the first sample outside each edge. The shadow is offset down by 9.
+        auto expected = [&](float distance) {
+            const float coverage = 0.5f * std::erfc(distance / (std::sqrt(2.f) * 18));
+            return 63 * (1 - 0.5f * progress * coverage);
         };
-        auto green        = [&](int x, int y) { return (display.pixels[y * 1280 + x] >> 5) & 63; };
-        const float right = 640 + 480 * scale;
-        for (int d = -90; d < 90; ++d) {
-            // The center is stationary while the far edge tracks the scale.
-            const int x = int(right) + d;
-            if (std::abs(green(640 + d, 550) - step(d + 0.5f)) > 1.1f ||
-                std::abs(green(900, 360 + d) - step(d + 0.5f)) > 1.1f ||
-                std::abs(green(x, 550) - step(right - x - 0.5f)) > 1.1f)
+        for (int d = 0; d < 90; ++d) {
+            if (std::abs(green(800, box.Bottom() + d) - expected(d + 0.5f - 9)) > 1.01f ||
+                std::abs(green(800, box.y - 1 - d) - expected(d + 0.5f + 9)) > 1.01f ||
+                std::abs(green(box.Right() + d, 350) - expected(d + 0.5f)) > 1.01f)
                 return false;
         }
+        // The rounded corner casts less shadow. A black patch must never turn milky.
+        if (green(990, 440) <= green(800, 440) + 4 || green(379, 350) != 0) return false;
+        if (green(639, 440) < 10 || green(639, 440) <= green(639, 463) || green(639, 488) != 0 || green(640, 540) != 63)
+            return false;
         if (progress == 0.5f) {
             if (!midway.empty() && display.pixels != midway) return false;
             midway = display.pixels;
         }
-        // Check the saturation gain and white overlay independently of the Gaussian edges.
-        const auto patch = display.region({200, 160, 40, 40});
-        float meanRed = 0, meanBlue = 0;
-        for (auto p : patch) {
-            meanRed += p >> 11;
-            meanBlue += p & 31;
-        }
-        const auto source  = swatch.ToRgb565();
-        const float chroma = (source >> 11) - (source & 31);
-        if (std::abs((meanRed - meanBlue) / patch.size() - chroma * (1 + 0.8f * progress) * (1 - tint)) > 0.05f)
-            return false;
-        // Blue in this saturated orange clips to zero before the white layer.
-        if (std::abs((display.pixels[180 * 1280 + 560] & 31) - 31 * tint) > 1) return false;
     }
-    return captures == 1;
-}
 
-// Detail in an unobstructed region of the schematic, away from the frame and card.
-static int contrast(const std::vector<uint16_t>& pixels)
-{
-    int sum = 0;
-    for (int y = 100; y < 580; ++y) {
-        for (int x = 60; x < 300; ++x) {
-            const auto* p = &pixels[y * 1280 + x];
-            sum += std::abs(((p[0] >> 5) & 63) - ((p[1] >> 5) & 63));
-        }
-    }
-    return sum;
+    // A new card at zero progress keeps the outgoing shadow until it moves.
+    backdrop.switchCard();
+    constexpr Rect left{720, 240, 156, 200}, right{1090, 240, 120, 200};
+    if (!draw(0.5f, 0, left, right) || green(800, 440) != ((midway[440 * 1280 + 800] >> 5) & 63)) return false;
+    if (!draw(1, 1, left, right) || green(876, 350) > 49 || green(1089, 350) > 49 || green(980, 350) != 63)
+        return false;
+    // A geometry change alone invalidates the cache. Overlapping shadows never double-darken the gap.
+    if (!draw(1, 1, left, {880, 240, 120, 200}) || green(876, 350) < 46 || green(878, 350) > 50) return false;
+    return captures == 1;
 }
 
 int main(int, char** argv)
 {
-    if (!gaussian_profile()) return 8;
+    if (!shadow_profile()) return 8;
     Board board;
     Replay r(board, argv);
     const auto home = r.pixels;
     r.tap(1062, 132);
     r.advance(90);
-    const auto halfway = contrast(r.pixels);
+    const auto halfway = r.pixels;
     r.advance(1000);
     const auto blurred = r.pixels;
-    if (contrast(home) <= halfway || halfway <= contrast(blurred)) return 1;
+    if (halfway == home || halfway == blurred) return 1;
 
-    // The exposed margin continues the light artwork beneath the same tint.
-    if (((blurred.front() >> 5) & 63) < 50 || ((blurred.back() >> 5) & 63) < 50) return 2;
+    // Far from the card the exposed margin keeps the exact paper color.
+    if (blurred.front() != home.front() || blurred[719 * 1280] != home.front()) return 2;
     board.powerMonitorData.busVoltage = 5.1f;
     board.degrees                     = 51;
     r.wall += 100;
