@@ -12,13 +12,32 @@ struct HomeState {
         std::string text;
         int offset = 0;
     };
-    Readout brightness, volume;
-    std::string panel_ic, time, date, temperature, voltage, current;
+
+    Readout brightness;
+    Readout volume;
+    std::string panelIc;
+    std::string time;
+    std::string date;
+    std::string temperature;
+    std::string voltage;
+    std::string current;
     std::array<std::string, 3> axes;
-    int dot_x = 0, dot_y = 0, diameter = 22;
-    bool charging = false, charge_enabled = false, quick_charge = false;
-    bool ext_5v = false, usb_5v = false, external_antenna = false, ext_port1 = false;
-    bool usb_c = false, usb_a = false, headphone = false;
+
+    int dotX     = 0;
+    int dotY     = 0;
+    int diameter = 22;
+
+    bool charging        = false;
+    bool chargeEnabled   = false;
+    bool quickCharge     = false;
+    bool ext5v           = false;
+    bool usb5v           = false;
+    bool externalAntenna = false;
+    bool extPort1        = false;
+    bool usbC            = false;
+    bool usbA            = false;
+    bool headphone       = false;
+
     Popup wifi;
 };
 
@@ -58,12 +77,13 @@ public:
     HomeView& operator=(const HomeView&) = delete;
     Control hit(mcui::render::Point point) const;
     bool draw(mcui::render::Canvas& canvas, const HomeState& state) const;
-    static constexpr PopupStyle wifi_style{
+
+    static constexpr PopupStyle wifiStyle{
         centered(-309, -187, 60, 60), centered(34, -70, 602, 332), 0x483333, 0, true, false};
 
 private:
-    std::array<mcui::core::HitEntry, ControlCount - 1> buttons_{};
-    mcui::core::HitRegistry hits_{buttons_.data(), buttons_.size()};
+    std::array<mcui::core::HitEntry, ControlCount - 1> _buttons{};
+    mcui::core::HitRegistry _hits{_buttons.data(), _buttons.size()};
 };
 
 }  // namespace tab5

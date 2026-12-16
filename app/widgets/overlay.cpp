@@ -6,11 +6,14 @@
 #include <utility>
 
 namespace tab5 {
+
 using namespace mcui::render;
+
 namespace {
 // Original 0.4 s springs, bounce 0.2 for windows and 0.3 for messages.
-constexpr mcui::core::SpringConfig popupSpring{171.35f, 20.94f, 0.5f};
-constexpr mcui::core::SpringConfig noticeSpring{171.35f, 18.33f, 0.5f};
+constexpr mcui::core::SpringConfig _popup_spring{171.35f, 20.94f, 0.5f};
+constexpr mcui::core::SpringConfig _notice_spring{171.35f, 18.33f, 0.5f};
+
 bool contains(Rect rect, const hal::Input& event)
 {
     return rect.Contains({event.x, event.y, 1, 1});
@@ -19,81 +22,110 @@ bool contains(Rect rect, const hal::Input& event)
 
 bool Popup::open(PopupStyle style, uint32_t now)
 {
-    if (state_ != Closed) return false;
-    style_   = style;
-    state_   = Opening;
-    last_    = now;
-    opacity_ = 255;
-    progress_.SnapTo(0);
-    progress_.SetTarget(1000);
+    if (_state != Closed) {
+        return false;
+    }
+    _style   = style;
+    _state   = Opening;
+    _last    = now;
+    _opacity = 255;
+    _progress.SnapTo(0);
+    _progress.SetTarget(1000);
     return true;
 }
 
 bool Popup::close(uint32_t now)
 {
-    if (state_ != Opening && state_ != Open) return false;
-    state_ = Closing;
-    last_ = closed_at_ = now;
-    progress_.SetTarget(0);
+    if (_state != Opening && _state != Open) {
+        return false;
+    }
+    _state = Closing;
+    _last = _closed_at = now;
+    _progress.SetTarget(0);
     return true;
 }
 
 bool Popup::update(uint32_t now)
 {
-    if (state_ != Opening && state_ != Closing) return false;
-    progress_.Step(now - last_, popupSpring);
-    last_ = now;
-    if (state_ == Closing) {
-        opacity_ = 255 - 255 * std::min<uint32_t>(now - closed_at_, 800) / 800;
-        if (!opacity_) state_ = Closed;
-    } else if (!progress_.active) {
-        state_ = Open;
+    if (_state != Opening && _state != Closing) {
+        return false;
+    }
+    _progress.Step(now - _last, _popup_spring);
+    _last = now;
+    if (_state == Closing) {
+        _opacity = 255 - 255 * std::min<uint32_t>(now - _closed_at, 800) / 800;
+        if (!_opacity) {
+            _state = Closed;
+        }
+    } else if (!_progress.active) {
+        _state = Open;
     }
     return true;
 }
 
 Rect Popup::bounds() const
 {
-    const auto blend = [&](int a, int b) { return int16_t(std::lround(a + (b - a) * progress_.value / 1000)); };
-    auto a           = style_.source;
-    auto b           = style_.target;
+    const auto blend = [&](int a, int b) { return int16_t(std::lround(a + (b - a) * _progress.value / 1000)); };
+    auto a           = _style.source;
+    auto b           = _style.target;
     return {blend(a.x, b.x), blend(a.y, b.y), blend(a.width, b.width), blend(a.height, b.height)};
 }
 
 Popup::Target Popup::target(const hal::Input& event, bool allowOutside) const
 {
-    if (state_ == Closed) return None;
-    if (state_ != Open) return Consume;
+    if (_state == Closed) {
+        return None;
+    }
+    if (_state != Open) {
+        return Consume;
+    }
     auto box = bounds();
-    if (style_.closeDot && contains({int16_t(box.Right() - 70), int16_t(box.y - 14), 80, 80}, event)) return Dot;
-    if (contains(box, event) || allowOutside) return None;
-    return style_.closeOutside ? Background : Consume;
+    if (_style.closeDot && contains({int16_t(box.Right() - 70), int16_t(box.y - 14), 80, 80}, event)) {
+        return Dot;
+    }
+    if (contains(box, event) || allowOutside) {
+        return None;
+    }
+    return _style.closeOutside ? Background : Consume;
 }
 
 bool Popup::intercept(const hal::Input& event, bool allowOutside)
 {
     const auto hit = target(event, allowOutside);
-    if (event.kind == hal::Input::Down) capture_ = hit;
-    if (capture_ == None) return false;
-    if (event.kind == hal::Input::Move && hit != capture_) capture_ = Consume;
+    if (event.kind == hal::Input::Down) {
+        _capture = hit;
+    }
+    if (_capture == None) {
+        return false;
+    }
+    if (event.kind == hal::Input::Move && hit != _capture) {
+        _capture = Consume;
+    }
     if (event.kind == hal::Input::Up || event.kind == hal::Input::Cancel) {
-        const auto previous = std::exchange(capture_, None);
-        if (event.kind == hal::Input::Up && previous == hit && (hit == Dot || hit == Background)) close(event.time_ms);
+        const auto previous = std::exchange(_capture, None);
+        if (event.kind == hal::Input::Up && previous == hit && (hit == Dot || hit == Background)) {
+            close(event.time_ms);
+        }
     }
     return true;
 }
 
 bool Popup::draw(Canvas& canvas, uint32_t id) const
 {
-    if (state_ == Closed) return true;
+    if (_state == Closed) {
+        return true;
+    }
     auto box    = bounds();
-    auto fill   = Color::FromHex(style_.fill);
-    auto border = Color::FromHex(style_.border);
-    fill.a = border.a = opacity_;
-    if (!canvas.RoundRect(id, box, 24, fill, 1, border)) return false;
-    if (style_.closeDot && state_ != Closing && box.width >= 60 && box.height >= 52)
+    auto fill   = Color::FromHex(_style.fill);
+    auto border = Color::FromHex(_style.border);
+    fill.a = border.a = _opacity;
+    if (!canvas.RoundRect(id, box, 24, fill, 1, border)) {
+        return false;
+    }
+    if (_style.closeDot && _state != Closing && box.width >= 60 && box.height >= 52) {
         return canvas.RoundRect(id + 1, {int16_t(box.Right() - 40), int16_t(box.y + 16), 20, 20}, 10,
                                 Color::FromHex(0xff5f57));
+    }
     return true;
 }
 
@@ -113,9 +145,11 @@ void Notices::Item::close()
 void Notices::stack()
 {
     int depth = 0;
-    for (size_t i = count_; i > 0; --i) {
-        auto& item = items_[i - 1];
-        if (item.closing) continue;
+    for (size_t i = _count; i > 0; --i) {
+        auto& item = _items[i - 1];
+        if (item.closing) {
+            continue;
+        }
         item.y.SetTarget(16 + depth * (12 - 2 * depth));
         item.w.SetTarget(640 - depth * 40);
         ++depth;
@@ -124,20 +158,26 @@ void Notices::stack()
 
 void Notices::show(std::string message, uint32_t now, uint32_t duration)
 {
-    if (message.empty()) return;
-    if (count_ == items_.size()) {
-        std::move(items_.begin() + 1, items_.end(), items_.begin());
-        --count_;
+    if (message.empty()) {
+        return;
     }
-    auto& item = items_[count_++];
+    if (_count == _items.size()) {
+        std::move(_items.begin() + 1, _items.end(), _items.begin());
+        --_count;
+    }
+    auto& item = _items[_count++];
     item       = {};
-    if (++key_ == 0) ++key_;
-    item.key      = key_;
+    if (++_key == 0) {
+        ++_key;
+    }
+    item.key      = _key;
     item.last     = now;
     item.width    = Montserrat24.MeasureText(message.data(), message.size()).width;
     item.message  = std::move(message);
     item.duration = duration;
-    if (item.width > 580) item.duration = std::max<uint32_t>(duration, 1200 + (item.width - 580) * 12);
+    if (item.width > 580) {
+        item.duration = std::max<uint32_t>(duration, 1200 + (item.width - 580) * 12);
+    }
     item.y.SnapTo(-100);
     item.w.SnapTo(320);
     stack();
@@ -146,15 +186,15 @@ void Notices::show(std::string message, uint32_t now, uint32_t duration)
 bool Notices::update(uint32_t now)
 {
     bool changed = false;
-    for (size_t i = 0; i < count_;) {
-        auto& item       = items_[i];
+    for (size_t i = 0; i < _count;) {
+        auto& item       = _items[i];
         const auto delta = now - item.last;
         item.last        = now;
-        changed |= item.y.Step(delta, noticeSpring);
-        changed |= item.w.Step(delta, noticeSpring);
+        changed |= item.y.Step(delta, _notice_spring);
+        changed |= item.w.Step(delta, _notice_spring);
         if (item.closing && !item.y.active && !item.w.active) {
-            std::move(items_.begin() + i + 1, items_.begin() + count_, items_.begin() + i);
-            items_[--count_] = {};
+            std::move(_items.begin() + i + 1, _items.begin() + _count, _items.begin() + i);
+            _items[--_count] = {};
             stack();
             changed = true;
             continue;
@@ -182,8 +222,11 @@ bool Notices::update(uint32_t now)
 
 uint32_t Notices::hit(const hal::Input& event) const
 {
-    for (size_t i = count_; i > 0; --i)
-        if (contains(items_[i - 1].bounds(), event)) return items_[i - 1].key;
+    for (size_t i = _count; i > 0; --i) {
+        if (contains(_items[i - 1].bounds(), event)) {
+            return _items[i - 1].key;
+        }
+    }
     return 0;
 }
 
@@ -191,37 +234,53 @@ bool Notices::intercept(const hal::Input& event)
 {
     const auto key = hit(event);
     if (event.kind == hal::Input::Down) {
-        capture_ = key;
-        dragged_ = false;
+        _capture = key;
+        _dragged = false;
     }
-    if (!capture_) return false;
-    if (event.kind == hal::Input::Move && key != capture_) dragged_ = true;
+    if (!_capture) {
+        return false;
+    }
+    if (event.kind == hal::Input::Move && key != _capture) {
+        _dragged = true;
+    }
     if (event.kind == hal::Input::Up || event.kind == hal::Input::Cancel) {
-        if (!dragged_ && event.kind == hal::Input::Up && key == capture_) {
-            for (auto& item : items_)
-                if (item.key == key) item.close();
+        if (!_dragged && event.kind == hal::Input::Up && key == _capture) {
+            for (auto& item : _items) {
+                if (item.key == key) {
+                    item.close();
+                }
+            }
         }
-        capture_ = 0;
+        _capture = 0;
     }
     return true;
 }
 
 bool Notices::draw(Canvas& canvas) const
 {
-    for (size_t i = 0; i < count_; ++i) {
-        const auto& item = items_[i];
+    for (size_t i = 0; i < _count; ++i) {
+        const auto& item = _items[i];
         const auto box   = item.bounds();
-        if (box.Bottom() <= 0) continue;
+        if (box.Bottom() <= 0) {
+            continue;
+        }
         const auto id = uint32_t(0xff0000 + i * 2);
-        if (!canvas.RoundRect(id, box, 24, Color::FromHex(0x383838), 1, Color::FromHex(0x222222))) return false;
+        if (!canvas.RoundRect(id, box, 24, Color::FromHex(0x383838), 1, Color::FromHex(0x222222))) {
+            return false;
+        }
         const auto width = int16_t(std::min<int>(580, box.width - 24));
         const Rect clip{int16_t(364 - width / 2), box.y, width, box.height};
-        if (!canvas.PushClip(clip)) return false;
+        if (!canvas.PushClip(clip)) {
+            return false;
+        }
         const int x   = item.width > 580 ? 74 - item.offset : 364 - item.width / 2;
         const bool ok = label(canvas, id + 1, x, box.y + 40, item.message, Montserrat24, 0xf4f3f3, Align::Left);
         canvas.PopClip();
-        if (!ok) return false;
+        if (!ok) {
+            return false;
+        }
     }
     return true;
 }
+
 }  // namespace tab5

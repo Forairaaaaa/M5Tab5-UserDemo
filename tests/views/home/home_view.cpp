@@ -62,12 +62,12 @@ int main()
     state.time            = "12:34:56";
     if (!draw() || screen.region({900, 90, 150, 40}) == clock) return 3;
     const auto with_clock = screen.pixels;
-    state.ext_port1       = true;
+    state.extPort1        = true;
     if (!draw()) return 4;
     const bool port_visible = screen.pixels != with_clock;
     if (port_visible != bool(TAB5_BOARD_TAB5X)) return 4;
     state.time.clear();
-    state.ext_port1 = false;
+    state.extPort1 = false;
     if (!draw() || screen.pixels != background) return 5;
     screen.renderer->invalidate();
     if (!draw() || screen.pixels != background) return 6;

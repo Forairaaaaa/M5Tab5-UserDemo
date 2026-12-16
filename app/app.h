@@ -7,6 +7,7 @@
 #include <memory>
 
 namespace tab5 {
+
 class HomePresenter;
 
 // The platform owns the devices, input source and renderer for the entire session.
@@ -19,23 +20,24 @@ public:
 
     // Run one iteration. A quit event ends the platform loop.
     bool update();
+
     bool runningHome() const
     {
-        return home_ != nullptr;
+        return _home != nullptr;
     }
 
 private:
-    bool pollInput();
-    void updateBoot(uint32_t now);
+    bool poll_input();
+    void update_boot(uint32_t now);
 
-    hal::HalBase& devices_;
-    hal::InputSource& input_;
-    Renderer& renderer_;
-    BootView boot_;
-    std::unique_ptr<HomePresenter> home_;
-    mcui::render::Point cursor_{};
-    bool cursor_visible_ = false;
-    bool redraw_         = true;
+    hal::HalBase& _devices;
+    hal::InputSource& _input;
+    Renderer& _renderer;
+    BootView _boot;
+    std::unique_ptr<HomePresenter> _home;
+    mcui::render::Point _cursor{};
+    bool _cursor_visible = false;
+    bool _needs_redraw   = true;
 };
 
 }  // namespace tab5

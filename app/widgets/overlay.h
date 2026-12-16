@@ -25,10 +25,12 @@ struct PopupStyle {
 class Popup {
 public:
     enum State { Closed, Opening, Open, Closing };
+
     State state() const
     {
-        return state_;
+        return _state;
     }
+
     bool open(PopupStyle style, uint32_t now);
     bool close(uint32_t now);
     bool update(uint32_t now);
@@ -40,13 +42,15 @@ public:
 
 private:
     enum Target { None, Consume, Dot, Background };
+
     Target target(const hal::Input& event, bool allowOutside) const;
-    Target capture_ = None;
-    PopupStyle style_{};
-    State state_ = Closed;
-    mcui::core::SpringState progress_;
-    uint32_t last_ = 0, closed_at_ = 0;
-    uint8_t opacity_ = 255;
+    Target _capture = None;
+    PopupStyle _style{};
+    State _state = Closed;
+    mcui::core::SpringState _progress;
+    uint32_t _last      = 0;
+    uint32_t _closed_at = 0;
+    uint8_t _opacity    = 255;
 };
 
 class Notices {
@@ -55,26 +59,37 @@ public:
     bool update(uint32_t now);
     bool intercept(const hal::Input& event);
     bool draw(mcui::render::Canvas& canvas) const;
+
     size_t size() const
     {
-        return count_;
+        return _count;
     }
 
 private:
     struct Item {
         std::string message;
-        uint32_t key = 0, last = 0, opened = 0, duration = 0;
-        int width = 0, offset = 0;
-        bool closing = false, settled = false;
-        mcui::core::SpringState y, w;
+        uint32_t key      = 0;
+        uint32_t last     = 0;
+        uint32_t opened   = 0;
+        uint32_t duration = 0;
+        int width         = 0;
+        int offset        = 0;
+        bool closing      = false;
+        bool settled      = false;
+        mcui::core::SpringState y;
+        mcui::core::SpringState w;
         mcui::render::Rect bounds() const;
         void close();
     };
+
     void stack();
     uint32_t hit(const hal::Input& event) const;
-    std::array<Item, 3> items_;
-    size_t count_ = 0;
-    uint32_t key_ = 0, capture_ = 0;
-    bool dragged_ = false;
+
+    std::array<Item, 3> _items;
+    size_t _count     = 0;
+    uint32_t _key     = 0;
+    uint32_t _capture = 0;
+    bool _dragged     = false;
 };
+
 }  // namespace tab5

@@ -6,47 +6,50 @@
 #include <utility>
 
 namespace tab5 {
+
 using enum HomeView::Control;
 
-HomePresenter::HomePresenter(hal::HalBase& devices) : devices_(devices)
+HomePresenter::HomePresenter(hal::HalBase& devices) : _devices(devices)
 {
-    state_.brightness.text = std::to_string(devices_.getDisplayBrightness());
-    state_.volume.text     = std::to_string(devices_.getSpeakerVolume());
-    state_.panel_ic        = "LCD IC: " + devices_.getDisplayPanelIc();
-    readSwitches(0);
+    _state.brightness.text = std::to_string(_devices.getDisplayBrightness());
+    _state.volume.text     = std::to_string(_devices.getSpeakerVolume());
+    _state.panelIc         = "LCD IC: " + _devices.getDisplayPanelIc();
+    read_switches(0);
 }
 
 bool HomePresenter::input(const hal::Input& event)
 {
-    const auto hit = view_.hit({event.x, event.y});
-    if (notices_.intercept(event) || state_.wifi.intercept(event, hit == Antenna)) {
-        down_ = None;
+    const auto hit = _view.hit({event.x, event.y});
+    if (_notices.intercept(event) || _state.wifi.intercept(event, hit == Antenna)) {
+        _pressed_control = None;
         return true;
     }
-    if (panel_) {
-        panel_->input(event);
-        down_ = None;
+    if (_panel) {
+        _panel->input(event);
+        _pressed_control = None;
         return true;
     }
-    if (state_.wifi.state() != Popup::Closed && hit != Antenna) {
-        down_ = None;
+    if (_state.wifi.state() != Popup::Closed && hit != Antenna) {
+        _pressed_control = None;
         return false;
     }
     switch (event.kind) {
         case hal::Input::Down:
-            down_ = hit;
+            _pressed_control = hit;
             break;
         case hal::Input::Move:
-            if (hit != down_) down_ = None;
+            if (hit != _pressed_control) {
+                _pressed_control = None;
+            }
             break;
         case hal::Input::Up:
-            if (std::exchange(down_, None) == hit && hit != None) {
+            if (std::exchange(_pressed_control, None) == hit && hit != None) {
                 activate(hit, event.time_ms);
                 return true;
             }
             break;
         case hal::Input::Cancel:
-            down_ = None;
+            _pressed_control = None;
             break;
         default:
             break;
@@ -71,41 +74,41 @@ void HomePresenter::activate(Control control, uint32_t now)
         case Wifi:
             return toggle(control, now);
         case Rtc:
-            panel_ = rtcPanel(devices_, notices_, now);
+            _panel = rtcPanel(_devices, _notices, now);
             break;
         case Off:
-            panel_ = powerPanel(devices_, notices_, now, PowerAction::Off);
+            _panel = powerPanel(_devices, _notices, now, PowerAction::Off);
             break;
         case Touch:
-            panel_ = powerPanel(devices_, notices_, now, PowerAction::Touch);
+            _panel = powerPanel(_devices, _notices, now, PowerAction::Touch);
             break;
         case Shake:
-            panel_ = powerPanel(devices_, notices_, now, PowerAction::Shake);
+            _panel = powerPanel(_devices, _notices, now, PowerAction::Shake);
             break;
         case Alarm:
-            panel_ = powerPanel(devices_, notices_, now, PowerAction::Alarm);
+            _panel = powerPanel(_devices, _notices, now, PowerAction::Alarm);
             break;
         case Sd:
-            panel_ = sdPanel(devices_, notices_, now);
+            _panel = sdPanel(_devices, _notices, now);
             break;
         case I2c:
-            panel_ = i2cPanel(devices_, notices_, now);
+            _panel = i2cPanel(_devices, _notices, now);
             break;
         case Gpio:
-            panel_ = gpioPanel(devices_, notices_, now);
+            _panel = gpioPanel(_devices, _notices, now);
             break;
         case Serial:
-            panel_ = serialPanel(devices_, notices_, now);
+            _panel = serialPanel(_devices, _notices, now);
             break;
         case Headphone:
         case Mic:
-            panel_ = micPanel(devices_, notices_, now, control == Headphone);
+            _panel = micPanel(_devices, _notices, now, control == Headphone);
             break;
         case Music:
-            panel_ = musicPanel(devices_, notices_, now);
+            _panel = musicPanel(_devices, _notices, now);
             break;
         case Camera:
-            panel_ = cameraPanel(devices_, notices_, now);
+            _panel = cameraPanel(_devices, _notices, now);
             break;
         case None:
         case ControlCount:
@@ -121,7 +124,9 @@ void HomePresenter::Feedback::start(uint32_t now, bool up, int& offset)
 
 bool HomePresenter::Feedback::step(uint32_t now, int& offset) const
 {
-    if (!offset) return false;
+    if (!offset) {
+        return false;
+    }
     const auto elapsed = std::min<uint32_t>(200, now - changed);
     const int next     = kick * (200 - int(elapsed)) / 200;
     return std::exchange(offset, next) != next;
@@ -131,27 +136,35 @@ void HomePresenter::adjust(Control control, uint32_t now)
 {
     const bool light = control == Brighter || control == Dimmer;
     const bool up    = control == Brighter || control == Louder;
-    auto& label      = light ? state_.brightness : state_.volume;
-    (light ? brightness_ : volume_).start(now, up, label.offset);
-    const int before = light ? devices_.getDisplayBrightness() : devices_.getSpeakerVolume();
+    auto& label      = light ? _state.brightness : _state.volume;
+    (light ? _brightness_feedback : _volume_feedback).start(now, up, label.offset);
+    const int before = light ? _devices.getDisplayBrightness() : _devices.getSpeakerVolume();
     const int target = std::clamp(before + (up ? 20 : -20), light ? 20 : 0, 100);
     if (target == before) {
-        if (up || light) audio::play_tone_from_midi(up ? 96 : 76);
+        if (up || light) {
+            audio::play_tone_from_midi(up ? 96 : 76);
+        }
     } else if (light) {
         audio::play_tone_from_midi(up ? 88 : 84);
-        devices_.setDisplayBrightness(target);
+        _devices.setDisplayBrightness(target);
     } else {
         // Leave the falling tone audible when going from 20 to mute.
-        if (!up) audio::play_tone_from_midi(84);
-        devices_.setSpeakerVolume(target);
-        if (up) audio::play_tone_from_midi(88);
+        if (!up) {
+            audio::play_tone_from_midi(84);
+        }
+        _devices.setSpeakerVolume(target);
+        if (up) {
+            audio::play_tone_from_midi(88);
+        }
     }
-    label.text = std::to_string(light ? devices_.getDisplayBrightness() : devices_.getSpeakerVolume());
+    label.text = std::to_string(light ? _devices.getDisplayBrightness() : _devices.getSpeakerVolume());
 }
 
 void HomePresenter::Motion::target(int position, uint32_t now, int current)
 {
-    if (to == position) return;
+    if (to == position) {
+        return;
+    }
     from  = current;
     to    = position;
     start = now;
@@ -164,57 +177,62 @@ bool HomePresenter::Motion::step(uint32_t now, int& value) const
     return std::exchange(value, next) != next;
 }
 
-bool HomePresenter::update(uint32_t now, std::time_t wall_time)
+bool HomePresenter::update(uint32_t now, std::time_t wallTime)
 {
-    bool changed = state_.wifi.update(now);
-    if (panel_) {
-        changed |= panel_->update(now, wall_time);
-        if (panel_->finished()) panel_.reset();
+    bool changed = _state.wifi.update(now);
+    if (_panel) {
+        changed |= _panel->update(now, wallTime);
+        if (_panel->finished()) {
+            _panel.reset();
+        }
     }
-    changed |= notices_.update(now);
-    changed |= brightness_.step(now, state_.brightness.offset);
-    changed |= volume_.step(now, state_.volume.offset);
-    changed |= x_.step(now, state_.dot_x);
-    changed |= y_.step(now, state_.dot_y);
-    changed |= size_.step(now, state_.diameter);
+    changed |= _notices.update(now);
+    changed |= _brightness_feedback.step(now, _state.brightness.offset);
+    changed |= _volume_feedback.step(now, _state.volume.offset);
+    changed |= _dot_x.step(now, _state.dotX);
+    changed |= _dot_y.step(now, _state.dotY);
+    changed |= _dot_size.step(now, _state.diameter);
 
-    if (initial_ || now - sensors_at_ >= 100) {
-        devices_.updatePowerMonitorData();
-        const auto& power = devices_.powerMonitorData;
-        state_.voltage    = format_power(power.busVoltage, 'V');
-        state_.current    = format_power(power.shuntCurrent, 'A');
-        state_.charging   = power.shuntCurrent >= 0;
-        devices_.updateImuData();
-        const auto& imu = devices_.imuData;
-        state_.axes     = {format_axis('X', imu.accelX), format_axis('Y', imu.accelY), format_axis('Z', imu.accelZ)};
-        x_.target(std::clamp(int(imu.accelX * 50), -50, 50), now, state_.dot_x);
-        y_.target(std::clamp(int(imu.accelY * 50), -50, 50), now, state_.dot_y);
+    if (_first_update || now - _last_sensor_update >= 100) {
+        _devices.updatePowerMonitorData();
+        const auto& power = _devices.powerMonitorData;
+        _state.voltage    = format_power(power.busVoltage, 'V');
+        _state.current    = format_power(power.shuntCurrent, 'A');
+        _state.charging   = power.shuntCurrent >= 0;
+        _devices.updateImuData();
+        const auto& imu = _devices.imuData;
+        _state.axes     = {format_axis('X', imu.accelX), format_axis('Y', imu.accelY), format_axis('Z', imu.accelZ)};
+        _dot_x.target(std::clamp(int(imu.accelX * 50), -50, 50), now, _state.dotX);
+        _dot_y.target(std::clamp(int(imu.accelY * 50), -50, 50), now, _state.dotY);
         const auto motion = std::max({std::abs(imu.accelX), std::abs(imu.accelY), std::abs(imu.accelZ),
                                       std::abs(imu.gyroX), std::abs(imu.gyroY), std::abs(imu.gyroZ)});
-        size_.target(22 + int(36 * std::clamp(motion - 1.f, 0.f, 1.f)), now, state_.diameter);
-        sensors_at_ = now;
-        changed     = true;
+        _dot_size.target(22 + int(36 * std::clamp(motion - 1.f, 0.f, 1.f)), now, _state.diameter);
+        _last_sensor_update = now;
+        changed             = true;
     }
-    if (initial_ || now - clock_at_ >= 1000) {
-        if (const auto* local = std::localtime(&wall_time)) {
-            state_.time = format_time(*local);
-            state_.date = format_date(*local);
+    if (_first_update || now - _last_clock_update >= 1000) {
+        if (const auto* local = std::localtime(&wallTime)) {
+            _state.time = format_time(*local);
+            _state.date = format_date(*local);
         }
-        state_.temperature = std::to_string(devices_.getCpuTemp());
-        clock_at_          = now;
+        _state.temperature = std::to_string(_devices.getCpuTemp());
+        _last_clock_update = now;
         changed            = true;
     }
-    if (initial_ || now - switches_at_ >= 200) {
-        if (!initial_) readSwitches(now);
-        switches_at_ = now;
-        changed      = true;
+    if (_first_update || now - _last_switch_update >= 200) {
+        if (!_first_update) {
+            read_switches(now);
+        }
+        _last_switch_update = now;
+        changed             = true;
     }
-    initial_ = false;
+    _first_update = false;
     return changed;
 }
 
-bool HomePresenter::draw(mcui::render::Canvas& c) const
+bool HomePresenter::draw(mcui::render::Canvas& canvas) const
 {
-    return view_.draw(c, state_) && (!panel_ || panel_->draw(c)) && notices_.draw(c);
+    return _view.draw(canvas, _state) && (!_panel || _panel->draw(canvas)) && _notices.draw(canvas);
 }
+
 }  // namespace tab5

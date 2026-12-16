@@ -2,29 +2,31 @@
 #include <audio/tones.h>
 
 namespace tab5 {
+
 using enum HomeView::Control;
 
-void HomePresenter::readSwitches(uint32_t now)
+void HomePresenter::read_switches(uint32_t now)
 {
-    state_.charge_enabled   = devices_.getChargeEnable();
-    state_.quick_charge     = devices_.getChargeQcEnable();
-    state_.ext_5v           = devices_.getExt5vEnable();
-    state_.usb_5v           = devices_.getUsb5vEnable();
-    state_.external_antenna = devices_.getExtAntennaEnable();
-    state_.ext_port1        = TAB5_BOARD_TAB5X && devices_.getExtPort1PowerEnable();
-    state_.usb_c            = devices_.usbCDetect();
-    const auto detect       = [&](bool& last, bool present, const char* name) {
-        if (!initial_ && last != present) {
-            notices_.show(std::string(name) + (present ? " connected" : " disconnected"), now);
-            if (present)
+    _state.chargeEnabled   = _devices.getChargeEnable();
+    _state.quickCharge     = _devices.getChargeQcEnable();
+    _state.ext5v           = _devices.getExt5vEnable();
+    _state.usb5v           = _devices.getUsb5vEnable();
+    _state.externalAntenna = _devices.getExtAntennaEnable();
+    _state.extPort1        = TAB5_BOARD_TAB5X && _devices.getExtPort1PowerEnable();
+    _state.usbC            = _devices.usbCDetect();
+    const auto detect      = [&](bool& last, bool present, const char* name) {
+        if (!_first_update && last != present) {
+            _notices.show(std::string(name) + (present ? " connected" : " disconnected"), now);
+            if (present) {
                 audio::play_melody({84, 88});
-            else
+            } else {
                 audio::play_melody({88, 84});
+            }
         }
         last = present;
     };
-    detect(state_.usb_a, devices_.usbADetect(), "USB-A");
-    detect(state_.headphone, devices_.headPhoneDetect(), "Headphone");
+    detect(_state.usbA, _devices.usbADetect(), "USB-A");
+    detect(_state.headphone, _devices.headPhoneDetect(), "Headphone");
 }
 
 void HomePresenter::toggle(Control control, uint32_t now)
@@ -32,8 +34,8 @@ void HomePresenter::toggle(Control control, uint32_t now)
     using Board = hal::HalBase;
     audio::play_random_tone();
     auto power = [&](const char* name, auto read, auto write) {
-        (devices_.*write)(!(devices_.*read)());
-        notices_.show(std::string(name) + ((devices_.*read)() ? " enabled" : " disabled"), now);
+        (_devices.*write)(!(_devices.*read)());
+        _notices.show(std::string(name) + ((_devices.*read)() ? " enabled" : " disabled"), now);
     };
     switch (control) {
         case Charge:
@@ -54,17 +56,17 @@ void HomePresenter::toggle(Control control, uint32_t now)
             break;
 #endif
         case Antenna:
-            devices_.setExtAntennaEnable(!devices_.getExtAntennaEnable());
-            notices_.show(
-                devices_.getExtAntennaEnable() ? "Switched to external antenna" : "Switched to internal antenna", now);
+            _devices.setExtAntennaEnable(!_devices.getExtAntennaEnable());
+            _notices.show(
+                _devices.getExtAntennaEnable() ? "Switched to external antenna" : "Switched to internal antenna", now);
             [[fallthrough]];
         case Wifi:
-            state_.wifi.open(HomeView::wifi_style, now);
+            _state.wifi.open(HomeView::wifiStyle, now);
             break;
         default:
             return;
     }
-    readSwitches(now);
+    read_switches(now);
 }
 
 }  // namespace tab5

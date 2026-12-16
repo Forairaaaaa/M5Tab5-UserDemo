@@ -4,65 +4,86 @@
 #include <diagnostics.h>
 
 namespace tab5 {
+
 App::App(hal::HalBase& devices, hal::InputSource& input, Renderer& renderer)
-    : devices_(devices), input_(input), renderer_(renderer)
+    : _devices(devices), _input(input), _renderer(renderer)
 {
-    renderer_.invalidate();
+    _renderer.invalidate();
 }
 
 App::~App() = default;
 
-bool App::pollInput()
+bool App::poll_input()
 {
     hal::Input event{};
-    while (input_.poll(event)) {
-        if (event.kind == hal::Input::Quit) return false;
+    while (_input.poll(event)) {
+        if (event.kind == hal::Input::Quit) {
+            return false;
+        }
         if (event.kind == hal::Input::Expose) {
-            renderer_.invalidate();
-            redraw_ = true;
+            _renderer.invalidate();
+            _needs_redraw = true;
         } else if (event.kind == hal::Input::Cursor || event.kind == hal::Input::HideCursor) {
-            cursor_visible_ = event.kind == hal::Input::Cursor;
-            cursor_         = {event.x, event.y};
-            redraw_         = true;
-        } else if (home_) {
-            redraw_ |= home_->input(event);
+            _cursor_visible = event.kind == hal::Input::Cursor;
+            _cursor         = {event.x, event.y};
+            _needs_redraw   = true;
+        } else if (_home) {
+            _needs_redraw |= _home->input(event);
         }
     }
 
     return true;
 }
 
-void App::updateBoot(uint32_t now)
+void App::update_boot(uint32_t now)
 {
-    const auto step = boot_.update(now);
-    redraw_ |= step.redraw;
+    const auto step = _boot.update(now);
+    _needs_redraw |= step.redraw;
+
     // A delayed frame can cross both animation milestones at once.
-    if (step.suffix_arrived) {
-        devices_.setSpeakerVolume(80);
-        devices_.playStartupSfx();
+    if (step.suffixArrived) {
+        _devices.setSpeakerVolume(80);
+        _devices.playStartupSfx();
     }
-    if (step.settled) devices_.startWifiAp();
+    if (step.settled) {
+        _devices.startWifiAp();
+    }
     if (step.finished) {
-        devices_.setSpeakerVolume(60);
-        home_ = std::make_unique<HomePresenter>(devices_);
-        renderer_.invalidate();
-        redraw_ = true;
+        _devices.setSpeakerVolume(60);
+        _home = std::make_unique<HomePresenter>(_devices);
+        _renderer.invalidate();
+        _needs_redraw = true;
     }
 }
 
 bool App::update()
 {
-    if (!pollInput()) return false;
-    const auto now = devices_.millis();
-    if (!home_) updateBoot(now);
-    if (home_) redraw_ |= home_->update(now, devices_.wallTime());
-    if (redraw_) {
-        redraw_ = !renderer_.frame([&](mcui::render::Canvas& c) {
-            if (!(home_ ? home_->draw(c) : boot_.draw(c))) return false;
-            return !cursor_visible_ || c.BlitSurface(0xffff0001u, assets::mouse_cursor, cursor_);
+    if (!poll_input()) {
+        return false;
+    }
+
+    const auto now = _devices.millis();
+    if (!_home) {
+        update_boot(now);
+    }
+    if (_home) {
+        _needs_redraw |= _home->update(now, _devices.wallTime());
+    }
+
+    if (_needs_redraw) {
+        _needs_redraw = !_renderer.frame([&](mcui::render::Canvas& canvas) {
+            const bool drawn = _home ? _home->draw(canvas) : _boot.draw(canvas);
+            if (!drawn) {
+                return false;
+            }
+
+            return !_cursor_visible || canvas.BlitSurface(0xffff0001u, assets::mouse_cursor, _cursor);
         });
-        if (redraw_) APP_LOGE("app", "Frame submission failed, scheduling a full redraw");
+        if (_needs_redraw) {
+            APP_LOGE("app", "Frame submission failed, scheduling a full redraw");
+        }
     }
     return true;
 }
+
 }  // namespace tab5

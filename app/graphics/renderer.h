@@ -7,6 +7,7 @@
 #include <array>
 
 namespace tab5 {
+
 namespace render = mcui::render;
 
 inline constexpr render::Rect screen{0, 0, 1280, 720};
@@ -17,6 +18,7 @@ public:
     {
         return {screen.width, screen.height};
     }
+
     // Presentation errors cannot be returned through IDisplayBackend::Present.
     virtual bool presented() const = 0;
 };
@@ -25,19 +27,19 @@ public:
 class Renderer {
 public:
     Renderer(Display& display, render::Surface primary, render::Surface secondary = {})
-        : display_(display),
-          current_(first_.commands.data(), capacity, first_.index.data(), slots),
-          compositor_(display, raster_,
+        : _display(display),
+          _current(_first_frame.commands.data(), _command_capacity, _first_frame.index.data(), _index_slots),
+          _compositor(display, _raster,
                       {
                           .mode                    = primary.height == screen.height ? render::RenderMode::kDirectBuffer
                                                                                      : render::RenderMode::kPartialStrip,
                           .primary_surface         = primary,
                           .secondary_surface       = secondary,
-                          .prev_cmd_storage        = second_.commands.data(),
-                          .prev_cmd_capacity       = capacity,
+                          .prev_cmd_storage        = _second_frame.commands.data(),
+                          .prev_cmd_capacity       = _command_capacity,
                           .clear_color             = render::Color::FromHex(0xffffff),
-                          .prev_cmd_index_slots    = second_.index.data(),
-                          .prev_cmd_index_capacity = slots,
+                          .prev_cmd_index_slots    = _second_frame.index.data(),
+                          .prev_cmd_index_capacity = _index_slots,
                       })
     {
         invalidate();
@@ -45,7 +47,7 @@ public:
 
     void invalidate()
     {
-        compositor_.InvalidateAll();
+        _compositor.InvalidateAll();
     }
 
     template <typename Draw>
@@ -53,18 +55,20 @@ public:
     {
         // An idle submit can leave the previous list in place. Follow the actual
         // command storage on swap so the previous frame's external strings stay live.
-        auto& slot = current_.Data() == first_.commands.data() ? first_ : second_;
+        auto& slot = _current.Data() == _first_frame.commands.data() ? _first_frame : _second_frame;
         slot.arena.Reset();
-        current_.Clear();
-        render::Canvas canvas(current_, screen, &slot.arena);
+        _current.Clear();
+        render::Canvas canvas(_current, screen, &slot.arena);
         if (!draw(canvas) || canvas.TruncatedTextCount() || canvas.IgnoredTransformCount()) {
             invalidate();
-            stats_ = {.status = render::RenderStatus::kScratchExhausted};
+            _stats = {.status = render::RenderStatus::kScratchExhausted};
             return false;
         }
-        stats_ = compositor_.RenderFrameSwap(current_);
-        if (stats_.status == render::RenderStatus::kIdle) return true;
-        if (stats_.status != render::RenderStatus::kOk || !display_.presented()) {
+        _stats = _compositor.RenderFrameSwap(_current);
+        if (_stats.status == render::RenderStatus::kIdle) {
+            return true;
+        }
+        if (_stats.status != render::RenderStatus::kOk || !_display.presented()) {
             invalidate();
             return false;
         }
@@ -73,24 +77,27 @@ public:
 
     const render::FrameStats& stats() const
     {
-        return stats_;
+        return _stats;
     }
 
 private:
-    static constexpr size_t capacity = 512;
-    static constexpr size_t slots    = render::DisplayList::RecommendedIndexCapacity(capacity);
+    static constexpr size_t _command_capacity = 512;
+    static constexpr size_t _index_slots      = render::DisplayList::RecommendedIndexCapacity(_command_capacity);
+
     struct Frame {
-        std::array<render::DrawCmd, capacity> commands;
-        std::array<int32_t, slots> index;
+        std::array<render::DrawCmd, _command_capacity> commands;
+        std::array<int32_t, _index_slots> index;
         std::array<std::byte, 16384> text;
         render::FrameArena arena{text.data(), text.size()};
     };
 
-    Display& display_;
-    Frame first_, second_;
-    render::DisplayList current_;
-    render::SoftwareRasterizer raster_;
-    render::Compositor compositor_;
-    render::FrameStats stats_{};
+    Display& _display;
+    Frame _first_frame;
+    Frame _second_frame;
+    render::DisplayList _current;
+    render::SoftwareRasterizer _raster;
+    render::Compositor _compositor;
+    render::FrameStats _stats{};
 };
+
 }  // namespace tab5
