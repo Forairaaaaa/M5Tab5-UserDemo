@@ -13,7 +13,7 @@ constexpr Rect _preview_rect = centered(141, 0, 760, 440);
 class CameraWindow final : public Panel {
 public:
     CameraWindow(hal::HalBase& devices, Notices& notices, uint32_t now)
-        : Panel(devices, notices, {centered(598, 0, 74, 74), _window_rect}, now, nullptr)
+        : Panel(devices, notices, {centered(598, 0, 74, 74), _window_rect, Skeleton::Preview}, now, nullptr)
     {
     }
 
@@ -89,10 +89,7 @@ private:
     bool onDraw(Canvas& canvas) const override
     {
         if (!_frame) {
-            return label(canvas, 210, 781, 336,
-                         _popup.state() == Popup::Closing && _capture_started ? "Closing Camera ..."
-                         : _capture_failed                                    ? "Camera unavailable"
-                                                                              : "Opening Camera ...",
+            return label(canvas, 210, 781, 336, _capture_failed ? "Camera unavailable" : "Opening Camera ...",
                          Montserrat24, 0xfafafa);
         }
         // The compositor reads synchronously into its own surfaces. The current

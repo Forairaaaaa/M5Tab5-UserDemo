@@ -14,7 +14,8 @@ constexpr int _row_height = 42;
 class SdCardScanWindow final : public Panel {
 public:
     SdCardScanWindow(hal::HalBase& devices, Notices& notices, uint32_t now)
-        : Panel(devices, notices, {centered(-46, 300, 75, 75), centered(-40, 43, 566, 411)}, now, "SD-Card File Scan")
+        : Panel(devices, notices, {centered(-46, 300, 75, 75), centered(-40, 43, 566, 411), Skeleton::List}, now,
+                "SD-Card File Scan")
     {
     }
 

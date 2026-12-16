@@ -43,12 +43,15 @@ int main(int, char** argv)
         DisplayList list(commands.data(), commands.size());
         std::array<std::byte, 16384> text;
         FrameArena arena(text.data(), text.size());
-        auto preview = [&] {
+        auto record = [&] {
             list.Clear();
             arena.Reset();
             Canvas canvas(list, tab5::screen, &arena);
-            if (!replay.home.draw(canvas) || board.starts) return false;
-            // Each moving window emits one cropped image, even for the two live waveforms.
+            return replay.home.draw(canvas) && list.Count() < 40;
+        };
+        auto preview = [&] {
+            if (!record() || board.starts) return false;
+            // Each opening window emits one cropped image, even for the two live waveforms.
             for (unsigned i = 0; i < (name == "gpio" ? 2u : 1u); ++i) {
                 unsigned id       = name == "wifi" ? 100 : 200 + i * 5;
                 const auto* box   = list.FindById(id);
@@ -64,7 +67,28 @@ int main(int, char** argv)
                                 [&](auto value) { return value == pixels[0]; }))
                     return false;
             }
-            return list.Count() < 40;
+            return true;
+        };
+        auto skeleton = [&] {
+            if (!record()) return false;
+            // Only the frozen home may still use a surface. Each card owns its following blocks.
+            const DrawCmd* card = nullptr;
+            unsigned cards = 0, blocks = 0;
+            for (size_t i = 0; i < list.Count(); ++i) {
+                const auto& cmd = list.Data()[i];
+                if (cmd.id == 1) continue;
+                if (cmd.type != CmdType::kRoundRect) return false;
+                if (cmd.id == 100 || cmd.id == 200 || cmd.id == 205) {
+                    if (card && !blocks) return false;
+                    card   = &cmd;
+                    blocks = 0;
+                    ++cards;
+                } else {
+                    if (!card || !card->bounds.Contains(cmd.bounds)) return false;
+                    ++blocks;
+                }
+            }
+            return blocks && cards == (name == "gpio" ? 2u : 1u);
         };
         replay.tap(entry.x, entry.y);
         replay.advance(39);
@@ -79,7 +103,7 @@ int main(int, char** argv)
         replay.tap(10, 12);
         replay.advance(40);
         replay.save("closing-" + name);
-        if (!preview()) return 4;
+        if (!skeleton() || board.starts) return 4;
         replay.advance(600);
         if (replay.pixels != home || board.starts) return 5;
 
@@ -96,11 +120,21 @@ int main(int, char** argv)
         replay.advance(30);
         replay.event(hal::Input::Up, entry.x + 3, entry.y + 2);
         replay.advance(40);
-        if (!preview()) return 7;
+        if (!skeleton() || board.starts) return 7;
         replay.advance(800);
         if (replay.pixels != home || board.starts) {
             std::fprintf(stderr, "Double tap did not retract %s\n", entry.name);
             return 8;
+        }
+
+        replay.tap(entry.x, entry.y);
+        replay.advance(1400);
+        replay.tap(10, 12);
+        replay.advance(60);
+        replay.save("settled-closing-" + name);
+        if (!skeleton()) {
+            std::fprintf(stderr, "Missing skeleton after dismissing %s\n", entry.name);
+            return 9;
         }
     }
 }

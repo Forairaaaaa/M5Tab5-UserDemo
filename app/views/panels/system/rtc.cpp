@@ -13,6 +13,7 @@ using namespace std::chrono;
 constexpr PopupStyle _rtc_style{
     .source        = centered(436, -219, 75, 75),
     .target        = centered(214, 85, 800, 480),
+    .skeleton      = Skeleton::Calendar,
     .retainPreview = true,
 };
 constexpr Rect _apply_button{1057, 607, 155, 43};

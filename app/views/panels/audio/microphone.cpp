@@ -8,8 +8,8 @@ namespace {
 using namespace mcui::render;
 using Board = hal::HalBase;
 
-constexpr PopupStyle _dual_mic_style{centered(-154, -318, 75, 75), centered(-215, -217, 670, 171)};
-constexpr PopupStyle _headphone_style{centered(-310, 301, 75, 75), centered(-289, 130, 403, 208)};
+constexpr PopupStyle _dual_mic_style{centered(-154, -318, 75, 75), centered(-215, -217, 670, 171), Skeleton::Stereo};
+constexpr PopupStyle _headphone_style{centered(-310, 301, 75, 75), centered(-289, 130, 403, 208), Skeleton::Audio};
 
 class MicTestWindow final : public Panel {
 public:

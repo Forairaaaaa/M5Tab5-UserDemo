@@ -22,7 +22,7 @@ constexpr int height(int group)
 class GpioTestWindow final : public Panel {
 public:
     GpioTestWindow(hal::HalBase& devices, Notices& notices, uint32_t now)
-        : Panel(devices, notices, {_origin, _panel_bounds[0]}, now, nullptr)
+        : Panel(devices, notices, {_origin, _panel_bounds[0], Skeleton::Pins}, now, nullptr)
     {
     }
 

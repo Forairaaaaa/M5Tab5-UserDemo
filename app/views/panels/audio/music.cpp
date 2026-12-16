@@ -11,7 +11,8 @@ using Board = hal::HalBase;
 class MusicTestWindow final : public Panel {
 public:
     MusicTestWindow(Board& devices, Notices& notices, uint32_t now)
-        : Panel(devices, notices, {centered(225, 279, 75, 75), centered(236, 116, 413, 204)}, now, nullptr, false)
+        : Panel(devices, notices, {centered(225, 279, 75, 75), centered(236, 116, 413, 204), Skeleton::Audio}, now,
+                nullptr, false)
     {
     }
 

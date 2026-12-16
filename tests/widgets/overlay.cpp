@@ -92,7 +92,8 @@ int main()
     click(910, 226);
     if (passed != 2 || !advance(800) || popup.state() != Popup::Closed || display.pixels != empty) return 20;
 
-    // Freeze the opening state, then take a fresh snapshot of the final live content on close.
+    // The center of the dialog skeleton shows the fill, with no live paint or retained preview.
+    const auto fill = Color::FromHex(normal.fill).ToRgb565();
     unsigned paints = 0;
     auto render     = [&](unsigned ms, uint32_t rgb, uint16_t expected) {
         now += ms;
@@ -110,14 +111,17 @@ int main()
     if (!popup.open(normal, now) || !render(60, 0xff0000, 0xf800) || !render(40, 0x0000ff, 0xf800) || paints != 1)
         return 24;
     if (!render(1000, 0x00ff00, 0x07e0) || paints != 2 || !popup.close(now)) return 25;
-    if (!render(20, 0x00ff00, 0x07e0) || !render(40, 0x0000ff, 0x07e0) || paints != 3) return 26;
+    if (!render(20, 0x00ff00, fill) || !render(40, 0x0000ff, fill) || paints != 2) return 26;
     if (!advance(500) || display.pixels != empty) return 27;
 
     auto retained          = normal;
     retained.retainPreview = true;
-    if (!popup.open(retained, now) || !render(60, 0xff0000, 0xf800) || !render(1000, 0xff0000, 0xf800) || paints != 4)
+    if (!popup.open(retained, now) || !render(60, 0xff0000, 0xf800) || !render(1000, 0xff0000, 0xf800) || paints != 3)
         return 28;
-    if (!popup.close(now) || !render(40, 0xff0000, 0xf800) || paints != 4 || !advance(500)) return 29;
+    if (!popup.close(now) || !render(40, 0xff0000, fill) || paints != 3) return 29;
+    if (!popup.open(retained, now) || !render(0, 0x0000ff, 0x001f) || paints != 4 || !popup.close(now) ||
+        !render(0, 0x0000ff, fill) || paints != 4 || !advance(500))
+        return 36;
 
     // At 1 ms the displacement is less than the spring's rest epsilon, but it has momentum.
     if (!popup.open(normal, now) || !advance(1) || !popup.close(now) || !advance(0) ||

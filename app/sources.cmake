@@ -3,6 +3,7 @@ set(TAB5_APP_SRCS
     graphics/backdrop.cpp
     graphics/snapshot.cpp
     widgets/overlay.cpp
+    widgets/skeleton.cpp
     views/boot.cpp
     views/home/presenter.cpp
     views/home/view.cpp

@@ -18,7 +18,7 @@ constexpr Rect _origin = TAB5_BOARD_TAB5X ? centered(-598, 180, 75, 75) : center
 class I2cScanWindow final : public Panel {
 public:
     I2cScanWindow(hal::HalBase& devices, Notices& notices, uint32_t now)
-        : Panel(devices, notices, {_origin, centered(-356, -12, 512, 356), 0x1a1a1a}, now, nullptr)
+        : Panel(devices, notices, {_origin, centered(-356, -12, 512, 356), Skeleton::Grid, 0x1a1a1a}, now, nullptr)
     {
     }
 

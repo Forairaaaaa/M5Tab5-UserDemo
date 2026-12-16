@@ -48,6 +48,7 @@ bool Popup::close(uint32_t now)
     _state = Closing;
     _last  = now;
     _motion.SetTarget(0);
+    invalidatePreview();
     return true;
 }
 
@@ -69,7 +70,6 @@ bool Popup::update(uint32_t now)
         // A tap can reverse the spring within the first pixel while it is still moving out.
         if (_motion.value <= 0 || (!moving_out && _motion.value <= _popup_spring.rest_epsilon)) {
             _motion.SnapTo(0);
-            invalidatePreview();
             _state = Closed;
         }
     } else if (!_motion.active && _capture == None) {
@@ -159,6 +159,10 @@ bool Popup::draw(Canvas& canvas, uint32_t id, const Snapshot::Paint& content, Re
         return false;
     }
 
+    if (_state == Closing) {
+        return !content || drawSkeleton(canvas, id, box, !secondary.Empty());
+    }
+
     if (content) {
         auto& preview = _previews[secondary.Empty() ? 0 : 1];
         if (_state == Open && !preview.ready()) {
@@ -179,7 +183,7 @@ bool Popup::draw(Canvas& canvas, uint32_t id, const Snapshot::Paint& content, Re
         }
     }
 
-    if (_style.closeDot && _state != Closing && box.width >= 60 && box.height >= 52) {
+    if (_style.closeDot && box.width >= 60 && box.height >= 52) {
         auto color = Color::FromHex(0xff5f57);
         color.a    = opacity;
         return canvas.RoundRect(id + 1, {int16_t(box.Right() - 40), int16_t(box.y + 16), 20, 20}, 10, color);

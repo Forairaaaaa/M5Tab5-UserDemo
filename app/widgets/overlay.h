@@ -14,12 +14,15 @@ constexpr mcui::render::Rect centered(int x, int y, int width, int height)
     return {int16_t(640 + x - width / 2), int16_t(360 + y - height / 2), int16_t(width), int16_t(height)};
 }
 
+enum class Skeleton { Dialog, Fields, Calendar, List, Grid, Pins, Console, Audio, Stereo, Preview };
+
 struct PopupStyle {
     mcui::render::Rect source;
     mcui::render::Rect target;
-    uint32_t fill   = 0x232323;
-    uint32_t border = 0;
-    bool closeDot   = false;
+    Skeleton skeleton = Skeleton::Dialog;
+    uint32_t fill     = 0x232323;
+    uint32_t border   = 0;
+    bool closeDot     = false;
     // Reuse the opening image until a control changes the displayed data.
     bool retainPreview = false;
 };
@@ -66,6 +69,7 @@ public:
 private:
     enum Target { None, Consume, Dot, Background };
 
+    bool drawSkeleton(mcui::render::Canvas& canvas, uint32_t id, mcui::render::Rect box, bool secondary) const;
     Target target(const hal::Input& event, Hit hit) const;
     Target _capture = None;
     mcui::render::Point _down{};

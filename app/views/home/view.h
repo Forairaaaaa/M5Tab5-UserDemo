@@ -82,6 +82,7 @@ public:
     static constexpr PopupStyle wifiStyle{
         .source        = centered(-309, -187, 60, 60),
         .target        = centered(34, -70, 602, 332),
+        .skeleton      = Skeleton::Fields,
         .fill          = 0x483333,
         .closeDot      = true,
         .retainPreview = true,

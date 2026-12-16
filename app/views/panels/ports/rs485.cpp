@@ -16,7 +16,8 @@ constexpr size_t _max_log_bytes = 4096;
 class ComMonitorWindow final : public Panel {
 public:
     ComMonitorWindow(hal::HalBase& devices, Notices& notices, uint32_t now)
-        : Panel(devices, notices, {centered(497, 5, 75, 75), centered(60, 0, 643, 435)}, now, nullptr)
+        : Panel(devices, notices, {centered(497, 5, 75, 75), centered(60, 0, 643, 435), Skeleton::Console}, now,
+                nullptr)
     {
     }
 

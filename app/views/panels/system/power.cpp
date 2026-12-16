@@ -13,22 +13,23 @@ struct Dialog {
     void (hal::HalBase::*command)();
 };
 
-constexpr Dialog _dialogs[] = {{{centered(562, -319, 146, 70), centered(123, -200, 703, 291), 0xb14948, 0x783a39},
-                                0xe65a57,
-                                "",
-                                &hal::HalBase::powerOff},
-                               {{centered(562, -245, 146, 70), centered(123, -200, 703, 291), 0x6b6d48, 0x54553d},
-                                0x979a60,
-                                "Touch the screen to wake it up.",
-                                &hal::HalBase::sleepAndTouchWakeup},
-                               {{centered(562, -172, 146, 70), centered(123, -163, 703, 291), 0xb18f6c, 0x896b4d},
-                                0xd5aa7e,
-                                "Please place it still before confirming.",
-                                &hal::HalBase::sleepAndShakeWakeup},
-                               {{centered(562, -98, 146, 70), centered(123, -116, 703, 291), 0x637991, 0x435a73},
-                                0x709dce,
-                                "It will automatically wake up in 10 seconds.",
-                                &hal::HalBase::sleepAndRtcWakeup}};
+constexpr Dialog _dialogs[] = {
+    {{centered(562, -319, 146, 70), centered(123, -200, 703, 291), Skeleton::Dialog, 0xb14948, 0x783a39},
+     0xe65a57,
+     "",
+     &hal::HalBase::powerOff},
+    {{centered(562, -245, 146, 70), centered(123, -200, 703, 291), Skeleton::Dialog, 0x6b6d48, 0x54553d},
+     0x979a60,
+     "Touch the screen to wake it up.",
+     &hal::HalBase::sleepAndTouchWakeup},
+    {{centered(562, -172, 146, 70), centered(123, -163, 703, 291), Skeleton::Dialog, 0xb18f6c, 0x896b4d},
+     0xd5aa7e,
+     "Please place it still before confirming.",
+     &hal::HalBase::sleepAndShakeWakeup},
+    {{centered(562, -98, 146, 70), centered(123, -116, 703, 291), Skeleton::Dialog, 0x637991, 0x435a73},
+     0x709dce,
+     "It will automatically wake up in 10 seconds.",
+     &hal::HalBase::sleepAndRtcWakeup}};
 
 class PowerWindow final : public Panel {
 public:
