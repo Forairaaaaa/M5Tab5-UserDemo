@@ -4,9 +4,10 @@ User demo source code of [M5Tab5](https://docs.m5stack.com/en/products/sku/k145)
 
 ## Application layout
 
-The [desktop entry](platforms/desktop/main.cpp) and
+The [desktop entry](platforms/desktop/main.cpp),
+[browser entry](platforms/web/main.cpp) and
 [device entry](platforms/tab5/main/app_main.cpp) prepare the hardware,
-input and renderer. Both drive [App](app/app.h) through the same
+input and renderer. All three drive [App](app/app.h) through the same
 [update loop](app/app.cpp). The app plays the startup sound as the logo
 appears, starts the access point when it settles and opens the home screen
 one second later.
@@ -46,7 +47,7 @@ non-Git directory stop setup without overwriting that directory. Move the
 conflicting checkout aside before retrying if you want a fresh copy.
 
 The demo has one boot sequence and one home screen. MooncakeUI provides
-rendering, hit testing and animation. Both platforms need only the pinned
+rendering, hit testing and animation. All three platforms use the pinned
 `dependencies/mooncake-ui` checkout.
 
 When upgrading a previous checkout, keep your existing SDK. Move any
@@ -54,6 +55,42 @@ conflicting pinned checkout aside and rerun the script. Use a fresh CMake
 build directory and a fresh firmware configuration for each board. Back up
 any custom board settings first. Other old dependency folders can stay in
 place.
+
+## Web Build
+
+From Linux or WSL, use Bash, Git, Python 3, CMake 3.21 or later and Ninja.
+After fetching dependencies, run
+
+```bash
+./platforms/web/build.sh
+python3 -m http.server 8125 --bind 127.0.0.1 --directory build/web/site
+```
+
+Open [Tab5X](http://127.0.0.1:8125/) or [Tab5](http://127.0.0.1:8125/tab5/).
+The app runs locally in the browser. Click, tap or drag on the canvas.
+The preview is silent and uses simulated peripherals. It does not access the
+host camera, microphone or filesystem.
+
+The first build downloads Emscripten 4.0.23 and its Node runtime into
+`.cache/emsdk`. The script keeps its configuration and caches under the
+repository's `.cache/` and only sets environment variables for the build.
+To iterate, leave the server running, rebuild with `./platforms/web/build.sh tab5x`
+or `./platforms/web/build.sh tab5`, then refresh the corresponding page.
+
+The optional [browser smoke test](tests/web/preview.cjs) exercises both
+layouts, including scaled touch input, interrupted transitions and GPIO
+scrolling. With both builds served, run it from the project root in a subshell.
+
+```bash
+(
+  source .cache/emsdk/emsdk_env.sh
+  export npm_config_cache="$PWD/.cache/web/npm" NODE_PATH="$PWD/.cache/web/node_modules"
+  export PLAYWRIGHT_BROWSERS_PATH="$PWD/.cache/web/browsers"
+  npm install --prefix .cache/web --no-save --ignore-scripts playwright-core@1.64.1
+  node .cache/web/node_modules/playwright-core/cli.js install chromium --only-shell
+  node tests/web/preview.cjs
+)
+```
 
 ## Desktop Build
 

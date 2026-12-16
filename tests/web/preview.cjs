@@ -1,0 +1,99 @@
+// Run against the static preview server. See the Web build section of README.md.
+const assert = require("node:assert/strict");
+const { readFileSync } = require("node:fs");
+const { chromium } = require("playwright-core");
+
+const base = process.argv[2] || "http://127.0.0.1:8125/";
+const delay = 850;
+
+async function exercise(browser, board, viewport) {
+  const newer = board === "tab5x";
+  const page = await browser.newPage({ viewport, hasTouch: true });
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  page.on("console", msg => {
+    if (msg.type() === "error") errors.push(msg.text());
+  });
+  await page.goto(new URL(newer ? "./" : "tab5/", base).href);
+  assert.equal(await page.title(), newer ? "M5Tab5X User Demo" : "M5Tab5 User Demo");
+  const canvas = page.locator("canvas");
+  const box = await canvas.boundingBox();
+  assert.ok(box.width > 0 && Math.abs(box.width / box.height - 16 / 9) < 0.01);
+  const xy = (x, y) => [box.x + box.width * x / 1280, box.y + box.height * y / 720];
+  const tap = (x, y) => page.touchscreen.tap(...xy(x, y));
+  const click = (x, y) => page.mouse.click(...xy(x, y));
+  const pixels = (x, y, w = 1, h = 1) => canvas.evaluate((c, rect) => {
+    const bytes = c.getContext("2d").getImageData(...rect).data;
+    return Array.from(bytes);
+  }, [x, y, w, h]);
+
+  // Use static artwork to identify the actual board after the shared boot animation.
+  const bg = readFileSync(`${__dirname}/../../app/assets/images/${board}/launcher_bg.1280x720.rgb565`);
+  const sample = (x, y) => bg.readUInt16LE((y * 1280 + x) * 2);
+  const home = () => page.waitForFunction(([paper, button]) => {
+    const ctx = document.querySelector("canvas").getContext("2d");
+    const pixel = (x, y) => {
+      const [r, g, b] = ctx.getImageData(x, y, 1, 1).data;
+      return (r >> 3) << 11 | (g >> 2) << 5 | (b >> 3);
+    };
+    return pixel(0, 0) === paper && pixel(1200, 12) === button;
+  }, [sample(0, 0), sample(1200, 12)], { timeout: 10000 });
+  await home();
+  const original = await pixels(385, 150, 24, 12);
+
+  // Cancellation must not activate a control or strand the next touch.
+  await page.mouse.move(...xy(331, 173));
+  await page.mouse.down();
+  await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+  await page.mouse.up();
+  await page.waitForTimeout(180);
+  assert.deepEqual(await pixels(385, 150, 24, 12), original);
+
+  await tap(331, 173);
+  await page.waitForTimeout(delay);
+  const ap = await pixels(395, 151);
+  assert.ok(Math.abs(ap[0] - 72) < 5 && Math.abs(ap[1] - 51) < 5 && Math.abs(ap[2] - 51) < 5);
+  const frozen = await pixels(780, 10, 56, 56);
+  await page.waitForTimeout(300);
+  assert.deepEqual(await pixels(780, 10, 56, 56), frozen);
+  await tap(40, 40);
+  await home();
+
+  await click(1062, 132);
+  await page.waitForTimeout(90);
+  await click(40, 40);
+  // Switch to GPIO before the RTC closing spring comes to rest.
+  await click(1053, 245);
+  await page.waitForTimeout(delay);
+  const pin = await pixels(206, 325);
+  assert.ok(pin[1] > 150 && pin[0] < 120, "GPIO output must start low");
+  await tap(250, 325);
+  await page.waitForTimeout(120);
+  const high = await pixels(206, 325);
+  assert.ok(high[0] > 180 && high[1] < 100, "GPIO output must toggle high");
+  const before = await pixels(585, 122, 56, 40);
+  await page.mouse.move(...xy(740, 540));
+  await page.mouse.down();
+  await page.mouse.move(...xy(740, 150), { steps: 6 });
+  await page.mouse.up();
+  await page.waitForTimeout(120);
+  assert.notDeepEqual(await pixels(585, 122, 56, 40), before);
+  await tap(442, 326);
+  await home();
+  assert.deepEqual(errors, []);
+  console.log(board, "passed", viewport);
+  await page.close();
+}
+
+(async () => {
+  const browser = await chromium.launch();
+  try {
+    await exercise(browser, "tab5x", { width: 1060, height: 510 });
+    await exercise(browser, "tab5", { width: 430, height: 800 });
+  } finally {
+    await browser.close();
+  }
+})().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
