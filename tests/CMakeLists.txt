@@ -95,3 +95,21 @@ add_executable(overlay widgets/overlay.cpp)
 target_include_directories(overlay PRIVATE graphics)
 target_link_libraries(overlay PRIVATE desktop_tab5)
 add_test(NAME overlay COMMAND overlay)
+
+# Exercise the device compositor against the same input and RGB565 strip replay as the simulator.
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+set(shadow_table "${CMAKE_CURRENT_BINARY_DIR}/shadow_table.inc")
+set(shadow_script "${root}/tools/bake_shadow.py")
+add_custom_command(OUTPUT "${shadow_table}"
+    COMMAND "${Python3_EXECUTABLE}" "${shadow_script}" "${shadow_table}"
+    DEPENDS "${shadow_script}"
+    VERBATIM)
+add_executable(backdrop_device
+    platform/backdrop.cpp
+    "${root}/platforms/tab5/main/display/backdrop.cpp"
+    "${root}/platforms/tab5/main/display/shadow.cpp"
+    "${shadow_table}")
+target_include_directories(backdrop_device PRIVATE "${CMAKE_CURRENT_BINARY_DIR}" "${root}/platforms/tab5/main" views/panels graphics)
+target_link_libraries(backdrop_device PRIVATE desktop_tab5x)
+add_test(NAME backdrop_device COMMAND backdrop_device)
+set_tests_properties(backdrop_device PROPERTIES ENVIRONMENT "TZ=Asia/Shanghai")

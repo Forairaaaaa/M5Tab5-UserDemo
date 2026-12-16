@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: MIT
  */
 
+#include <display/backdrop.h>
 #include <display/dsi_display.h>
 #include <hal/hal_esp32.h>
 #include <input/device.h>
@@ -30,6 +31,9 @@ extern "C" void app_main(void)
     ESP_ERROR_CHECK(storage ? ESP_OK : ESP_ERR_NO_MEM);
     auto* renderer = new (storage) tab5::Renderer(display, display.surface());
 
+#if TAB5_BOARD_TAB5X
+    tab5::prepare_backdrop();
+#endif
     tab5::App app(*hardware, tab5::input(), *renderer);
     bool backlight_enabled = false;
     while (app.update()) {

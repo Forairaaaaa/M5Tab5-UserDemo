@@ -13,6 +13,11 @@ set(MY_HAL_SRCS
     hal/utils/rx8130/rx8130.cpp
 )
 
+if(NOT CONFIG_ESP32P4_SELECTS_REV_LESS_V3)
+    list(FILTER APP_LAYER_SRCS EXCLUDE REGEX "/graphics/backdrop[.]cpp$")
+    list(APPEND MY_HAL_SRCS display/backdrop.cpp display/shadow.cpp)
+endif()
+
 idf_component_register(
     SRCS "app_main.cpp" ${APP_LAYER_SRCS} ${MY_HAL_SRCS}
     INCLUDE_DIRS "." ../../../app
@@ -32,6 +37,15 @@ if(CONFIG_ESP32P4_SELECTS_REV_LESS_V3)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE TAB5_BOARD_TAB5X=0)
 else()
     tab5_embed_images(${COMPONENT_LIB} ON)
+    set(shadow_table "${CMAKE_CURRENT_BINARY_DIR}/shadow_table.inc")
+    set(shadow_script "${CMAKE_CURRENT_LIST_DIR}/../../../tools/bake_shadow.py")
+    add_custom_command(OUTPUT "${shadow_table}"
+        COMMAND "${PYTHON}" "${shadow_script}" "${shadow_table}"
+        DEPENDS "${shadow_script}"
+        VERBATIM)
+    target_include_directories(${COMPONENT_LIB} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+    set_source_files_properties(display/shadow.cpp PROPERTIES OBJECT_DEPENDS "${shadow_table}")
+    set_source_files_properties(display/backdrop.cpp display/shadow.cpp PROPERTIES COMPILE_OPTIONS "-O3")
     target_compile_definitions(${COMPONENT_LIB} PRIVATE TAB5_BOARD_TAB5X=1)
 endif()
 
