@@ -11,6 +11,7 @@ include(app/sources.cmake)
 include(app/assets/images.cmake)
 add_executable(app_desktop_build
     platforms/desktop/main.cpp
+    platforms/common/simulated_hal.cpp
     platforms/desktop/hal/hal_desktop.cpp
     platforms/desktop/hal/components/hal_audio.cpp
     platforms/desktop/sdl_display.cpp
@@ -22,7 +23,7 @@ target_compile_definitions(app_desktop_build PRIVATE
     PLATFORM_BUILD_DESKTOP
     TAB5_BOARD_TAB5X=$<BOOL:${TAB5_BOARD_TAB5X}>
 )
-target_include_directories(app_desktop_build PRIVATE app)
+target_include_directories(app_desktop_build PRIVATE app platforms)
 target_link_libraries(app_desktop_build PRIVATE
     SDL2::SDL2 Threads::Threads mcui::core mcui::render
 )

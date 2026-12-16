@@ -39,10 +39,11 @@ foreach(board IN ITEMS tab5 tab5x)
     add_library(desktop_${board} STATIC
         ${TAB5_APP_SRCS}
         "${root}/platforms/desktop/sdl_display.cpp")
-    target_include_directories(desktop_${board} PUBLIC "${root}/platforms/desktop")
+    target_include_directories(desktop_${board} PUBLIC "${root}/platforms/desktop" "${root}/platforms")
     target_link_libraries(desktop_${board} PUBLIC assets_${board} mcui::core SDL2::SDL2)
     add_library(services_${board} OBJECT
         ${TAB5_SERVICE_SRCS}
+        "${root}/platforms/common/simulated_hal.cpp"
         "${root}/platforms/desktop/hal/hal_desktop.cpp"
         "${root}/platforms/desktop/hal/components/hal_audio.cpp")
     target_link_libraries(services_${board} PUBLIC desktop_${board})
