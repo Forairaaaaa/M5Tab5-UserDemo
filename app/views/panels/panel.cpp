@@ -63,8 +63,9 @@ void Panel::input(const hal::Input& raw, bool repeat)
         _is_pressed  = true;
         _has_moved   = false;
         onPress(event);
-    } else if (event.kind == hal::Input::Cancel) {
+    } else if (_is_pressed && event.kind == hal::Input::Cancel) {
         _is_pressed = false;
+        onRelease(event);
     } else if (_is_pressed && (event.kind == hal::Input::Move || event.kind == hal::Input::Up)) {
         _has_moved |= std::abs(event.y - _press_start.y) > 6 || std::abs(event.x - _press_start.x) > 6;
         if (_has_moved) {
@@ -73,6 +74,7 @@ void Panel::input(const hal::Input& raw, bool repeat)
         }
         if (event.kind == hal::Input::Up) {
             _is_pressed = false;
+            onRelease(event);
             if (!_has_moved) {
                 onClick(event);
                 _popup.invalidatePreview();

@@ -90,6 +90,10 @@ protected:
     {
     }
 
+    virtual void onRelease(const hal::Input& event)
+    {
+    }
+
     virtual void onClick(const hal::Input& event)
     {
     }

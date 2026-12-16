@@ -41,6 +41,9 @@ public:
     GpioTestWindow(hal::HalBase& devices, Notices& notices, uint32_t now)
         : Panel(devices, notices, {_origin, _panel_bounds[0], Skeleton::Pins}, now, nullptr)
     {
+        for (int g = 0; g < 2; ++g) {
+            _scroll[g].setRange(0, height(g) - list_area(g).height);
+        }
     }
 
     ~GpioTestWindow() override
@@ -50,10 +53,10 @@ public:
 
 private:
     std::array<bool, _gpio_pins.size()> _pin_high{};
-    bool _initialized   = false;
-    int _offsets[2]     = {};
-    int _active_group   = 0;
-    int _initial_offset = 0;
+    bool _initialized = false;
+    ListScroll _scroll[2];
+    int _active_group = 0;
+    bool _braking     = false;
 
     Rect secondaryDestination() const override
     {
@@ -96,6 +99,13 @@ private:
         release();
     }
 
+    bool onUpdate(uint32_t now) override
+    {
+        bool changed = _scroll[0].update(now);
+        changed |= _scroll[1].update(now);
+        return changed;
+    }
+
     Rect row(int i) const
     {
         const int group = i >= 6;
@@ -103,7 +113,7 @@ private:
         const int width = list.width - 2 * _padding;
         const int col   = group ? (width - _gap) / 2 : width;
         const int x     = list.x + _padding + (i >= 6 && i < 15 ? col + _gap : 0);
-        const int y     = list.y + (group ? (i - 6) % 9 : i) * row_height(group) - _offsets[group];
+        const int y     = list.y + (group ? (i - 6) % 9 : i) * row_height(group) - _scroll[group].y();
         return {int16_t(x), int16_t(y), int16_t(col), int16_t(row_height(group))};
     }
 
@@ -114,22 +124,24 @@ private:
 
     void onPress(const hal::Input& event) override
     {
-        _active_group   = inside(_panel_bounds[1], event);
-        _initial_offset = _offsets[_active_group];
+        _active_group = inside(_panel_bounds[1], event);
+        _braking      = inside(list_area(_active_group), event) && _scroll[_active_group].press(event);
     }
 
     void onDrag(const hal::Input& event) override
     {
-        const auto list = list_area(_active_group);
-        if (!inside(list, _press_start)) return;
-        _offsets[_active_group] =
-            std::clamp(_initial_offset + _press_start.y - event.y, 0, height(_active_group) - list.height);
+        _scroll[_active_group].drag(event);
+    }
+
+    void onRelease(const hal::Input& event) override
+    {
+        _scroll[_active_group].release(event);
     }
 
     void onClick(const hal::Input& event) override
     {
         const auto list = list_area(_active_group);
-        if (!inside(list, _press_start) || !inside(list, event)) {
+        if (_braking || !inside(list, _press_start) || !inside(list, event)) {
             return;
         }
         for (int i = _active_group ? 6 : 0; i < (_active_group ? 24 : 6); ++i) {
@@ -162,7 +174,7 @@ private:
         const int id    = 220 + i * 3;
         const bool high = _pin_high[i];
         const auto hit  = button(r);
-        const bool held = pressed(hit.Intersect(list_area(i >= 6)));
+        const bool held = !_braking && pressed(hit.Intersect(list_area(i >= 6)));
         const int y     = hit.y + hit.height / 2;
         const Rect face{hit.x, int16_t(y - 22), hit.width, 44};
         const uint32_t fill = high ? 0xff6066 : 0x363638;
@@ -196,7 +208,7 @@ private:
             if (r.Intersects(list)) ok &= draw_pin(canvas, i, r);
         }
         canvas.PopClip();
-        return ok && scrollbar(canvas, 212 + g, list, height(g), _offsets[g], cardRadius - _bottom);
+        return ok && scrollbar(canvas, 212 + g, list, height(g), _scroll[g].y(), cardRadius - _bottom);
     }
 };
 
