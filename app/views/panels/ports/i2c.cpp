@@ -93,6 +93,7 @@ private:
             return;
         }
         _needs_scan = true;
+        ensureStarted(event.timeMs);
     }
 
     bool onDraw(Canvas& canvas) const override

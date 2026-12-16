@@ -20,7 +20,7 @@ public:
     Panel(hal::HalBase& devices, Notices& notices, PopupStyle style, uint32_t now, const char* title,
           bool closeTone = true);
     virtual ~Panel() = default;
-    virtual void input(const hal::Input& event);
+    void input(const hal::Input& event, bool repeat = false);
     virtual bool update(uint32_t now, std::time_t wallTime);
     virtual bool draw(mcui::render::Canvas& canvas) const;
 
@@ -80,6 +80,7 @@ protected:
     }
 
     virtual bool onDraw(mcui::render::Canvas& canvas) const = 0;
+    void ensureStarted(uint32_t now);
     void close(uint32_t now);
 
     hal::HalBase& _devices;
@@ -94,6 +95,7 @@ private:
     bool _play_close_tone;
     mcui::render::Point _press_offset{};
     std::time_t _wall_time = 0;
+    bool _started          = false;
     bool _is_pressed       = false;
     bool _has_moved        = false;
 };

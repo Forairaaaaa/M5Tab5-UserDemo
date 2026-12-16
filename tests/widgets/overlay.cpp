@@ -121,4 +121,14 @@ int main()
         return 31;
     if (!advance(50) || popup.bounds().width <= normal.source.width || !advance(800) || popup.state() != Popup::Closed)
         return 32;
+
+    // The launcher is still inside the growing card. Retarget without any impulse.
+    if (!popup.open(normal, now) || !advance(40) || !popup.bounds().Contains({340, 170, 1, 1})) return 33;
+    const auto before = popup.motion();
+    if (!popup.intercept({Input::Down, now, 340, 170}, Popup::Hit::Trigger) ||
+        !popup.intercept({Input::Up, now, 340, 170}, Popup::Hit::Trigger))
+        return 34;
+    if (popup.state() != Popup::Closing || popup.motion().value != before.value ||
+        popup.motion().velocity != before.velocity)
+        return 35;
 }

@@ -60,6 +60,7 @@ private:
             state() != Board::MIC_TEST_IDLE) {
             return;
         }
+        ensureStarted(event.timeMs);
         if (_use_headphone) {
             _devices.startHeadphoneMicRecordTest();
         } else {

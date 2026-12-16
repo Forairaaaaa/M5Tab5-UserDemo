@@ -82,5 +82,25 @@ int main(int, char** argv)
         if (!preview()) return 4;
         replay.advance(600);
         if (replay.pixels != home || board.starts) return 5;
+
+        // The expanding body can cover its own launcher on the second press.
+        replay.tap(entry.x, entry.y);
+        replay.advance(39);
+        const auto moving = replay.pixels;
+        replay.event(hal::Input::Down, entry.x + 3, entry.y + 2);
+        replay.advance(0);
+        if (replay.pixels != moving || !preview()) {
+            std::fprintf(stderr, "Jump on second press of %s at 40 ms\n", entry.name);
+            return 6;
+        }
+        replay.advance(30);
+        replay.event(hal::Input::Up, entry.x + 3, entry.y + 2);
+        replay.advance(40);
+        if (!preview()) return 7;
+        replay.advance(800);
+        if (replay.pixels != home || board.starts) {
+            std::fprintf(stderr, "Double tap did not retract %s\n", entry.name);
+            return 8;
+        }
     }
 }

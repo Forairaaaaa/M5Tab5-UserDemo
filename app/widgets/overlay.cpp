@@ -39,15 +39,6 @@ void Popup::resume(mcui::core::SpringState motion, uint32_t now)
     _motion.SetTarget(1000);
 }
 
-void Popup::settle()
-{
-    if (!_style.retainPreview) {
-        invalidatePreview();
-    }
-    _motion.SnapTo(1000);
-    _state = Open;
-}
-
 bool Popup::close(uint32_t now)
 {
     if (!active()) {
@@ -76,7 +67,10 @@ bool Popup::update(uint32_t now)
         }
     } else if (!_motion.active && _capture == None) {
         // Do not start the device while a dismissal is still held down.
-        settle();
+        if (!_style.retainPreview) {
+            invalidatePreview();
+        }
+        _state = Open;
     }
     return true;
 }
@@ -99,30 +93,33 @@ Point Popup::offset(Rect target) const
             int16_t(box.y + box.height / 2 - target.y - target.height / 2)};
 }
 
-Popup::Target Popup::target(const hal::Input& event, bool allowOutside) const
+Popup::Target Popup::target(const hal::Input& event, Hit hit) const
 {
     if (!active()) {
         return None;
+    }
+    // The expanding surface can still cover the tap that launched it.
+    if (_state == Opening && hit == Hit::Trigger) {
+        return Background;
     }
     auto box = bounds();
     if (_style.closeDot && contains({int16_t(box.Right() - 70), int16_t(box.y - 14), 80, 80}, event)) {
         return Dot;
     }
-    return contains(box, event) || allowOutside ? None : Background;
+    return contains(box, event) || hit == Hit::ExtraContent ? None : Background;
 }
 
-bool Popup::intercept(const hal::Input& event, bool allowOutside)
+bool Popup::intercept(const hal::Input& event, Hit hit)
 {
     if (event.kind == hal::Input::Down) {
-        _capture = target(event, allowOutside);
+        _capture = target(event, hit);
         _down    = {event.x, event.y};
     }
     if (_capture == None) {
         return false;
     }
     // A moving edge passing under a stationary finger must not steal its tap.
-    if ((std::abs(event.x - _down.x) > 6 || std::abs(event.y - _down.y) > 6) &&
-        target(event, allowOutside) != _capture) {
+    if ((std::abs(event.x - _down.x) > 6 || std::abs(event.y - _down.y) > 6) && target(event, hit) != _capture) {
         _capture = Consume;
     }
     if (event.kind == hal::Input::Up || event.kind == hal::Input::Cancel) {

@@ -25,6 +25,7 @@ private:
     HomeState _state;
     Notices _notices;
     PanelPtr _panel;
+    mcui::render::Point _activation_point{};
     Control _panel_control       = Control::None;
     Control _pressed_control     = Control::None;
     bool _first_update           = true;

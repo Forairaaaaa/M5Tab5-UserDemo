@@ -107,7 +107,6 @@ private:
 
     void onPress(const hal::Input& event) override
     {
-        _popup.invalidatePreview();
         _drag_start_value = _offset;
         if (_active_menu < 0) {
             for (int i = 0; i < 3; ++i) {

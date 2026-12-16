@@ -108,6 +108,7 @@ private:
             if (!inside(hit, event) || !inside(hit, _press_start)) {
                 continue;
             }
+            ensureStarted(event.timeMs);
             _pin_high[i] = !_pin_high[i];
             audio::play_tone_from_midi(_pin_high[i] ? 87 : 84);
             _devices.gpioSetLevel(_gpio_pins[i], _pin_high[i]);

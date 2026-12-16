@@ -27,6 +27,7 @@ struct PopupStyle {
 class Popup {
 public:
     enum State { Closed, Opening, Open, Closing };
+    enum class Hit { Bounds, ExtraContent, Trigger };
 
     State state() const
     {
@@ -47,7 +48,6 @@ public:
     }
 
     void resume(mcui::core::SpringState motion, uint32_t now);
-    void settle();
     mcui::render::Rect bounds(mcui::render::Rect target = {}) const;
     mcui::render::Point offset(mcui::render::Rect target = {}) const;
     bool draw(mcui::render::Canvas& canvas, uint32_t id, const Snapshot::Paint& content = {},
@@ -58,12 +58,12 @@ public:
         _previews = {};
     }
 
-    bool intercept(const hal::Input& event, bool allowOutside = false);
+    bool intercept(const hal::Input& event, Hit hit = Hit::Bounds);
 
 private:
     enum Target { None, Consume, Dot, Background };
 
-    Target target(const hal::Input& event, bool allowOutside) const;
+    Target target(const hal::Input& event, Hit hit) const;
     Target _capture = None;
     mcui::render::Point _down{};
     PopupStyle _style{};

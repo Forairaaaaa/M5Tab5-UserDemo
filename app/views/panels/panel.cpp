@@ -26,12 +26,25 @@ void Panel::close(uint32_t now)
     }
 }
 
-void Panel::input(const hal::Input& raw)
+void Panel::ensureStarted(uint32_t now)
+{
+    // A visible control may need the device before the spring comes to rest.
+    if (!_started) {
+        _started = true;
+        onOpen(now, _wall_time);
+    }
+}
+
+void Panel::input(const hal::Input& raw, bool repeat)
 {
     if (!_popup.active()) {
         return;
     }
-    if (_popup.intercept(raw, containsExtraArea(raw))) {
+    auto hit = containsExtraArea(raw) ? Popup::Hit::ExtraContent : Popup::Hit::Bounds;
+    if (repeat && _popup.state() == Popup::Opening) {
+        hit = Popup::Hit::Trigger;
+    }
+    if (_popup.intercept(raw, hit)) {
         if (_popup.state() == Popup::Closing) {
             dismiss(raw.timeMs);
         }
@@ -41,10 +54,6 @@ void Panel::input(const hal::Input& raw)
     if (raw.kind == hal::Input::Down) {
         // Pin the whole gesture to the content that was under the finger.
         _press_offset = contentOffset(raw);
-        if (_popup.state() == Popup::Opening) {
-            _popup.settle();
-            onOpen(raw.timeMs, _wall_time);
-        }
     }
     auto event = raw;
     event.x -= _press_offset.x;
@@ -60,11 +69,13 @@ void Panel::input(const hal::Input& raw)
         _has_moved |= std::abs(event.y - _press_start.y) > 6 || std::abs(event.x - _press_start.x) > 6;
         if (_has_moved) {
             onDrag(event);
+            _popup.invalidatePreview();
         }
         if (event.kind == hal::Input::Up) {
             _is_pressed = false;
             if (!_has_moved) {
                 onClick(event);
+                _popup.invalidatePreview();
             }
         }
     }
@@ -73,13 +84,12 @@ void Panel::input(const hal::Input& raw)
 bool Panel::update(uint32_t now, std::time_t wallTime)
 {
     _wall_time   = wallTime;
-    auto before  = _popup.state();
     bool changed = _popup.update(now);
     if (_popup.state() == Popup::Open) {
-        if (before == Popup::Opening) {
-            onOpen(now, wallTime);
-        } else {
+        if (_started) {
             changed |= onUpdate(now);
+        } else {
+            ensureStarted(now);
         }
     }
     return changed;

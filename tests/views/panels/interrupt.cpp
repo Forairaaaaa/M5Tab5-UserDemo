@@ -57,6 +57,17 @@ int main(int, char** argv)
     Replay r(b, argv);
     constexpr int x = TAB5_BOARD_TAB5X ? 42 : 135, y = TAB5_BOARD_TAB5X ? 540 : 589;
     const auto home = r.pixels;
+    r.tap(1062, 132);
+    r.advance(39);
+    const auto rtc = r.pixels;
+    r.event(Input::Down, 1062, 132);
+    r.advance(0);
+    if (r.pixels != rtc) return 9;
+    r.event(Input::Cancel, 1062, 132);
+    r.advance(900);
+    if (r.pixels == home || r.pixels == rtc) return 10;
+    r.dismiss();
+
     r.tap(x, y);
     r.advance(60);
     r.tap(1239, 536);
@@ -79,13 +90,19 @@ int main(int, char** argv)
     r.advance(1000);
     r.tap(1239, 536);
     if (b.ports != 1 || b.releases != 1 || b.scans != 1 || b.dimmed) return 2;
+    // A second tap adjusts brightness while the I2C window is still closing.
+    // Compare above the brightness readout so its feedback cannot mask a missing card.
+    auto visible = [&] { return !std::equal(home.begin(), home.begin() + 1280 * 480, r.pixels.begin()); };
     r.tap(1239, 536);
-    if (b.dimmed != 1 || b.releases != 1) return 3;
+    if (b.dimmed != 1 || b.releases != 1 || !visible()) return 3;
 
     // The RS485 button is still displaced to the right at 210 ms.
     r.tap(1137, 365);
     r.advance(209);
+    const auto moving = r.pixels;
     r.event(Input::Down, 1010, 535);
+    r.advance(0);
+    if (r.pixels != moving) return 8;
     r.advance(25);
     r.event(Input::Up, 1010, 535);
     r.event(Input::Up, 1010, 535);
@@ -97,6 +114,8 @@ int main(int, char** argv)
     // MBUS and Ext.Port1 share a clock but have different origins on this frame.
     r.tap(1023, 146);
     if (b.pins != 24 || b.toggles != 1) return 5;
+    r.advance(900);
+    if (b.pins != 24 || b.toggles != 1) return 13;
     r.tap(10, 10);
     r.advance(50);
     r.tap(1053, 245);
@@ -109,5 +128,16 @@ int main(int, char** argv)
     r.tap(1239, 536);
     r.advance(40);
     r.tap(1239, 536);
-    if (b.dimmed != 2) return 7;
+    if (b.dimmed != 2 || !visible()) return 7;
+    r.advance(900);
+
+    // Reopen before the reversal finishes. Only the final opening can initialize GPIO.
+    r.tap(1053, 245);
+    r.advance(149);
+    r.tap(1053, 245);
+    r.advance(40);
+    if (b.pins != 48 || b.toggles != 1) return 11;
+    r.tap(1053, 245);
+    r.advance(1000);
+    if (b.pins != 72 || b.toggles != 1) return 12;
 }

@@ -20,12 +20,20 @@ HomePresenter::HomePresenter(hal::HalBase& devices) : _devices(devices)
 bool HomePresenter::input(const hal::Input& event)
 {
     const auto hit = _view.hit({event.x, event.y});
-    if (_notices.intercept(event) || _state.wifi.intercept(event, hit == Antenna)) {
+    // Only the original tap area can dismiss through the moving content. In
+    // particular, the MBUS buttons can overlap part of the GPIO launcher.
+    constexpr int tap_slop = 24;
+    const bool repeat =
+        std::abs(event.x - _activation_point.x) <= tap_slop && std::abs(event.y - _activation_point.y) <= tap_slop;
+    const auto wifi_hit = hit == Antenna          ? Popup::Hit::ExtraContent
+                          : hit == Wifi && repeat ? Popup::Hit::Trigger
+                                                  : Popup::Hit::Bounds;
+    if (_notices.intercept(event) || _state.wifi.intercept(event, wifi_hit)) {
         _pressed_control = None;
         return true;
     }
     if (_panel && _panel->popup().active()) {
-        _panel->input(event);
+        _panel->input(event, repeat && hit == _panel_control);
         _pressed_control = None;
         return true;
     }
@@ -44,6 +52,7 @@ bool HomePresenter::input(const hal::Input& event)
             break;
         case hal::Input::Up:
             if (std::exchange(_pressed_control, None) == hit && hit != None) {
+                _activation_point = {event.x, event.y};
                 activate(hit, event.timeMs);
                 return true;
             }
@@ -60,10 +69,6 @@ bool HomePresenter::input(const hal::Input& event)
 void HomePresenter::activate(Control control, uint32_t now)
 {
     const auto motion = _panel && control == _panel_control ? _panel->popup().motion() : mcui::core::SpringState{};
-    _panel.reset();
-    if (_state.wifi.state() == Popup::Closing && control != Wifi && control != Antenna) {
-        _state.wifi = {};
-    }
     switch (control) {
         case Brighter:
         case Dimmer:
@@ -75,8 +80,10 @@ void HomePresenter::activate(Control control, uint32_t now)
         case External5V:
         case Usb5V:
         case Port1:
+            return toggle(control, now);
         case Antenna:
         case Wifi:
+            _panel.reset();
             return toggle(control, now);
         case Rtc:
             _panel = rtcPanel(_devices, _notices, now);
@@ -118,6 +125,9 @@ void HomePresenter::activate(Control control, uint32_t now)
         case None:
         case ControlCount:
             return;
+    }
+    if (_state.wifi.state() == Popup::Closing) {
+        _state.wifi = {};
     }
     _panel_control = control;
     if (motion.active) {

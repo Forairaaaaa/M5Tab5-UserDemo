@@ -72,6 +72,7 @@ private:
         if (!inside(button(), event) || !inside(button(), _press_start)) {
             return;
         }
+        ensureStarted(event.timeMs);
         switch (_devices.getMusicPlayTestState()) {
             case Board::MUSIC_PLAY_IDLE:
             case Board::MUSIC_PLAY_ERROR:
