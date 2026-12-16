@@ -2,82 +2,104 @@
 #include "waveform.h"
 
 namespace tab5 {
+
 namespace {
+
 using namespace mcui::render;
 using Board = hal::HalBase;
-constexpr PopupStyle dual{centered(-154, -318, 75, 75), centered(-215, -217, 670, 171)};
-constexpr PopupStyle headset{centered(-310, 301, 75, 75), centered(-289, 130, 403, 208)};
 
-class Mic final : public Panel {
+constexpr PopupStyle _dual_mic_style{centered(-154, -318, 75, 75), centered(-215, -217, 670, 171)};
+constexpr PopupStyle _headphone_style{centered(-310, 301, 75, 75), centered(-289, 130, 403, 208)};
+
+class MicTestWindow final : public Panel {
 public:
-    Mic(Board& b, Notices& n, uint32_t now, bool hp)
-        : Panel(b, n, hp ? headset : dual, now, nullptr),
-          hp_(hp),
-          button_(hp ? centered(-155, 104, 72, 72) : centered(52, -217, 72, 72))
+    MicTestWindow(Board& devices, Notices& notices, uint32_t now, bool headphone)
+        : Panel(devices, notices, headphone ? _headphone_style : _dual_mic_style, now, nullptr),
+          _use_headphone(headphone),
+          _record_button(headphone ? centered(-155, 104, 72, 72) : centered(52, -217, 72, 72))
     {
     }
 
 private:
-    bool hp_, connected_ = false;
-    Rect button_;
-    uint32_t now_ = 0;
-    Wave first_, right_;
-    std::vector<int16_t> samples_;
-    Board::MicTestState_t state_ = Board::MIC_TEST_IDLE;
+    bool _use_headphone;
+    bool _headphone_connected = false;
+    Rect _record_button;
+    uint32_t _now = 0;
+    Waveform _primary_waveform, _right_waveform;
+    std::vector<int16_t> _samples;
+    Board::MicTestState_t _state = Board::MIC_TEST_IDLE;
+
     Board::MicTestState_t state() const
     {
-        return hp_ ? devices_.getHeadphoneMicRecordTestState() : devices_.getDualMicRecordTestState();
+        return _use_headphone ? _devices.getHeadphoneMicRecordTestState() : _devices.getDualMicRecordTestState();
     }
-    void opened(uint32_t now, std::time_t) override
+
+    void onOpen(uint32_t now, std::time_t) override
     {
-        tick(now);
+        onUpdate(now);
     }
-    bool tick(uint32_t now) override
+
+    bool onUpdate(uint32_t now) override
     {
-        state_ = state();
-        now_   = now;
-        if (hp_) connected_ = devices_.headPhoneDetect();
-        devices_.audioRecord(samples_, 4);
-        first_.append(samples_, hp_ ? 3 : 0);
-        if (!hp_) right_.append(samples_, 2);
+        _state = state();
+        _now   = now;
+        if (_use_headphone) {
+            _headphone_connected = _devices.headPhoneDetect();
+        }
+        _devices.audioRecord(_samples, 4);
+        _primary_waveform.append(_samples, _use_headphone ? 3 : 0);
+        if (!_use_headphone) {
+            _right_waveform.append(_samples, 2);
+        }
         return true;
     }
-    void click(const hal::Input& e) override
+
+    void onClick(const hal::Input& event) override
     {
-        if (!inside(button_, e) || !inside(button_, start_) || state() != Board::MIC_TEST_IDLE) return;
-        if (hp_)
-            devices_.startHeadphoneMicRecordTest();
-        else
-            devices_.startDualMicRecordTest();
-        state_ = state();
+        if (!inside(_record_button, event) || !inside(_record_button, _press_start) ||
+            state() != Board::MIC_TEST_IDLE) {
+            return;
+        }
+        if (_use_headphone) {
+            _devices.startHeadphoneMicRecordTest();
+        } else {
+            _devices.startDualMicRecordTest();
+        }
+        _state = state();
     }
-    bool content(Canvas& c) const override
+
+    bool onDraw(Canvas& canvas) const override
     {
         bool ok;
-        if (hp_) {
-            ok = first_.draw(c, 300, 296, 464);
-            ok &= label(c, 210, 351, 560, connected_ ? "Headphone Connected" : "Headphone Disconnected", Montserrat18,
-                        connected_ ? 0x2fc57b : 0xd04848);
+        if (_use_headphone) {
+            ok = _primary_waveform.draw(canvas, 300, 296, 464);
+            ok &= label(canvas, 210, 351, 560, _headphone_connected ? "Headphone Connected" : "Headphone Disconnected",
+                        Montserrat18, _headphone_connected ? 0x2fc57b : 0xd04848);
         } else {
-            ok = first_.draw(c, 300, 236, 143);
-            ok &= right_.draw(c, 600, 505, 143);
+            ok = _primary_waveform.draw(canvas, 300, 236, 143);
+            ok &= _right_waveform.draw(canvas, 600, 505, 143);
         }
-        bool idle      = state_ == Board::MIC_TEST_IDLE;
-        bool recording = state_ == Board::MIC_TEST_RECORDING;
+        bool idle      = _state == Board::MIC_TEST_IDLE;
+        bool recording = _state == Board::MIC_TEST_RECORDING;
         auto color     = idle ? 0xd04848 : recording ? 0xe17822 : 0x32cc72;
-        const int x = button_.x + 36, y = button_.y + 36;
-        ok &= c.RoundRect(211, button_, 36, Color::FromHex(color), 4, Color::FromHex(0x383838));
-        ok &= label(c, 212, x, y - (idle ? 9 : 0), idle || recording ? "REC" : "PLAY", Montserrat16, 0xf4f3f3);
-        if (idle)
-            ok &= label(c, 213, x, y + 9, "3S", Montserrat16, 0xf4f3f3);
-        else
-            ok &= busyRing(c, 214, x, y, 38, 3, now_, color);
+        const int x    = _record_button.x + 36;
+        const int y    = _record_button.y + 36;
+        ok &= canvas.RoundRect(211, _record_button, 36, Color::FromHex(color), 4, Color::FromHex(0x383838));
+        ok &= label(canvas, 212, x, y - (idle ? 9 : 0), idle || recording ? "REC" : "PLAY", Montserrat16, 0xf4f3f3);
+        if (idle) {
+            ok &= label(canvas, 213, x, y + 9, "3S", Montserrat16, 0xf4f3f3);
+        } else {
+            ok &= draw_busy_ring(canvas, 214, x, y, 38, 3, _now, color);
+        }
         return ok;
     }
 };
+
 }  // namespace
-PanelPtr micPanel(hal::HalBase& b, Notices& n, uint32_t now, bool hp)
+
+PanelPtr micPanel(hal::HalBase& devices, Notices& notices, uint32_t now, bool headphone)
 {
-    return std::make_unique<Mic>(b, n, now, hp);
+    return std::make_unique<MicTestWindow>(devices, notices, now, headphone);
 }
+
 }  // namespace tab5

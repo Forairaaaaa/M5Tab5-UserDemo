@@ -2,109 +2,160 @@
 #include <diagnostics.h>
 
 namespace tab5 {
+
 namespace {
+
 using namespace mcui::render;
-constexpr Rect window = centered(141, 0, 800, 480), preview = centered(141, 0, 760, 440);
-class Camera final : public Panel {
+
+constexpr Rect _window_rect  = centered(141, 0, 800, 480);
+constexpr Rect _preview_rect = centered(141, 0, 760, 440);
+
+class CameraWindow final : public Panel {
 public:
-    Camera(hal::HalBase& b, Notices& n, uint32_t now) : Panel(b, n, {centered(598, 0, 74, 74), window}, now, nullptr)
+    CameraWindow(hal::HalBase& devices, Notices& notices, uint32_t now)
+        : Panel(devices, notices, {centered(598, 0, 74, 74), _window_rect}, now, nullptr)
     {
     }
-    ~Camera() override
+
+    ~CameraWindow() override
     {
         stop();
     }
-    void input(const hal::Input& e) override
+
+    void input(const hal::Input& event) override
     {
-        if (stopping_ || popup_.state() == Popup::Closing) return;
-        if (popup_.state() == Popup::Opening) {
-            if (e.kind == hal::Input::Down) cancel_ = !inside(window, e);
-            if (e.kind == hal::Input::Up && cancel_ && !inside(window, e)) close(e.time_ms);
-            if (e.kind == hal::Input::Up || e.kind == hal::Input::Cancel) cancel_ = false;
+        if (_is_closing || _popup.state() == Popup::Closing) {
             return;
         }
-        if (cancel_) {
-            if (e.kind == hal::Input::Up && !inside(window, e)) requestClose(e.time_ms);
-            if (e.kind == hal::Input::Up || e.kind == hal::Input::Cancel || e.kind == hal::Input::Down) cancel_ = false;
-            if (e.kind != hal::Input::Down) return;
+        if (_popup.state() == Popup::Opening) {
+            if (event.kind == hal::Input::Down) {
+                _pressed_outside = !inside(_window_rect, event);
+            }
+            if (event.kind == hal::Input::Up && _pressed_outside && !inside(_window_rect, event)) {
+                close(event.time_ms);
+            }
+            if (event.kind == hal::Input::Up || event.kind == hal::Input::Cancel) {
+                _pressed_outside = false;
+            }
+            return;
         }
-        Panel::input(e);
+        if (_pressed_outside) {
+            if (event.kind == hal::Input::Up && !inside(_window_rect, event)) {
+                request_close(event.time_ms);
+            }
+            if (event.kind == hal::Input::Up || event.kind == hal::Input::Cancel || event.kind == hal::Input::Down) {
+                _pressed_outside = false;
+            }
+            if (event.kind != hal::Input::Down) {
+                return;
+            }
+        }
+        Panel::input(event);
     }
 
 private:
-    hal::CameraFrame frame_;
-    bool full_ = false, started_ = false, stopped_ = false, stopping_ = false, failed_ = false, cancel_ = false;
-    uint32_t started_at_ = 0;
+    hal::CameraFrame _frame;
+    bool _is_fullscreen   = false;
+    bool _capture_started = false;
+    bool _stop_requested  = false;
+    bool _is_closing      = false;
+    bool _capture_failed  = false;
+    bool _pressed_outside = false;
+    uint32_t _started_at  = 0;
+
     void stop()
     {
-        frame_ = {};
-        if (started_ && !stopped_) devices_.stopCameraCapture();
-        stopped_ = true;
+        _frame = {};
+        if (_capture_started && !_stop_requested) {
+            _devices.stopCameraCapture();
+        }
+        _stop_requested = true;
     }
-    void requestClose(uint32_t now)
+
+    void request_close(uint32_t now)
     {
-        if (!started_) return close(now);
+        if (!_capture_started) {
+            return close(now);
+        }
         stop();
-        stopping_ = true;
+        _is_closing = true;
     }
+
     // Defer shrinking the popup until the camera task has acknowledged stop.
-    bool additionalBody(const hal::Input&) const override
+    bool containsExtraArea(const hal::Input&) const override
     {
         return true;
     }
-    void click(const hal::Input& e) override
+
+    void onClick(const hal::Input& event) override
     {
-        if (frame_ && (full_ || (inside(preview, start_) && inside(preview, e))))
-            full_ = !full_;
-        else if (!inside(window, start_) && !inside(window, e))
-            requestClose(e.time_ms);
+        if (_frame && (_is_fullscreen || (inside(_preview_rect, _press_start) && inside(_preview_rect, event)))) {
+            _is_fullscreen = !_is_fullscreen;
+        } else if (!inside(_window_rect, _press_start) && !inside(_window_rect, event)) {
+            request_close(event.time_ms);
+        }
     }
-    bool tick(uint32_t now) override
+
+    bool onUpdate(uint32_t now) override
     {
-        if (stopping_) {
-            if (devices_.isCameraCapturing()) return false;
+        if (_is_closing) {
+            if (_devices.isCameraCapturing()) {
+                return false;
+            }
             close(now);
             return true;
         }
-        if (failed_) return false;
-        if (!started_) {
-            devices_.startCameraCapture();
-            started_at_ = now;
-            started_    = true;
+        if (_capture_failed) {
+            return false;
         }
-        if (devices_.cameraFailed() || (!devices_.isCameraCapturing() && now - started_at_ >= 1000)) {
+        if (!_capture_started) {
+            _devices.startCameraCapture();
+            _started_at      = now;
+            _capture_started = true;
+        }
+        if (_devices.cameraFailed() || (!_devices.isCameraCapturing() && now - _started_at >= 1000)) {
             APP_LOGE("camera", "Capture unavailable or ended unexpectedly (session %lu)",
-                     static_cast<unsigned long>(frame_.session()));
-            failed_ = true;
-            full_   = false;
+                     static_cast<unsigned long>(_frame.session()));
+            _capture_failed = true;
+            _is_fullscreen  = false;
             stop();
             return true;
         }
-        auto next = devices_.takeCameraFrame();
-        if (!next) return false;
-        frame_ = std::move(next);
+        auto next = _devices.takeCameraFrame();
+        if (!next) {
+            return false;
+        }
+        _frame = std::move(next);
         return true;
     }
-    bool content(Canvas& c) const override
+
+    bool onDraw(Canvas& canvas) const override
     {
-        if (!frame_)
-            return label(c, 210, 781, 336,
-                         stopping_ ? "Closing Camera ..."
-                         : failed_ ? "Camera unavailable"
-                                   : "Opening Camera ...",
+        if (!_frame) {
+            return label(canvas, 210, 781, 336,
+                         _is_closing       ? "Closing Camera ..."
+                         : _capture_failed ? "Camera unavailable"
+                                           : "Opening Camera ...",
                          Montserrat24, 0xfafafa);
+        }
         // The compositor reads synchronously into its own surfaces. The current
         // frame remains borrowed for exposes until replacement or stop.
-        auto source = SurfaceView::FromRgb565(frame_.pixels(), frame_.width, frame_.height, frame_.stride_bytes / 2);
-        if (full_) return c.BlitSurface(211, source, {}, frame_.sequence());
-        constexpr Rect crop{(hal::CameraFrame::width - preview.width) / 2,
-                            (hal::CameraFrame::height - preview.height) / 2, preview.width, preview.height};
-        return c.BlitSubSurface(211, source, crop, {preview.x, preview.y}, frame_.sequence());
+        auto source = SurfaceView::FromRgb565(_frame.pixels(), _frame.width, _frame.height, _frame.stride_bytes / 2);
+        if (_is_fullscreen) {
+            return canvas.BlitSurface(211, source, {}, _frame.sequence());
+        }
+        constexpr Rect crop{(hal::CameraFrame::width - _preview_rect.width) / 2,
+                            (hal::CameraFrame::height - _preview_rect.height) / 2, _preview_rect.width,
+                            _preview_rect.height};
+        return canvas.BlitSubSurface(211, source, crop, {_preview_rect.x, _preview_rect.y}, _frame.sequence());
     }
 };
+
 }  // namespace
-PanelPtr cameraPanel(hal::HalBase& b, Notices& n, uint32_t now)
+
+PanelPtr cameraPanel(hal::HalBase& devices, Notices& notices, uint32_t now)
 {
-    return std::make_unique<Camera>(b, n, now);
+    return std::make_unique<CameraWindow>(devices, notices, now);
 }
+
 }  // namespace tab5

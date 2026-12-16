@@ -5,84 +5,117 @@
 #include <bitset>
 
 namespace tab5 {
+
 namespace {
+
 using namespace mcui::render;
-constexpr Rect external{123, 190, 122, 52}, internal{323, 190, 122, 52}, power{41, 188, 62, 55};
-constexpr Rect source = TAB5_BOARD_TAB5X ? centered(-598, 180, 75, 75) : centered(-505, 229, 75, 75);
-class Scanner final : public Panel {
+
+constexpr Rect _external_button{123, 190, 122, 52};
+constexpr Rect _internal_button{323, 190, 122, 52};
+constexpr Rect _power_button{41, 188, 62, 55};
+constexpr Rect _origin = TAB5_BOARD_TAB5X ? centered(-598, 180, 75, 75) : centered(-505, 229, 75, 75);
+
+class I2cScanWindow final : public Panel {
 public:
-    Scanner(hal::HalBase& b, Notices& n, uint32_t now)
-        : Panel(b, n, {source, centered(-356, -12, 512, 356), 0x1a1a1a}, now, nullptr)
+    I2cScanWindow(hal::HalBase& devices, Notices& notices, uint32_t now)
+        : Panel(devices, notices, {_origin, centered(-356, -12, 512, 356), 0x1a1a1a}, now, nullptr)
     {
-        devices_.initPortAI2c();
+        _devices.initPortAI2c();
     }
-    ~Scanner() override
+
+    ~I2cScanWindow() override
     {
         release();
     }
 
 private:
-    bool active_ = true, internal_ = true, powered_ = false, refresh_ = true;
-    uint32_t last_ = 0;
-    std::bitset<128> present_;
+    bool _port_initialized = true;
+    bool _scan_internal    = true;
+    bool _ext_5v_enabled   = false;
+    bool _needs_scan       = true;
+    uint32_t _last_scan    = 0;
+    std::bitset<128> _detected_addresses;
+
     void release()
     {
-        if (active_) devices_.deinitPortAI2c();
-        active_ = false;
+        if (_port_initialized) {
+            _devices.deinitPortAI2c();
+        }
+        _port_initialized = false;
     }
-    void closing(uint32_t) override
+
+    void onClose(uint32_t) override
     {
         release();
     }
-    void opened(uint32_t now, std::time_t) override
+
+    void onOpen(uint32_t now, std::time_t) override
     {
-        tick(now);
+        onUpdate(now);
     }
-    bool tick(uint32_t now) override
+
+    bool onUpdate(uint32_t now) override
     {
-        bool powered = devices_.getExt5vEnable();
-        if (!internal_ && powered != powered_) refresh_ = true;
-        powered_ = powered;
-        if (!refresh_ && now - last_ < 300) return false;
-        last_    = now;
-        refresh_ = false;
-        present_.reset();
-        if (internal_ || powered_)
-            for (uint8_t address : devices_.i2cScan(internal_)) {
-                if (address < present_.size()) present_[address] = true;
+        bool powered = _devices.getExt5vEnable();
+        if (!_scan_internal && powered != _ext_5v_enabled) {
+            _needs_scan = true;
+        }
+        _ext_5v_enabled = powered;
+        if (!_needs_scan && now - _last_scan < 300) {
+            return false;
+        }
+        _last_scan  = now;
+        _needs_scan = false;
+        _detected_addresses.reset();
+        if (_scan_internal || _ext_5v_enabled) {
+            for (uint8_t address : _devices.i2cScan(_scan_internal)) {
+                if (address < _detected_addresses.size()) {
+                    _detected_addresses[address] = true;
+                }
             }
+        }
         return true;
     }
-    void click(const hal::Input& e) override
+
+    void onClick(const hal::Input& event) override
     {
-        auto hit = [&](Rect box) { return inside(box, start_) && inside(box, e); };
-        if (hit(internal) || hit(external)) {
-            internal_ = hit(internal);
-            audio::play_tone_from_midi(internal_ ? 87 : 84);
-        } else if (!internal_ && hit(power)) {
-            devices_.setExt5vEnable(!devices_.getExt5vEnable());
-            bool on = devices_.getExt5vEnable();
+        auto hit = [&](Rect box) { return inside(box, _press_start) && inside(box, event); };
+        if (hit(_internal_button) || hit(_external_button)) {
+            _scan_internal = hit(_internal_button);
+            audio::play_tone_from_midi(_scan_internal ? 87 : 84);
+        } else if (!_scan_internal && hit(_power_button)) {
+            _devices.setExt5vEnable(!_devices.getExt5vEnable());
+            bool on = _devices.getExt5vEnable();
             audio::play_tone_from_midi(on ? 87 : 84);
-            notices_.show(on ? "EXT 5V enabled" : "EXT 5V disabled", e.time_ms);
-        } else
+            _notices.show(on ? "EXT 5V enabled" : "EXT 5V disabled", event.time_ms);
+        } else {
             return;
-        refresh_ = true;
+        }
+        _needs_scan = true;
     }
-    bool content(Canvas& c) const override
+
+    bool onDraw(Canvas& canvas) const override
     {
-        bool ok =
-            c.BlitSurface(210, internal_ ? assets::internal_i2c_dev_chart : assets::porta_i2c_dev_chart, {34, 181});
-        if (!internal_ && powered_) ok &= c.BlitSurface(211, assets::porta_i2c_ext5v_on, {power.x, power.y});
-        for (int a = 0; a < 128; ++a)
-            if (present_[a])
-                ok &= label(c, 220 + a, 106 + 27 * (a % 16), 306 + 27 * (a / 16), format_address(a), Montserrat16,
-                            0x352b2a);
+        bool ok = canvas.BlitSurface(210, _scan_internal ? assets::internal_i2c_dev_chart : assets::porta_i2c_dev_chart,
+                                     {34, 181});
+        if (!_scan_internal && _ext_5v_enabled) {
+            ok &= canvas.BlitSurface(211, assets::porta_i2c_ext5v_on, {_power_button.x, _power_button.y});
+        }
+        for (int address = 0; address < 128; ++address) {
+            if (_detected_addresses[address]) {
+                ok &= label(canvas, 220 + address, 106 + 27 * (address % 16), 306 + 27 * (address / 16),
+                            format_address(address), Montserrat16, 0x352b2a);
+            }
+        }
         return ok;
     }
 };
+
 }  // namespace
-PanelPtr i2cPanel(hal::HalBase& b, Notices& n, uint32_t now)
+
+PanelPtr i2cPanel(hal::HalBase& devices, Notices& notices, uint32_t now)
 {
-    return std::make_unique<Scanner>(b, n, now);
+    return std::make_unique<I2cScanWindow>(devices, notices, now);
 }
+
 }  // namespace tab5

@@ -3,81 +3,108 @@
 #include <assets/file_icons.h>
 
 namespace tab5 {
+
 namespace {
+
 using namespace mcui::render;
-constexpr Rect list{333, 249, 535, 345};
-constexpr int row = 42;
-class Files final : public Panel {
+
+constexpr Rect _list_area{333, 249, 535, 345};
+constexpr int _row_height = 42;
+
+class SdCardScanWindow final : public Panel {
 public:
-    Files(hal::HalBase& b, Notices& n, uint32_t now)
-        : Panel(b, n, {centered(-46, 300, 75, 75), centered(-40, 43, 566, 411)}, now, "SD-Card File Scan")
+    SdCardScanWindow(hal::HalBase& devices, Notices& notices, uint32_t now)
+        : Panel(devices, notices, {centered(-46, 300, 75, 75), centered(-40, 43, 566, 411)}, now, "SD-Card File Scan")
     {
     }
 
 private:
-    enum { Scanning, Missing, Loaded } state_ = Scanning;
-    std::vector<hal::HalBase::FileEntry_t> files_;
-    int x_ = 0, y_ = 0, initial_x_ = 0, initial_y_ = 0, max_x_ = 0;
+    enum { Scanning, Missing, Loaded } _state = Scanning;
+
+    std::vector<hal::HalBase::FileEntry_t> _files;
+    int _scroll_x     = 0;
+    int _scroll_y     = 0;
+    int _initial_x    = 0;
+    int _initial_y    = 0;
+    int _max_scroll_x = 0;
+
     int height() const
     {
-        return files_.size() * row + 12;
+        return _files.size() * _row_height + 12;
     }
-    bool tick(uint32_t) override
+
+    bool onUpdate(uint32_t) override
     {
-        if (state_ != Scanning) return false;
-        if (!devices_.mountSdCard()) {
-            state_ = Missing;
+        if (_state != Scanning) {
+            return false;
+        }
+        if (!_devices.mountSdCard()) {
+            _state = Missing;
             return true;
         }
-        files_ = devices_.scanSdCard("/");
-        devices_.unmountSdCard();
-        state_ = Loaded;
-        for (const auto& file : files_) {
-            const int w = Montserrat24.MeasureText(file.name.data(), file.name.size()).width;
-            max_x_      = std::max(max_x_, w - 454);
+        _files = _devices.scanSdCard("/");
+        _devices.unmountSdCard();
+        _state = Loaded;
+        for (const auto& file : _files) {
+            const int text_width = Montserrat24.MeasureText(file.name.data(), file.name.size()).width;
+            _max_scroll_x        = std::max(_max_scroll_x, text_width - 454);
         }
         return true;
     }
-    void press(const hal::Input&) override
+
+    void onPress(const hal::Input&) override
     {
-        initial_x_ = x_;
-        initial_y_ = y_;
+        _initial_x = _scroll_x;
+        _initial_y = _scroll_y;
     }
-    void drag(const hal::Input& e) override
+
+    void onDrag(const hal::Input& event) override
     {
-        if (!inside(list, start_)) return;
-        x_ = std::clamp(initial_x_ + start_.x - e.x, 0, max_x_);
-        y_ = std::clamp(initial_y_ + start_.y - e.y, 0, std::max(0, height() - list.height));
+        if (!inside(_list_area, _press_start)) {
+            return;
+        }
+        _scroll_x = std::clamp(_initial_x + _press_start.x - event.x, 0, _max_scroll_x);
+        _scroll_y = std::clamp(_initial_y + _press_start.y - event.y, 0, std::max(0, height() - _list_area.height));
     }
-    bool content(Canvas& c) const override
+
+    bool onDraw(Canvas& canvas) const override
     {
-        bool ok = c.RoundRect(210, list, 10, Color::FromHex(0x393939));
-        if (state_ == Missing)
-            return ok && label(c, 211, 600, 349, "SD Card not mounted.", Montserrat24, 0xfd4444) &&
-                   label(c, 212, 600, 409, "Please insert SD Card and reboot.", Montserrat24, 0xfd4444);
-        if (files_.empty())
-            return ok &&
-                   label(c, 211, 600, 379, state_ == Scanning ? "Scanning SD Card ..." : "No files found on SD Card.",
-                         Montserrat24, 0xfafafa);
-        if (!c.PushClip({341, 255, 513, 333})) return false;
+        bool ok = canvas.RoundRect(210, _list_area, 10, Color::FromHex(0x393939));
+        if (_state == Missing) {
+            return ok && label(canvas, 211, 600, 349, "SD Card not mounted.", Montserrat24, 0xfd4444) &&
+                   label(canvas, 212, 600, 409, "Please insert SD Card and reboot.", Montserrat24, 0xfd4444);
+        }
+        if (_files.empty()) {
+            return ok && label(canvas, 211, 600, 379,
+                               _state == Scanning ? "Scanning SD Card ..." : "No files found on SD Card.", Montserrat24,
+                               0xfafafa);
+        }
+        if (!canvas.PushClip({341, 255, 513, 333})) {
+            return false;
+        }
         // Only emit visible rows. A horizontal drag reveals the end of a long name.
         int id = 220;
-        for (int i = y_ / row; i < int(files_.size()); ++i) {
-            const int top = 261 + i * row - y_;
-            if (top >= list.Bottom()) break;
-            const auto& entry = files_[i];
+        for (int i = _scroll_y / _row_height; i < int(_files.size()); ++i) {
+            const int top = 261 + i * _row_height - _scroll_y;
+            if (top >= _list_area.Bottom()) {
+                break;
+            }
+            const auto& entry = _files[i];
             auto color        = entry.isDir ? theme::folder : theme::file;
-            ok &= c.AlphaMask(id++, {int16_t(357 - x_), int16_t(top + 2)},
-                              entry.isDir ? assets::folder_icon : assets::file_icon, color);
-            ok &= c.Text(id++, {int16_t(393 - x_), int16_t(top)}, entry.name.c_str(), Montserrat24, color);
+            ok &= canvas.AlphaMask(id++, {int16_t(357 - _scroll_x), int16_t(top + 2)},
+                                   entry.isDir ? assets::folder_icon : assets::file_icon, color);
+            ok &= canvas.Text(id++, {int16_t(393 - _scroll_x), int16_t(top)}, entry.name.c_str(), Montserrat24, color);
         }
-        c.PopClip();
-        return ok && scrollbar(c, 250, list, height(), y_);
+        canvas.PopClip();
+        return ok && scrollbar(canvas, 250, _list_area, height(), _scroll_y);
     }
 };
+
 }  // namespace
-PanelPtr sdPanel(hal::HalBase& b, Notices& n, uint32_t now)
+
+PanelPtr sdPanel(hal::HalBase& devices, Notices& notices, uint32_t now)
 {
-    return std::make_unique<Files>(b, n, now);
+    return std::make_unique<SdCardScanWindow>(devices, notices, now);
 }
+
 }  // namespace tab5

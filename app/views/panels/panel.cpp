@@ -2,69 +2,92 @@
 #include <audio/tones.h>
 
 namespace tab5 {
+
 Panel::Panel(hal::HalBase& devices, Notices& notices, PopupStyle style, uint32_t now, const char* title, bool closeTone)
-    : devices_(devices), notices_(notices), title_(title), close_tone_(closeTone)
+    : _devices(devices), _notices(notices), _title(title), _play_close_tone(closeTone)
 {
-    popup_.open(style, now);
+    _popup.open(style, now);
     audio::play_next_tone_progression();
 }
 
 void Panel::dismiss(uint32_t now)
 {
-    pressed_ = false;
-    closing(now);
-    if (close_tone_) audio::play_next_tone_progression();
+    _is_pressed = false;
+    onClose(now);
+    if (_play_close_tone) {
+        audio::play_next_tone_progression();
+    }
 }
 
 void Panel::close(uint32_t now)
 {
-    if (popup_.close(now)) dismiss(now);
+    if (_popup.close(now)) {
+        dismiss(now);
+    }
 }
 
 void Panel::input(const hal::Input& event)
 {
-    auto before = popup_.state();
-    if (popup_.intercept(event, additionalBody(event))) {
-        if (before == Popup::Open && popup_.state() == Popup::Closing) dismiss(event.time_ms);
+    auto before = _popup.state();
+    if (_popup.intercept(event, containsExtraArea(event))) {
+        if (before == Popup::Open && _popup.state() == Popup::Closing) {
+            dismiss(event.time_ms);
+        }
         return;
     }
-    if (before != Popup::Open) return;
+
+    if (before != Popup::Open) {
+        return;
+    }
+
     if (event.kind == hal::Input::Down) {
-        start_   = event;
-        pressed_ = true;
-        moved_   = false;
-        press(event);
+        _press_start = event;
+        _is_pressed  = true;
+        _has_moved   = false;
+        onPress(event);
     } else if (event.kind == hal::Input::Cancel) {
-        pressed_ = false;
-    } else if (pressed_ && (event.kind == hal::Input::Move || event.kind == hal::Input::Up)) {
-        moved_ |= std::abs(event.y - start_.y) > 6 || std::abs(event.x - start_.x) > 6;
-        if (moved_) drag(event);
+        _is_pressed = false;
+    } else if (_is_pressed && (event.kind == hal::Input::Move || event.kind == hal::Input::Up)) {
+        _has_moved |= std::abs(event.y - _press_start.y) > 6 || std::abs(event.x - _press_start.x) > 6;
+        if (_has_moved) {
+            onDrag(event);
+        }
         if (event.kind == hal::Input::Up) {
-            pressed_ = false;
-            if (!moved_) click(event);
+            _is_pressed = false;
+            if (!_has_moved) {
+                onClick(event);
+            }
         }
     }
 }
 
-bool Panel::update(uint32_t now, std::time_t wall)
+bool Panel::update(uint32_t now, std::time_t wallTime)
 {
-    auto before  = popup_.state();
-    bool changed = popup_.update(now);
-    if (popup_.state() == Popup::Open) {
-        if (before == Popup::Opening)
-            opened(now, wall);
-        else
-            changed |= tick(now);
+    auto before  = _popup.state();
+    bool changed = _popup.update(now);
+    if (_popup.state() == Popup::Open) {
+        if (before == Popup::Opening) {
+            onOpen(now, wallTime);
+        } else {
+            changed |= onUpdate(now);
+        }
     }
     return changed;
 }
 
-bool Panel::draw(mcui::render::Canvas& c) const
+bool Panel::draw(mcui::render::Canvas& canvas) const
 {
-    if (!popup_.draw(c, 200)) return false;
-    if (popup_.state() != Popup::Open) return true;
-    auto box = popup_.bounds();
-    if (title_ && !label(c, 202, box.x + box.width / 2, box.y + 26, title_, Montserrat18, 0xd8d8d8)) return false;
-    return content(c);
+    if (!_popup.draw(canvas, 200)) {
+        return false;
+    }
+    if (_popup.state() != Popup::Open) {
+        return true;
+    }
+    auto box = _popup.bounds();
+    if (_title && !label(canvas, 202, box.x + box.width / 2, box.y + 26, _title, Montserrat18, 0xd8d8d8)) {
+        return false;
+    }
+    return onDraw(canvas);
 }
+
 }  // namespace tab5
