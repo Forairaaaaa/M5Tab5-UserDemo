@@ -82,7 +82,7 @@ set_tests_properties(camera PROPERTIES TIMEOUT 15)
 
 add_executable(scanout platform/scanout.cpp)
 target_include_directories(scanout PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${root}/platforms/tab5/main")
-target_link_libraries(scanout PRIVATE assets_tab5)
+target_link_libraries(scanout PRIVATE assets_tab5x)
 add_test(NAME scanout COMMAND scanout)
 
 add_executable(pointer platform/pointer.cpp)

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "damage.h"
+#include "occlusion.h"
 #include <array>
 #include <cstring>
 
@@ -160,9 +161,15 @@ protected:
     }
 
 private:
+#if TAB5_BOARD_TAB5X
+    Occlusion _occlusion;
+#endif
     render::SoftwareRasterizer _software;
     render::RenderStatus PrepareFrame(const render::DisplayList& list, const render::Rect& viewport) override
     {
+#if TAB5_BOARD_TAB5X
+        _occlusion.prepare(list);
+#endif
         return _software.PrepareFrame(list, viewport);
     }
 
@@ -182,7 +189,12 @@ private:
     void Draw(const render::Surface& dst, const render::Point& origin, const render::Rect& clip,
               const render::DrawCmd& cmd, const render::IMaskSpanProvider* mask) override
     {
-        if (_frame_ok) _software.Draw(dst, origin, clip, cmd, mask);
+        if (!_frame_ok) return;
+#if TAB5_BOARD_TAB5X
+        _occlusion.draw(cmd, clip, [&](render::Rect part) { _software.Draw(dst, origin, part, cmd, mask); });
+#else
+        _software.Draw(dst, origin, clip, cmd, mask);
+#endif
     }
 
     bool finish_flip()

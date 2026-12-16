@@ -1,5 +1,6 @@
 #include <display/scanout.h>
 #include "panel/main/pattern.h"
+#include "graphics/screen.h"
 #include <algorithm>
 #include <memory>
 #include <vector>
@@ -81,12 +82,51 @@ static bool matches(const Panel& panel, const Pixels& image)
     return true;
 }
 
+// Compare the device's two reusable 16-row surfaces to a fresh full frame.
+// The preview moves inside a rounded border and can cover the artwork,
+// partially transparent controls and the border itself.
+static bool overlays(const Pixels& image)
+{
+    TestScreen reference;
+    Panel panel;
+    const auto strip = [&](int slot) {
+        return Surface::FromBytes(panel.staging[slot].data(), 1280, tab5::Damage::tile, 2560, PixelFormat::kRgb565);
+    };
+    auto renderer = std::make_unique<tab5::Renderer>(panel, strip(0), strip(1));
+    for (int x : {65, 212, 229, 400, 229, 212, 65, 0}) {
+        auto draw = [&](Canvas& canvas) {
+            if (!canvas.BlitSurface(1, SurfaceView::FromRgb565(image.data(), 1280, 720, 1280), {})) return false;
+            if (!x) return true;
+            if (!canvas.RoundRect(2, {208, 190, 145, 90}, 16, Color::FromHex(0x559922))) return false;
+            const Rect card{int16_t(x - 40), 116, 508, 318};
+            const uint8_t alpha = x == 65 ? 125 : 255;
+            auto fill           = Color::FromHex(0x543210);
+            fill.a              = alpha;
+            if (!canvas.RoundRect(3, card, 24, fill, 1, Color::FromHex(0x444444))) return false;
+            if (x != 400) {
+                const auto preview = SurfaceView::FromRgb565(image.data(), 500, 304, 1280);
+                if (!canvas.PushClip({int16_t(x - 32), 124, 492, 302}) ||
+                    !canvas.BlitTransform(4, preview, Matrix2D::Translate(x - 35, 123), SampleMode::kNearest, 1,
+                                          BlendMode::kSrcOver, alpha) ||
+                    !canvas.PopClip())
+                    return false;
+            }
+            return canvas.RoundRect(5, {int16_t(x + 72), 145, 23, 23}, 11, Color::FromHex(0xbbee22));
+        };
+        reference.renderer->invalidate();
+        if (!reference.renderer->frame(draw) || !renderer->frame(draw) || !matches(panel, reference.pixels))
+            return false;
+    }
+    return true;
+}
+
 int main()
 {
     Pixels image(tab5::framePixels);
     for (int y = 0; y < 720; ++y) {
         for (int x = 0; x < 1280; ++x) image[y * 1280 + x] = (y << 6) | (x & 63);
     }
+    if (!overlays(image)) return 23;
     image.front()     = 0xf800;
     image[1279]       = 0x07e0;
     image[719 * 1280] = 0x001f;
