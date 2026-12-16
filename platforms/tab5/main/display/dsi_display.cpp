@@ -59,7 +59,7 @@ esp_err_t DsiDisplay::open(esp_lcd_panel_handle_t panel, bool direct)
         return registered;
     }
     _panel         = panel;
-    const auto ppa = enable_ppa(front, back);
+    const auto ppa = enable_ppa(front, back, direct);
     if (ppa != ESP_OK) {
         ESP_LOGW(_tag, "PPA unavailable (%s), using CPU rotation", esp_err_to_name(ppa));
         release_ppa();
@@ -75,11 +75,11 @@ esp_err_t DsiDisplay::open(esp_lcd_panel_handle_t panel, bool direct)
 render::Surface DsiDisplay::surface(unsigned slot) const
 {
     if (slot >= _staging.size() || (_raster && slot)) return {};
-    return render::Surface::FromBytes(_raster ? _raster : _staging[slot], screen.width, stripRows, screen.width * 2,
+    return render::Surface::FromBytes(_raster ? _raster : _staging[slot], screen.width, _rows, screen.width * 2,
                                       render::PixelFormat::kRgb565);
 }
 
-esp_err_t DsiDisplay::enable_ppa(const void* front, const void* back)
+esp_err_t DsiDisplay::enable_ppa(const void* front, const void* back, bool direct)
 {
     size_t alignment  = 0;
     const auto result = esp_cache_get_alignment(_dma_caps, &alignment);
@@ -91,12 +91,32 @@ esp_err_t DsiDisplay::enable_ppa(const void* front, const void* back)
         return ESP_ERR_INVALID_SIZE;
     }
 
-    for (size_t i = 0; i < _staging.size(); ++i) {
-        _staging[i] = static_cast<uint16_t*>(heap_caps_aligned_alloc(alignment, _strip_bytes, _dma_caps));
-        _done[i]    = xSemaphoreCreateBinary();
-        if (!_staging[i] || !_done[i]) {
-            return ESP_ERR_NO_MEM;
+    // Two 16-row strips cost 80 KiB. Leave internal memory for Wi-Fi and
+    // audio, and keep both buffers in PSRAM if either allocation fails.
+    auto reserve = [&](int rows, uint32_t caps) {
+        for (auto& strip : _staging) {
+            strip = static_cast<uint16_t*>(heap_caps_aligned_alloc(alignment, rows * screen.width * 2, caps));
+            if (!strip) {
+                for (auto& allocated : _staging) {
+                    heap_caps_free(allocated);
+                    allocated = nullptr;
+                }
+                return false;
+            }
         }
+        _rows = rows;
+        return true;
+    };
+    constexpr int fastRows        = Damage::tile;
+    constexpr size_t reserveBytes = 128 * 1024;
+    constexpr size_t stagingBytes = 2 * fastRows * screen.width * sizeof(uint16_t);
+    const bool internal =
+        direct && heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) >= reserveBytes + stagingBytes &&
+        reserve(fastRows, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+    if (!internal && !reserve(stripRows, _dma_caps)) return ESP_ERR_NO_MEM;
+    for (auto& done : _done) {
+        done = xSemaphoreCreateBinary();
+        if (!done) return ESP_ERR_NO_MEM;
     }
     ppa_client_config_t config{};
     config.oper_type             = PPA_OPERATION_SRM;

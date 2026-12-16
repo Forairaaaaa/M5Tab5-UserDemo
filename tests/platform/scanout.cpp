@@ -111,7 +111,7 @@ int main()
     // completion must leave both strips intact across retries.
     Panel direct;
     auto transfer = [&](int slot) {
-        return Surface::FromBytes(direct.staging[slot].data(), 1280, tab5::stripRows, 2560, PixelFormat::kRgb565);
+        return Surface::FromBytes(direct.staging[slot].data(), 1280, tab5::Damage::tile, 2560, PixelFormat::kRgb565);
     };
     renderer       = std::make_unique<tab5::Renderer>(direct, transfer(0), transfer(1));
     direct.stalled = 0;
@@ -121,7 +121,8 @@ int main()
     image[60] ^= 0xffff;
     if (renderer->frame(draw) || direct.staging[0] != first || direct.staging[1] != second || direct.bad) return 20;
     direct.stalled = -1;
-    if (!renderer->frame(draw) || !matches(direct, image)) return 21;
+    if (!renderer->frame(draw) || !matches(direct, image) || direct.submissions != 2 + 720 / tab5::Damage::tile)
+        return 21;
     direct.reject = direct.submissions + 2;
     image[100] ^= 0xff;
     renderer->invalidate();

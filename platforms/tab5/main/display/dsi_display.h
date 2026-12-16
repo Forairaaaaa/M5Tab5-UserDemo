@@ -15,7 +15,7 @@ public:
     render::Surface surface(unsigned slot = 0) const;
 
 private:
-    esp_err_t enable_ppa(const void* front, const void* back);
+    esp_err_t enable_ppa(const void* front, const void* back, bool direct);
     void release_ppa();
     bool start(int slot, const uint16_t* pixels, render::Rect target) override;
     bool wait(int slot) override;
@@ -24,6 +24,7 @@ private:
 
     esp_lcd_panel_handle_t _panel = nullptr;
     SemaphoreHandle_t _scanned    = nullptr;
+    int16_t _rows                 = stripRows;
     uint16_t* _raster             = nullptr;
     ppa_client_handle_t _client   = nullptr;
     std::array<SemaphoreHandle_t, 2> _done{};
