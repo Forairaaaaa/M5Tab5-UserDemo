@@ -10,9 +10,10 @@ namespace tab5 {
 namespace {
 using namespace mcui::render;
 
-constexpr int _shift     = 9;
-constexpr int _stride    = screen.width;
-constexpr int _overshoot = 6;
+constexpr int _shift       = 9;
+constexpr int _stride      = screen.width;
+constexpr int _overshoot   = 6;
+constexpr int _motionReach = 36;
 // Fold the dark shadow into both interpolation weights. At small sigmas
 // the sampled Gaussian is almost a delta, so interpolate by center weight.
 struct Blend {
@@ -170,7 +171,7 @@ void CardShadow::add(Rect box, bool opaque)
         if (!r.Empty()) _bands[_count++] = r;
     };
     const bool full  = _quality == std::size(blends);
-    const int extent = full ? reach : 36;
+    const int extent = full ? reach : _motionReach;
     const int left   = box.x - extent;
     const int top    = box.y - extent + _shift;
     const int width  = box.width + 2 * extent;
@@ -192,12 +193,69 @@ void CardShadow::add(Rect box, bool opaque)
     }
 }
 
-bool CardShadow::draw(Canvas& canvas, Gaussian& blur, uint16_t* pixels, float depth, Focus focus, float quality)
+void CardShadow::Rest::bake(Gaussian& blur, const std::atomic<bool>& cancel)
+{
+    if (focus.primary.Empty()) return;
+    CardShadow layout;
+    layout._quality = std::size(blends);
+    layout.add(focus.primary, true);
+    layout.add(focus.secondary, true);
+    count = layout._count;
+    area  = 0;
+    for (size_t i = 0; i < count; ++i) {
+        bands[i] = layout._bands[i];
+        area += bands[i].Area();
+    }
+    if (!area) return;
+    std::unique_ptr<uint16_t[]> out(new (std::nothrow) uint16_t[2 * area]);
+    if (!out) return;
+    int pos = 0;
+    for (size_t i = 0; i < count; ++i) {
+        const auto r = bands[i];
+        for (int y = r.y; y < r.Bottom(); ++y) {
+            if (cancel.load()) return;
+            blur.refresh({r.x, int16_t(y), r.width, 1});
+            for (int x = r.x; x < r.Right(); ++x) {
+                const unsigned amount = mask(focus, x, y - _shift);
+                const int index       = y * _stride + x;
+                out[pos]              = filter(blends[3], blur.planes(), index, amount, x, y);
+                out[area + pos]       = filter(blends[7], blur.planes(), index, amount, x, y);
+                ++pos;
+            }
+        }
+    }
+    pixels = std::move(out);
+}
+
+bool CardShadow::Rest::draw(Canvas& canvas, bool full) const
+{
+    const auto* start = pixels.get() + (full ? area : 0);
+    for (size_t i = 0; i < count; ++i) {
+        const Rect r   = bands[i];
+        const auto src = SurfaceView::FromRgb565(start, r.width, r.height, r.width);
+        if (!canvas.BlitSurface(32 + i, src, {r.x, r.y})) return false;
+        start += r.Area();
+    }
+    return true;
+}
+
+bool CardShadow::draw(Canvas& canvas, Gaussian& blur, uint16_t* pixels, float depth, Focus focus, float quality,
+                      const Rest* rest)
 {
     // Anchor only the shadow. The card and its hit area follow the original spring.
-    if (quality == 1 && !focus.closing && focus.opaque && focus.progress >= 0.99f && depth >= 0.99f &&
-        nearDestination(focus.primary, focus.destination) &&
-        nearDestination(focus.secondary, focus.secondaryDestination)) {
+    const bool atTarget = !focus.closing && focus.opaque && focus.progress >= 0.99f && depth >= 0.99f &&
+                          nearDestination(focus.primary, focus.destination) &&
+                          nearDestination(focus.secondary, focus.secondaryDestination);
+    if (rest && rest->pixels && same(focus.destination, rest->focus.primary) &&
+        same(focus.secondaryDestination, rest->focus.secondary)) {
+        if (quality > 0 && atTarget) {
+            _last     = rest->focus;
+            _strength = -1;
+            return rest->draw(canvas, quality >= 0.875f);
+        }
+        quality = 0;
+    }
+    if (quality == 1 && atTarget) {
         focus.primary   = focus.destination;
         focus.secondary = focus.secondaryDestination;
         depth = focus.progress = 1;
@@ -214,10 +272,15 @@ bool CardShadow::draw(Canvas& canvas, Gaussian& blur, uint16_t* pixels, float de
         _last     = focus;
         _count    = 0;
         ++_version;
-        if (current) {
-            add(focus.primary, focus.opaque);
-            add(focus.secondary, focus.opaque);
-        }
+        if (current) add(focus.primary, focus.opaque);
+#ifdef ESP_PLATFORM
+        const size_t primaryBands = _count;
+        // Overlapping masks must use the stronger coverage at each pixel.
+        const bool separate = focus.secondary.Empty() ||
+                              focus.primary.Right() + 2 * _motionReach <= focus.secondary.x ||
+                              focus.secondary.Right() + 2 * _motionReach <= focus.primary.x;
+#endif
+        if (current) add(focus.secondary, focus.opaque);
         if (prior) {
             add(_outgoing.primary, false);
             add(_outgoing.secondary, false);
@@ -225,8 +288,8 @@ bool CardShadow::draw(Canvas& canvas, Gaussian& blur, uint16_t* pixels, float de
         for (size_t i = 0; i < _count; ++i) {
             auto& r = _bands[i];
 #ifdef ESP_PLATFORM
-            if (!detail && !prior && focus.secondary.Empty() && _client &&
-                stamp(blur.planes()[0], pixels, focus.primary, r, current))
+            if (!detail && !prior && separate && _client &&
+                stamp(blur.planes()[0], pixels, i < primaryBands ? focus.primary : focus.secondary, r, current))
                 continue;
 #endif
             if (detail < int(std::size(blends))) {

@@ -4,16 +4,29 @@
 #include <graphics/backdrop.h>
 #include <graphics/renderer.h>
 #include <array>
+#include <atomic>
 
 namespace tab5 {
 
 // The same RGB565 storage backs the clipped bands of both GPIO cards.
 class CardShadow {
 public:
+    // Only the narrow perimeter is stored. The two images share bounds
+    // and are published together when the worker finishes both.
+    struct Rest {
+        Backdrop::Focus focus{};
+        std::unique_ptr<uint16_t[]> pixels;
+        std::array<render::Rect, 16> bands{};
+        size_t count = 0;
+        int area     = 0;
+        void bake(Gaussian& blur, const std::atomic<bool>& cancel);
+        bool draw(render::Canvas& canvas, bool full) const;
+    };
+
     static void prepare();
     void switchCard();
     bool draw(render::Canvas& canvas, Gaussian& blur, uint16_t* pixels, float depth, Backdrop::Focus focus,
-              float quality);
+              float quality, const Rest* rest);
 
 private:
     using Focus = Backdrop::Focus;

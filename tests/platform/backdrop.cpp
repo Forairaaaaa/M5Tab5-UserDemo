@@ -97,6 +97,13 @@ int main(int, char** argv)
     tab5::prepare_backdrop();
     layer = {};
     if (!draw(1, box) || display.pixels != restored || !draw(1)) return 9;
+    // The worker stores only the perimeter. Folding it back over the
+    // frozen home must match the on-demand convolution exactly.
+    layer = {};
+    if (!draw(1, box, {}, 1, 0, false, box) || display.pixels != restored) return 30;
+    if (!draw(1, box, {}, 1, 0, false, box) || display.renderer->stats().dirty_pixels) return 31;
+    layer = {};
+    if (!draw(1)) return 32;
     auto clear = display.pixels;
     const Rect left{180, 220, 360, 180}, right{720, 160, 400, 320};
     if (!draw(1, left, right)) return 10;

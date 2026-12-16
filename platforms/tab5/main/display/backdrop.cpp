@@ -52,31 +52,39 @@ struct Artwork {
     Regions previous{};
     std::unique_ptr<Gaussian> blur;
     std::atomic<bool> ready{false};
-#ifdef ESP_PLATFORM
-    // The worker only reads the frozen home. The fast shadow reads that
-    // same plane and leaves the other planes to the worker until publication.
+    CardShadow::Rest rest;
+    // The worker reads the frozen home while the UI uses its sharp plane.
+    // Neither the Gaussian planes nor the baked bands are read until publication.
     std::atomic<bool> busy{false}, cancel{false};
 
-    void wait()
+    void stop()
     {
+        cancel.store(true);
+#ifdef ESP_PLATFORM
         while (busy.load()) vTaskDelay(1);
+#endif
     }
 
-    void prefetch()
+    void prefetch(Backdrop::Focus focus)
     {
+        stop();
+        rest = {};
+        if (focus.destination.Empty()) return;
+        rest.focus = {focus.destination, focus.secondaryDestination, focus.radius, 1, true};
         cancel.store(false);
+#ifdef ESP_PLATFORM
         busy.store(true);
         auto job = [](void* arg) {
             auto& art = *static_cast<Artwork*>(arg);
-            for (int y = 0; y < _height && !art.cancel.load(); y += 16) {
-                art.blur->refresh({0, int16_t(y), _width, 16});
-            }
+            art.rest.bake(*art.blur, art.cancel);
             art.busy.store(false);
             vTaskDelete(nullptr);
         };
         if (xTaskCreatePinnedToCore(job, "blur", 4096, this, 1, nullptr, 1) != pdPASS) busy.store(false);
-    }
+#else
+        rest.bake(*blur, cancel);
 #endif
+    }
 
     void prepare()
     {
@@ -121,10 +129,7 @@ struct Artwork {
             if (cmd.id < 2 || cmd.id >= regions.size()) return false;
             regions[cmd.id] = cmd.bounds.Intersect(cmd.clip).Intersect(screen);
         }
-#ifdef ESP_PLATFORM
-        cancel.store(true);
-        wait();
-#endif
+        stop();
         auto* home = planes[0].get();
         // Borrow the output buffer until the first shadow is drawn. Compare
         // the actual pixels, including removed and overlapping controls.
@@ -157,9 +162,6 @@ struct Artwork {
             }
         }
         previous = regions;
-#ifdef ESP_PLATFORM
-        prefetch();
-#endif
         return true;
     }
 };
@@ -184,8 +186,15 @@ void prepare_backdrop()
 struct Backdrop::Cache {
     Regions regions{};
     CardShadow shadow;
+    bool prefetch  = true;
     Pixels scratch = allocate();
     float quality = 0, lastVelocity = 0;
+
+    ~Cache()
+    {
+        _art.stop();
+        _art.rest = {};
+    }
 
     // Reuse the same artwork command as the live home. Only the readout
     // rectangles change command type at entry/exit, never the entire screen.
@@ -209,7 +218,10 @@ Backdrop& Backdrop::operator=(Backdrop&&) noexcept = default;
 
 void Backdrop::switchCard()
 {
-    if (_cache) _cache->shadow.switchCard();
+    if (_cache) {
+        _cache->shadow.switchCard();
+        _cache->prefetch = true;
+    }
 }
 
 bool Backdrop::draw(Canvas& canvas, float depth, Focus focus, const Snapshot::Paint& paint)
@@ -221,16 +233,21 @@ bool Backdrop::draw(Canvas& canvas, float depth, Focus focus, const Snapshot::Pa
             _cache.reset();
     }
     if (!_cache) return _home.draw(canvas, 1, screen, {}, 255, 0xffffff, paint);
+    if (_cache->prefetch) {
+        _art.prefetch(focus);
+        _cache->prefetch = false;
+    }
     // Full travel is 1. Use only the shadow during the fast portion of
     // the spring, then ease the local blur back in as the card settles.
     const bool settled = focus.velocity == 0;
     float quality      = focus.closing ? 0.f : std::clamp((1.4f - std::abs(focus.velocity)) / 1.3f, 0.f, 1.f);
 #ifdef ESP_PLATFORM
     if (_art.busy.load()) {
-        if (quality > 0 && settled && focus.progress >= 1)
-            _art.wait();
-        else
+        if (quality > 0 && settled && focus.progress >= 1) {
+            while (_art.busy.load()) vTaskDelay(1);
+        } else {
             quality = 0;
+        }
     }
 #endif
     // If the worker finishes late, ramp up over several frames instead of
@@ -241,8 +258,8 @@ bool Backdrop::draw(Canvas& canvas, float depth, Focus focus, const Snapshot::Pa
     }
     _cache->lastVelocity = focus.velocity;
     _cache->quality      = quality;
-    return _cache->drawHome(canvas) &&
-           _cache->shadow.draw(canvas, *_art.blur, _cache->scratch.get(), depth, focus, quality);
+    return _cache->drawHome(canvas) && _cache->shadow.draw(canvas, *_art.blur, _cache->scratch.get(), depth, focus,
+                                                           quality, quality ? &_art.rest : nullptr);
 }
 
 }  // namespace tab5

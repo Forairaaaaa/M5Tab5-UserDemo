@@ -244,11 +244,12 @@ before reusing the old page.
 
 While a card is open, the launcher stays frozen at its original size and
 brightness. Tab5X uses a lightweight shadow during fast travel and dismissal.
-As the card settles, the shadow gradually reveals a local Gaussian blur.
-The second core prepares five full-resolution Gaussian images in PSRAM and
-refreshes tiles affected by changed controls. `tools/bake_shadow.py` generates
-the shadow and blend tables at build time. The simulator keeps the
-floating-point reference implementation throughout the transition.
+The PPA blends a cached alpha mask over the frozen launcher. While the card
+moves, the second core prepares two sets of edge strips for its destination,
+using five full-resolution Gaussian images in PSRAM. The renderer reuses
+these strips during rebound and skips pixels behind opaque content.
+`tools/bake_shadow.py` generates the shadow and blend tables at build time.
+The simulator uses floating-point rendering throughout the transition.
 
 Keep the main task stack at the project default of 24 KiB when moving custom settings
 into a fresh configuration.
