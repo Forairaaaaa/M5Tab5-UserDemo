@@ -149,4 +149,24 @@ int main(int, char** argv)
     fresh.wall = r.wall;
     fresh.advance(1000);
     if (fresh.pixels != r.pixels) return 17;
+
+    // Interrupt both closing springs. Like the device, process the next
+    // tap on the first frame boundary after the requested delay.
+    fresh.open(331, 173);
+    const auto ap = fresh.pixels;
+    fresh.dismiss();
+    for (int frame : {17, 35, 52}) {
+        auto tap = [&](int x, int y, int wait) {
+            fresh.tap(x, y);
+            for (int elapsed = 1; elapsed < wait; elapsed += frame) fresh.advance(frame);
+        };
+        tap(331, 173, 85);
+        tap(18, 680, 58);
+        tap(1062, 132, 70);
+        tap(18, 680, 43);
+        tap(331, 173, 940);
+        if (fresh.pixels != ap) return 33;
+        tap(18, 680, 520);
+        if (fresh.pixels != r.pixels) return 34;
+    }
 }
