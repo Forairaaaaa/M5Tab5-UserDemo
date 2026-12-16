@@ -30,15 +30,17 @@ async function exercise(browser, board, viewport) {
   // Use static artwork to identify the actual board after the shared boot animation.
   const bg = readFileSync(`${__dirname}/../../app/assets/images/${board}/launcher_bg.1280x720.rgb565`);
   const sample = (x, y) => bg.readUInt16LE((y * 1280 + x) * 2);
-  const home = () => page.waitForFunction(([paper, button]) => {
+  const home = () => page.waitForFunction(([paper, button, ap, gpio]) => {
     const ctx = document.querySelector("canvas").getContext("2d");
     const pixel = (x, y) => {
       const [r, g, b] = ctx.getImageData(x, y, 1, 1).data;
       return (r >> 3) << 11 | (g >> 2) << 5 | (b >> 3);
     };
-    return pixel(0, 0) === paper && pixel(1200, 12) === button;
-  }, [sample(0, 0), sample(1200, 12)], { timeout: 10000 });
+    return pixel(0, 0) === paper && pixel(1200, 12) === button &&
+      pixel(395, 151) === ap && pixel(206, 325) === gpio;
+  }, [sample(0, 0), sample(1200, 12), sample(395, 151), sample(206, 325)], { timeout: 10000 });
   await home();
+  const corner = await pixels(1100, 5, 170, 85);
   const original = await pixels(385, 150, 24, 12);
 
   // Cancellation must not activate a control or strand the next touch.
@@ -53,6 +55,7 @@ async function exercise(browser, board, viewport) {
   await page.waitForTimeout(delay);
   const ap = await pixels(395, 151);
   assert.ok(Math.abs(ap[0] - 72) < 5 && Math.abs(ap[1] - 51) < 5 && Math.abs(ap[2] - 51) < 5);
+  assert.deepEqual(await pixels(1100, 5, 170, 85), corner);
   const frozen = await pixels(780, 10, 56, 56);
   await page.waitForTimeout(300);
   assert.deepEqual(await pixels(780, 10, 56, 56), frozen);

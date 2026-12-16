@@ -11,19 +11,12 @@ namespace {
 using namespace mcui::render;
 using Focus          = Backdrop::Focus;
 constexpr int _width = screen.width, _height = screen.height;
-constexpr float _shrink      = 0.04f;
-constexpr float _dim_alpha   = 0.06f;
-constexpr float _paper_alpha = 0.10f;
 // A soft black shadow and a much smaller amount of defocus in its footprint.
 constexpr int _offset         = _height / 80;
 constexpr int _shadow_sigma   = 2 * _offset;
 constexpr float _shadow_alpha = 0.5f;
 constexpr float _blur_sigma   = 0.2f * _offset;
 constexpr int _radius         = int(4 * _blur_sigma) + 1;
-constexpr int _padding        = int(_width * _shrink / (2 * (1 - _shrink))) + _radius + 2;
-constexpr int _stride         = _width + 2 * _padding;
-constexpr int _rows           = _height + 2 * _padding;
-
 // A rounded rectangle is a box minus four corner cutouts. Cache the Gaussian
 // integral of one cutout so the moving card can reuse it at any size.
 class Shadow {
@@ -54,6 +47,7 @@ public:
 
     float coverage(const Focus& focus, int x, int y) const
     {
+        if (focus.primary.Empty()) return 0;
         const auto first = coverage(focus.primary, x, y - _offset);
         if (focus.secondary.Empty()) return first;
         return std::max(first, coverage(focus.secondary, x, y - _offset));
@@ -92,36 +86,18 @@ private:
 // Small, normalized Gaussian kernels for the backdrop itself, in source pixels.
 struct Kernel {
     int radius = 0;
-    std::array<float, 2 * _radius + 3> weights{};
+    std::array<float, _radius + 1> weights{};
 
     void init(float sigma)
     {
-        radius    = int(std::ceil(4 * sigma));
-        float sum = 0;
-        for (int i = -radius; i <= radius; ++i) {
-            const float w            = i == 0 ? 1.f : std::exp(-0.5f * i * i / (sigma * sigma));
-            weights[_radius + 1 + i] = w;
-            sum += w;
+        radius     = int(std::ceil(4 * sigma));
+        weights[0] = 1;
+        float sum  = 1;
+        for (int i = 1; i <= radius; ++i) {
+            weights[i] = std::exp(-0.5f * i * i / (sigma * sigma));
+            sum += 2 * weights[i];
         }
         for (auto& w : weights) w /= sum;
-    }
-
-    float weight(int i, float fraction) const
-    {
-        const auto* center = weights.data() + _radius + 1;
-        return center[i] + fraction * (center[i - 1] - center[i]);
-    }
-};
-
-struct Sample {
-    int index;
-    float fraction;
-    Sample(int pos, int length, float scale)
-    {
-        const float center = (length - 1) * 0.5f;
-        const float value  = (pos - center) / scale + center + _padding;
-        index              = int(value);
-        fraction           = value - index;
     }
 };
 
@@ -134,30 +110,16 @@ struct Rgb {
         g += ((p >> 5) & 63) * weight;
         b += (p & 31) * weight;
     }
-
-    Rgb mix(Rgb other, float amount) const
-    {
-        return {r + (other.r - r) * amount, g + (other.g - g) * amount, b + (other.b - b) * amount};
-    }
 };
 
-// Fold bilinear sampling into both axes of the local Gaussian.
-Rgb sample(const uint16_t* source, Sample u, Sample v, const Kernel& kernel)
+Rgb sample(const uint16_t* source, int x, int y, const Kernel& kernel)
 {
-    const auto* center = source + v.index * _stride + u.index;
     Rgb color{};
-    if (!kernel.radius) {
-        color.add(center[0], (1 - u.fraction) * (1 - v.fraction));
-        color.add(center[1], u.fraction * (1 - v.fraction));
-        color.add(center[_stride], (1 - u.fraction) * v.fraction);
-        color.add(center[_stride + 1], u.fraction * v.fraction);
-        return color;
-    }
-    for (int y = -kernel.radius; y <= kernel.radius + 1; ++y) {
-        const auto* line = center + y * _stride;
-        const float wy   = kernel.weight(y, v.fraction);
-        for (int x = -kernel.radius; x <= kernel.radius + 1; ++x) {
-            color.add(line[x], wy * kernel.weight(x, u.fraction));
+    for (int v = -kernel.radius; v <= kernel.radius; ++v) {
+        const auto* line = source + std::clamp(y + v, 0, _height - 1) * _width;
+        const float wy   = kernel.weights[std::abs(v)];
+        for (int u = -kernel.radius; u <= kernel.radius; ++u) {
+            color.add(line[std::clamp(x + u, 0, _width - 1)], wy * kernel.weights[std::abs(u)]);
         }
     }
     return color;
@@ -189,90 +151,46 @@ bool covered(Rect box, int radius, int x, int y)
 struct Backdrop::Cache {
     Shadow shadow;
     std::array<Kernel, 129> kernels;
-    std::unique_ptr<uint16_t[]> source, frame;
-    std::unique_ptr<uint8_t[]> flat;
+    std::unique_ptr<uint16_t[]> frame;
     Focus current{}, outgoing{};
     float depth = -1;
 
-    // Largest uniform square starting at each pixel, capped at the widest filter footprint.
-    void indexUniformAreas()
+    bool build()
     {
-        flat.reset(new (std::nothrow) uint8_t[_stride * _rows]);
-        if (!flat) return;
-        std::fill_n(flat.get(), _stride * _rows, 1);
-        for (int y = _rows - 2; y >= 0; --y) {
-            for (int x = _stride - 2; x >= 0; --x) {
-                const int i = y * _stride + x;
-                if (source[i] != source[i + 1] || source[i] != source[i + _stride] ||
-                    source[i] != source[i + _stride + 1])
-                    continue;
-                flat[i] =
-                    1 + std::min({flat[i + 1], flat[i + _stride], flat[i + _stride + 1], uint8_t(2 * _radius + 1)});
-            }
-        }
-    }
-
-    Rgb filtered(Sample u, Sample v, const Kernel& kernel) const
-    {
-        // Bilinear interpolation samples one extra row and column beyond the Gaussian.
-        const int r     = kernel.radius;
-        const int first = (v.index - r) * _stride + u.index - r;
-        if (flat && flat[first] >= 2 * r + 2) {
-            Rgb color{};
-            color.add(source[first], 1.f);
-            return color;
-        }
-        return sample(source.get(), u, v, kernel);
-    }
-
-    bool build(const uint16_t* pixels)
-    {
-        source.reset(new (std::nothrow) uint16_t[_stride * _rows]);
         frame.reset(new (std::nothrow) uint16_t[screen.Area()]);
-        if (!source || !frame) return false;
-        // Extend into the artwork's own paper color through the scale transform.
-        std::fill_n(source.get(), _stride * _rows, pixels[0]);
-        for (int y = 0; y < _height; ++y) {
-            std::copy_n(pixels + y * _width, _width, source.get() + (y + _padding) * _stride + _padding);
-        }
-        indexUniformAreas();
+        if (!frame) return false;
         for (size_t i = 0; i < kernels.size(); ++i) kernels[i].init(_blur_sigma * i / (kernels.size() - 1));
         return true;
     }
 
-    bool compose(float progress, Focus focus)
+    bool compose(const uint16_t* source, float progress, Focus focus)
     {
         if (progress == depth && focus.progress == current.progress && same(focus.primary, current.primary) &&
             same(focus.secondary, current.secondary) && focus.radius == current.radius &&
             focus.opaque == current.opaque)
             return false;
-        current                = focus;
-        depth                  = progress;
-        const float scale      = 1 - _shrink * depth;
-        const float brightness = 1 - _dim_alpha * depth;
-        const float fade       = _paper_alpha * depth;
-        Rgb paper{};
-        paper.add(source[0], 1.f);
-        // The new spring starts at zero while the background keeps its depth.
+        current = focus;
+        depth   = progress;
+        // A new spring starts at zero while the previous shadow fades.
         const float now      = std::min(depth, focus.progress);
         const float previous = outgoing.primary.Empty() ? 0.f : depth - now;
 #ifdef _OPENMP
 #pragma omp parallel for num_threads(8) schedule(static)
 #endif
         for (int y = 0; y < _height; ++y) {
-            const Sample v(y, _height, scale);
+            auto* row = frame.get() + y * _width;
+            std::copy_n(source + y * _width, _width, row);
             for (int x = 0; x < _width; ++x) {
                 if (focus.opaque &&
                     (covered(focus.primary, focus.radius, x, y) || covered(focus.secondary, focus.radius, x, y))) {
-                    frame[y * _width + x] = 0;
                     continue;
                 }
                 float amount = now * shadow.coverage(focus, x, y);
                 if (previous > 0) amount += previous * shadow.coverage(outgoing, x, y);
+                if (amount <= 0) continue;
                 const auto index = int(std::min(1.f, 2 * amount) * (kernels.size() - 1) + 0.5f);
-                const auto color = filtered(Sample(x, _width, scale), v, kernels[index]);
-                frame[y * _width + x] =
-                    composite(color.mix(paper, fade), brightness * (1 - _shadow_alpha * amount), x, y);
+                const auto color = sample(source, x, y, kernels[index]);
+                row[x]           = composite(color, 1 - _shadow_alpha * amount, x, y);
             }
         }
         return true;
@@ -295,13 +213,13 @@ bool Backdrop::draw(Canvas& canvas, float depth, Focus focus, const Snapshot::Pa
     if (!source) return paint(canvas, screen);
     if (first) {
         _cache.reset(new (std::nothrow) Cache);
-        if (_cache && !_cache->build(source)) _cache.reset();
+        if (_cache && !_cache->build()) _cache.reset();
     }
     if (_cache && !_cache->shadow.prepare(focus.radius)) _cache.reset();
     auto quantize  = [](float p) { return std::round(std::clamp(p, 0.f, 1.f) * 256) / 256; };
     focus.progress = quantize(focus.progress);
     depth          = quantize(depth);
-    if (_cache && _cache->compose(depth, focus)) ++_version;
+    if (_cache && _cache->compose(source, depth, focus)) ++_version;
     const auto* pixels = _cache && depth > 0 ? _cache->frame.get() : source;
     return canvas.BlitSurface(1, SurfaceView::FromRgb565(pixels, _width, _height, _width), {}, _version);
 }
