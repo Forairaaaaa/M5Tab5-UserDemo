@@ -11,8 +11,8 @@ namespace tab5 {
 class DsiDisplay final : public Scanout {
 public:
     ~DsiDisplay() override;
-    esp_err_t open(esp_lcd_panel_handle_t panel);
-    render::Surface surface() const;
+    esp_err_t open(esp_lcd_panel_handle_t panel, bool direct = false);
+    render::Surface surface(unsigned slot = 0) const;
 
 private:
     esp_err_t enable_ppa(const void* front, const void* back);

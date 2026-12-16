@@ -20,7 +20,7 @@ constexpr render::Rect physical(render::Rect area)
     return {area.y, static_cast<int16_t>(nativeHeight - area.Right()), area.height, area.width};
 }
 
-class Scanout : public Display {
+class Scanout : public Display, private render::IRasterizer {
 public:
     Scanout()                          = default;
     Scanout(const Scanout&)            = delete;
@@ -36,6 +36,22 @@ public:
         _frame_ok = drain() && finish_flip();
         if (_frame_ok) {
             _updated = {};
+        }
+    }
+
+    render::IRasterizer& rasterizer(render::SoftwareRasterizer&) final
+    {
+        return *this;
+    }
+
+    void WaitSurfaceReady(const render::Surface& src) final
+    {
+        if (!_frame_ok) return;
+        for (int slot = 0; slot < 2; ++slot) {
+            if (src.pixels == _buffers[slot]) {
+                _frame_ok = ready(slot);
+                return;
+            }
         }
     }
 
@@ -56,16 +72,21 @@ public:
             return;
         }
         if (_accelerated) {
-            const auto slot = _next;
+            const int direct = src.pixels == _buffers[0] ? 0 : src.pixels == _buffers[1] ? 1 : -1;
+            const int slot   = direct >= 0 ? direct : _next;
             if (!ready(slot)) {
                 _frame_ok = false;
                 return;
             }
-            // WaitSurfaceReady cannot cancel a raster write. Keep the two in-flight DMA
-            // buffers separate so even a missing interrupt leaves their contents intact.
             auto* pixels        = _buffers[slot];
             const auto rowBytes = area.width * sizeof(uint16_t);
-            if (src.EffectiveStrideBytes() == static_cast<int>(rowBytes)) {
+            if (direct >= 0) {
+                // Mooncake UI packs each tile at the start of the active surface.
+                if (src.EffectiveStrideBytes() != static_cast<int>(rowBytes)) {
+                    _frame_ok = false;
+                    return;
+                }
+            } else if (src.EffectiveStrideBytes() == static_cast<int>(rowBytes)) {
                 std::memcpy(pixels, src.BytesData(), rowBytes * area.height);
             } else {
                 for (int y = 0; y < area.height; ++y) {
@@ -139,6 +160,31 @@ protected:
     }
 
 private:
+    render::SoftwareRasterizer _software;
+    render::RenderStatus PrepareFrame(const render::DisplayList& list, const render::Rect& viewport) override
+    {
+        return _software.PrepareFrame(list, viewport);
+    }
+
+    void FinishSurface(const render::Surface& dst) override
+    {
+        if (_frame_ok) _software.FinishSurface(dst);
+    }
+
+    // WaitSurfaceReady has no return value. Skip every raster write on timeout,
+    // including subsequent tiles, and let Renderer retry a full frame after drain().
+    void FillRectRaw(const render::Surface& dst, const render::Point& origin, const render::Rect& clip,
+                     render::Color color, const render::IMaskSpanProvider* mask) override
+    {
+        if (_frame_ok) _software.FillRectRaw(dst, origin, clip, color, mask);
+    }
+
+    void Draw(const render::Surface& dst, const render::Point& origin, const render::Rect& clip,
+              const render::DrawCmd& cmd, const render::IMaskSpanProvider* mask) override
+    {
+        if (_frame_ok) _software.Draw(dst, origin, clip, cmd, mask);
+    }
+
     bool finish_flip()
     {
         if (!_flipping) {

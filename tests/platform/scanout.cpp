@@ -107,6 +107,26 @@ int main()
     if (!renderer->frame(draw) || !renderer->stats().full_frame || !matches(ppa, image)) return 3;
     if (ppa.submissions != 25 || ppa.flips != 1 || ppa.waits <= ppa.submissions) return 4;
 
+    // The 5X draws straight into the alternating DMA buffers. A missing
+    // completion must leave both strips intact across retries.
+    Panel direct;
+    auto transfer = [&](int slot) {
+        return Surface::FromBytes(direct.staging[slot].data(), 1280, tab5::stripRows, 2560, PixelFormat::kRgb565);
+    };
+    renderer       = std::make_unique<tab5::Renderer>(direct, transfer(0), transfer(1));
+    direct.stalled = 0;
+    if (renderer->frame(draw) || direct.submissions != 2 || direct.flips) return 19;
+    const auto first  = direct.staging[0];
+    const auto second = direct.staging[1];
+    image[60] ^= 0xffff;
+    if (renderer->frame(draw) || direct.staging[0] != first || direct.staging[1] != second || direct.bad) return 20;
+    direct.stalled = -1;
+    if (!renderer->frame(draw) || !matches(direct, image)) return 21;
+    direct.reject = direct.submissions + 2;
+    image[100] ^= 0xff;
+    renderer->invalidate();
+    if (!renderer->frame(draw) || !matches(direct, image)) return 22;
+
     Panel fallback;
     fallback.reject = 2;
     renderer        = std::make_unique<tab5::Renderer>(fallback, surface);

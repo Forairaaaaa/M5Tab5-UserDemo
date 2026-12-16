@@ -19,6 +19,12 @@ public:
         return {screen.width, screen.height};
     }
 
+    // DMA-backed displays can guard writes until the previous transfer releases its surface.
+    virtual render::IRasterizer& rasterizer(render::SoftwareRasterizer& fallback)
+    {
+        return fallback;
+    }
+
     // Presentation errors cannot be returned through IDisplayBackend::Present.
     virtual bool presented() const = 0;
 };
@@ -29,7 +35,7 @@ public:
     Renderer(Display& display, render::Surface primary, render::Surface secondary = {})
         : _display(display),
           _current(_first_frame.commands.data(), _command_capacity, _first_frame.index.data(), _index_slots),
-          _compositor(display, _raster,
+          _compositor(display, display.rasterizer(_raster),
                       {
                           .mode                    = primary.height == screen.height ? render::RenderMode::kDirectBuffer
                                                                                      : render::RenderMode::kPartialStrip,

@@ -29,7 +29,7 @@ bool IRAM_ATTR scan_complete(esp_lcd_panel_handle_t, esp_lcd_dpi_panel_event_dat
 }
 }  // namespace
 
-esp_err_t DsiDisplay::open(esp_lcd_panel_handle_t panel)
+esp_err_t DsiDisplay::open(esp_lcd_panel_handle_t panel, bool direct)
 {
     if (!panel) {
         return ESP_ERR_INVALID_ARG;
@@ -49,8 +49,7 @@ esp_err_t DsiDisplay::open(esp_lcd_panel_handle_t panel)
     }
 
     _scanned = xSemaphoreCreateBinary();
-    _raster  = static_cast<uint16_t*>(heap_caps_malloc(_strip_bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
-    if (!_raster || !_scanned) {
+    if (!_scanned) {
         return ESP_ERR_NO_MEM;
     }
     esp_lcd_dpi_panel_event_callbacks_t callbacks{};
@@ -65,13 +64,19 @@ esp_err_t DsiDisplay::open(esp_lcd_panel_handle_t panel)
         ESP_LOGW(_tag, "PPA unavailable (%s), using CPU rotation", esp_err_to_name(ppa));
         release_ppa();
     }
+    if (!direct || !_client) {
+        _raster = static_cast<uint16_t*>(heap_caps_malloc(_strip_bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+        if (!_raster) return ESP_ERR_NO_MEM;
+    }
     configure(static_cast<uint16_t*>(front), static_cast<uint16_t*>(back), _staging[0], _staging[1]);
     return ESP_OK;
 }
 
-render::Surface DsiDisplay::surface() const
+render::Surface DsiDisplay::surface(unsigned slot) const
 {
-    return render::Surface::FromBytes(_raster, screen.width, stripRows, screen.width * 2, render::PixelFormat::kRgb565);
+    if (slot >= _staging.size() || (_raster && slot)) return {};
+    return render::Surface::FromBytes(_raster ? _raster : _staging[slot], screen.width, stripRows, screen.width * 2,
+                                      render::PixelFormat::kRgb565);
 }
 
 esp_err_t DsiDisplay::enable_ppa(const void* front, const void* back)

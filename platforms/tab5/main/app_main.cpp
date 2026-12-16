@@ -23,13 +23,13 @@ extern "C" void app_main(void)
     hal::Inject(std::move(board));
 
     tab5::DsiDisplay display;
-    ESP_ERROR_CHECK(display.open(hardware->lcd().panel));
+    ESP_ERROR_CHECK(display.open(hardware->lcd().panel, TAB5_BOARD_TAB5X));
 
     // Keep the command history and text arenas out of the main task stack and internal RAM.
     void* storage =
         heap_caps_aligned_alloc(alignof(tab5::Renderer), sizeof(tab5::Renderer), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     ESP_ERROR_CHECK(storage ? ESP_OK : ESP_ERR_NO_MEM);
-    auto* renderer = new (storage) tab5::Renderer(display, display.surface());
+    auto* renderer = new (storage) tab5::Renderer(display, display.surface(), display.surface(1));
 
 #if TAB5_BOARD_TAB5X
     tab5::prepare_backdrop();
