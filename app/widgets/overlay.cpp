@@ -64,10 +64,12 @@ bool Popup::update(uint32_t now)
     if (_state != Opening && _state != Closing) {
         return false;
     }
+    const bool moving_out = _motion.velocity > 0;
     _motion.Step(now - _last, _popup_spring);
     _last = now;
     if (_state == Closing) {
-        if (_motion.value <= _popup_spring.rest_epsilon) {
+        // A tap can reverse the spring within the first pixel while it is still moving out.
+        if (_motion.value <= 0 || (!moving_out && _motion.value <= _popup_spring.rest_epsilon)) {
             _motion.SnapTo(0);
             invalidatePreview();
             _state = Closed;

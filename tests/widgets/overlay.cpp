@@ -114,4 +114,11 @@ int main()
     if (!popup.open(retained, now) || !render(60, 0xff0000, 0xf800) || !render(1000, 0xff0000, 0xf800) || paints != 4)
         return 28;
     if (!popup.close(now) || !render(40, 0xff0000, 0xf800) || paints != 4 || !advance(500)) return 29;
+
+    // At 1 ms the displacement is less than the spring's rest epsilon, but it has momentum.
+    if (!popup.open(normal, now) || !advance(1) || !popup.close(now) || !advance(0) ||
+        popup.state() != Popup::Closing || popup.motion().velocity <= 0)
+        return 31;
+    if (!advance(50) || popup.bounds().width <= normal.source.width || !advance(800) || popup.state() != Popup::Closed)
+        return 32;
 }
