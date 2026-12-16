@@ -22,10 +22,10 @@ int main(int, char** argv)
         });
     };
     // A press before the warm-up task publishes its first level still freezes the home.
-    if (!draw(0) || !draw(1) || captures != 1) return 1;
+    if (!draw(0.2f) || !draw(1) || captures != 1) return 1;
     layer = {};
     tab5::prepare_backdrop();
-    if (!draw(0)) return 2;
+    if (!draw(0.01f)) return 2;
     const auto raw = display.pixels;
     std::vector<TestScreen::Pixels> levels;
     for (int i = 0; i <= 6; ++i) {

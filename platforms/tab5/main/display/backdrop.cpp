@@ -36,7 +36,8 @@ using Pixels = std::unique_ptr<uint16_t[], Release>;
 Pixels allocate()
 {
 #ifdef ESP_PLATFORM
-    return Pixels(static_cast<uint16_t*>(heap_caps_malloc(screen.Area() * 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)));
+    return Pixels(
+        static_cast<uint16_t*>(heap_caps_aligned_alloc(16, screen.Area() * 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)));
 #else
     return Pixels(static_cast<uint16_t*>(std::malloc(screen.Area() * 2)));
 #endif
@@ -260,6 +261,9 @@ void Backdrop::switchCard()
 
 bool Backdrop::draw(Canvas& canvas, float depth, Focus focus, const Snapshot::Paint& paint)
 {
+    // Keep the current home commands on the first tap. Switching to a full
+    // bitmap before the first visible scale step invalidates the entire screen.
+    if (!_cache && !_home.ready() && depth < 0.002f && focus.progress < 0.002f) return paint(canvas, screen);
     if (!_home.ready() && !_cache) {
         _cache.reset(new (std::nothrow) Cache);
         if (_cache) {

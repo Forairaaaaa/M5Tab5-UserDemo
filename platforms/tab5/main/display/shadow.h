@@ -18,7 +18,7 @@ private:
     int _strength           = -1;
     uint32_t _version       = 0;
     const uint16_t* _source = nullptr;
-    std::array<render::Rect, 16> _bands{};
+    std::array<render::Rect, 32> _bands{};
     size_t _count = 0;
     void add(render::Rect box);
 };
