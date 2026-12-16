@@ -81,4 +81,25 @@ int main()
     if (!advance(50000) || !advance(1500) || notices.size() || display.pixels != behind) return 19;
     click(910, 226);
     if (passed != 2 || !advance(800) || popup.state() != Popup::Closed || display.pixels != empty) return 20;
+
+    // Freeze the opening state, then take a fresh snapshot of the final live content on close.
+    unsigned paints = 0;
+    auto render     = [&](unsigned ms, uint32_t rgb, uint16_t expected) {
+        now += ms;
+        popup.update(now);
+        if (!display.renderer->frame([&](Canvas& c) {
+                return c.Clear(1, Color::FromHex(0x123456)) && popup.draw(c, 10, [&](Canvas& content, Rect target) {
+                    ++paints;
+                    return content.FillRect(20, target, Color::FromHex(rgb));
+                });
+            }))
+            return false;
+        const auto box = popup.bounds();
+        return display.pixels[(box.y + box.height / 2) * 1280 + box.x + box.width / 2] == expected;
+    };
+    if (!popup.open(normal, now) || !render(60, 0xff0000, 0xf800) || !render(40, 0x0000ff, 0xf800) || paints != 1)
+        return 24;
+    if (!render(160, 0x00ff00, 0x07e0) || paints != 2 || !popup.close(now)) return 25;
+    if (!render(20, 0x00ff00, 0x07e0) || !render(40, 0x0000ff, 0x07e0) || paints != 3) return 26;
+    if (!advance(120) || display.pixels != empty) return 27;
 }

@@ -117,9 +117,8 @@ private:
 
     bool draw(Canvas& canvas) const override
     {
-        return _popup.draw(canvas, 205, _panel_bounds[1]) &&
-               _popup.drawContent(
-                   canvas, [&](Rect) { return draw_group(canvas, 1); }, _panel_bounds[1]) &&
+        return _popup.draw(
+                   canvas, 205, [this](Canvas& body, Rect) { return draw_group(body, 1); }, _panel_bounds[1]) &&
                Panel::draw(canvas);
     }
 

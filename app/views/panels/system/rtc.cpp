@@ -40,6 +40,7 @@ public:
 
 private:
     // The RX8130 stores a two-digit year relative to 2000.
+    bool _initialized     = false;
     int _year             = 2000;
     int _month            = 1;
     int _day              = 1;
@@ -80,8 +81,9 @@ private:
 
     bool update(uint32_t now, std::time_t wallTime) override
     {
-        if (_popup.state() == Popup::Opening) {
+        if (!_initialized) {
             set_time(wallTime);
+            _initialized = true;
         }
         return Panel::update(now, wallTime);
     }

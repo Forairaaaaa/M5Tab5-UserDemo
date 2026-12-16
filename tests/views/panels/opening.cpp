@@ -26,50 +26,61 @@ int main(int, char** argv)
         const char* name;
     };
     constexpr Entry panels[] = {
-        {1062, 132, "rtc"},
-        {1202, 41, "off"},
-        {1202, 115, "touch"},
-        {1202, 188, "shake"},
-        {1202, 262, "alarm"},
-        {594, 660, "sd"},
-        {TAB5_BOARD_TAB5X ? 42 : 135, TAB5_BOARD_TAB5X ? 540 : 589, "i2c"},
-        {1053, 245, "gpio"},
-        {1137, 365, "rs485"},
-        {486, 49, "mic"},
-        {330, 661, "headphone"},
-        {865, 639, "music"},
-        {1238, 370, "camera"},
+        {331, 173, "wifi"},   {1062, 132, "rtc"},
+        {1202, 41, "off"},    {1202, 115, "touch"},
+        {1202, 188, "shake"}, {1202, 262, "alarm"},
+        {594, 660, "sd"},     {TAB5_BOARD_TAB5X ? 42 : 135, TAB5_BOARD_TAB5X ? 540 : 589, "i2c"},
+        {1053, 245, "gpio"},  {1137, 365, "rs485"},
+        {486, 49, "mic"},     {330, 661, "headphone"},
+        {865, 639, "music"},  {1238, 370, "camera"},
     };
     for (const auto& entry : panels) {
         Board board;
         Replay replay(board, argv);
-        replay.tap(entry.x, entry.y);
-        replay.advance(180);
-        replay.save(std::string("opening-") + entry.name);
+        const auto home = replay.pixels;
+        const auto name = std::string(entry.name);
         std::vector<DrawCmd> commands(512);
         DisplayList list(commands.data(), commands.size());
         std::array<std::byte, 16384> text;
         FrameArena arena(text.data(), text.size());
-        Canvas canvas(list, tab5::screen, &arena);
-        if (!replay.home.draw(canvas) || board.starts) return 1;
-        // Each moving window must already contain visible, clipped body commands.
-        for (auto id : {200u, 205u}) {
-            const auto* box = list.FindById(id);
-            if (!box) {
-                if (id == 200 || entry.x == 1053) return 2;
-                continue;
-            }
-            bool visible = false;
-            for (size_t i = 0; i < list.Count(); ++i) {
-                const auto& cmd = list.Data()[i];
-                if (cmd.id >= 210 && box->bounds.Contains(cmd.clip) && !cmd.bounds.Intersect(cmd.clip).Empty()) {
-                    visible = true;
+        auto preview = [&] {
+            list.Clear();
+            arena.Reset();
+            Canvas canvas(list, tab5::screen, &arena);
+            if (!replay.home.draw(canvas) || board.starts) return false;
+            // Each moving window emits one cropped image, even for the two live waveforms.
+            for (unsigned i = 0; i < (name == "gpio" ? 2u : 1u); ++i) {
+                unsigned id       = name == "wifi" ? 100 : 200 + i * 5;
+                const auto* box   = list.FindById(id);
+                const auto* image = list.FindById(id + 2);
+                if (!box || !image || image->type != CmdType::kBlitSurface || !box->bounds.Contains(image->clip) ||
+                    image->clip.Intersect(image->bounds).Empty()) {
+                    std::fprintf(stderr, "Missing preview for %s (%u) at %u ms\n", entry.name, id, replay.now);
+                    return false;
                 }
+                const auto& src    = image->payload.blit_surface.src;
+                const auto* pixels = static_cast<const uint16_t*>(src.data);
+                if (std::all_of(pixels, pixels + src.width * src.height,
+                                [&](auto value) { return value == pixels[0]; }))
+                    return false;
             }
-            if (!visible) {
-                std::fprintf(stderr, "Empty panel while opening %s (%u)\n", entry.name, id);
-                return 3;
-            }
-        }
+            return list.Count() < 40;
+        };
+        replay.tap(entry.x, entry.y);
+        replay.advance(39);
+        replay.save("early-" + name);
+        if (!preview()) return 1;
+        replay.advance(60);
+        replay.save("opening-" + name);
+        if (!preview()) return 2;
+        replay.advance(80);
+        replay.save("late-" + name);
+        if (!preview()) return 3;
+        replay.tap(10, 12);
+        replay.advance(40);
+        replay.save("closing-" + name);
+        if (!preview()) return 4;
+        replay.advance(160);
+        if (replay.pixels != home || board.starts) return 5;
     }
 }

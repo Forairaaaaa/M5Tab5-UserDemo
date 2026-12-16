@@ -41,6 +41,7 @@ void Popup::resume(float progress, uint32_t now)
 
 void Popup::settle()
 {
+    invalidatePreview();
     _progress = 1;
     _state    = Open;
 }
@@ -67,6 +68,7 @@ bool Popup::update(uint32_t now)
     if (_state == Closing) {
         _progress = _from * remaining * remaining;
         if (elapsed == _duration) {
+            invalidatePreview();
             _state = Closed;
         }
     } else {
@@ -132,23 +134,46 @@ bool Popup::intercept(const hal::Input& event, bool allowOutside)
     return true;
 }
 
-bool Popup::draw(Canvas& canvas, uint32_t id, Rect target) const
+bool Popup::draw(Canvas& canvas, uint32_t id, const Snapshot::Paint& content, Rect secondary) const
 {
     if (_state == Closed) {
         return true;
     }
-    auto box    = bounds(target);
-    auto fill   = Color::FromHex(_style.fill);
-    auto border = Color::FromHex(_style.border);
-    if (_state == Closing) {
-        fill.a = border.a = uint8_t(255 * std::min(1.f, _progress * 5));
-    }
+
+    const auto target  = secondary.Empty() ? _style.target : secondary;
+    const auto box     = bounds(target);
+    const auto opacity = uint8_t(255 * std::min(1.f, _progress * 5));
+    auto fill          = Color::FromHex(_style.fill);
+    auto border        = Color::FromHex(_style.border);
+    fill.a = border.a = opacity;
     if (!canvas.RoundRect(id, box, 24, fill, 1, border)) {
         return false;
     }
+
+    if (content) {
+        if (_state == Open) {
+            if (!content(canvas, target)) {
+                return false;
+            }
+        } else {
+            // Inset the rectangular image just inside the rounded corners.
+            if (!canvas.PushClip(
+                    {int16_t(box.x + 8), int16_t(box.y + 8), int16_t(box.width - 16), int16_t(box.height - 16)})) {
+                return false;
+            }
+            auto& preview = _previews[secondary.Empty() ? 0 : 1];
+            const bool ok = preview.draw(canvas, id + 2, target, offset(target), opacity, _style.fill, content);
+            canvas.PopClip();
+            if (!ok) {
+                return false;
+            }
+        }
+    }
+
     if (_style.closeDot && _state != Closing && box.width >= 60 && box.height >= 52) {
-        return canvas.RoundRect(id + 1, {int16_t(box.Right() - 40), int16_t(box.y + 16), 20, 20}, 10,
-                                Color::FromHex(0xff5f57));
+        auto color = Color::FromHex(0xff5f57);
+        color.a    = opacity;
+        return canvas.RoundRect(id + 1, {int16_t(box.Right() - 40), int16_t(box.y + 16), 20, 20}, 10, color);
     }
     return true;
 }

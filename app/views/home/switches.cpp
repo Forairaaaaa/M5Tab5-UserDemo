@@ -7,14 +7,18 @@ using enum HomeView::Control;
 
 void HomePresenter::read_switches(uint32_t now)
 {
-    _state.chargeEnabled   = _devices.getChargeEnable();
-    _state.quickCharge     = _devices.getChargeQcEnable();
-    _state.ext5v           = _devices.getExt5vEnable();
-    _state.usb5v           = _devices.getUsb5vEnable();
-    _state.externalAntenna = _devices.getExtAntennaEnable();
-    _state.extPort1        = TAB5_BOARD_TAB5X && _devices.getExtPort1PowerEnable();
-    _state.usbC            = _devices.usbCDetect();
-    const auto detect      = [&](bool& last, bool present, const char* name) {
+    _state.chargeEnabled = _devices.getChargeEnable();
+    _state.quickCharge   = _devices.getChargeQcEnable();
+    _state.ext5v         = _devices.getExt5vEnable();
+    _state.usb5v         = _devices.getUsb5vEnable();
+    const bool antenna   = _devices.getExtAntennaEnable();
+    if (antenna != _state.externalAntenna) {
+        _state.externalAntenna = antenna;
+        _state.wifi.invalidatePreview();
+    }
+    _state.extPort1   = TAB5_BOARD_TAB5X && _devices.getExtPort1PowerEnable();
+    _state.usbC       = _devices.usbCDetect();
+    const auto detect = [&](bool& last, bool present, const char* name) {
         if (!_first_update && last != present) {
             _notices.show(std::string(name) + (present ? " connected" : " disconnected"), now);
             if (present) {

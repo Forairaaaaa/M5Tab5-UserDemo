@@ -1,5 +1,6 @@
 #pragma once
 
+#include <graphics/snapshot.h>
 #include <hal/input.h>
 #include <mooncake_ui/core/animator.h>
 #include <mooncake_ui/render/canvas.h>
@@ -47,34 +48,12 @@ public:
     void settle();
     mcui::render::Rect bounds(mcui::render::Rect target = {}) const;
     mcui::render::Point offset(mcui::render::Rect target = {}) const;
-    bool draw(mcui::render::Canvas& canvas, uint32_t id, mcui::render::Rect target = {}) const;
+    bool draw(mcui::render::Canvas& canvas, uint32_t id, const Snapshot::Paint& content = {},
+              mcui::render::Rect secondary = {}) const;
 
-    template <typename Draw>
-    bool drawContent(mcui::render::Canvas& canvas, Draw draw, mcui::render::Rect target = {}) const
+    void invalidatePreview()
     {
-        if (_state == Closed) {
-            return true;
-        }
-        if (target.Empty()) {
-            target = _style.target;
-        }
-        if (_state == Open) {
-            return draw(target);
-        }
-        const auto box   = bounds(target);
-        const auto shift = offset(target);
-        if (!canvas.PushClip(
-                {int16_t(box.x + 8), int16_t(box.y + 8), int16_t(box.width - 16), int16_t(box.height - 16)})) {
-            return false;
-        }
-        if (!canvas.PushTransform(mcui::render::Matrix2D::Translate(shift.x, shift.y))) {
-            canvas.PopClip();
-            return false;
-        }
-        const bool ok = draw(target);
-        canvas.PopTransform();
-        canvas.PopClip();
-        return ok;
+        _previews = {};
     }
 
     bool intercept(const hal::Input& event, bool allowOutside = false);
@@ -86,6 +65,8 @@ private:
     Target _capture = None;
     mcui::render::Point _down{};
     PopupStyle _style{};
+    // GPIO shows two independent contents on the same timeline.
+    mutable std::array<Snapshot, 2> _previews;
     State _state       = Closed;
     float _progress    = 0;
     float _from        = 0;

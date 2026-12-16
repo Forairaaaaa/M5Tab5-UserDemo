@@ -1,5 +1,6 @@
 set(TAB5_APP_SRCS
     app.cpp
+    graphics/snapshot.cpp
     widgets/overlay.cpp
     views/boot.cpp
     views/home/presenter.cpp

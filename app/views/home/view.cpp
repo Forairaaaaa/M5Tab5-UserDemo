@@ -44,18 +44,8 @@ HomeView::Control HomeView::hit(Point point) const
     return static_cast<Control>(_hits.HitTest(point));
 }
 
-static bool draw_wifi(Canvas& canvas, const Popup& wifi, bool externalAntenna)
+static bool draw_wifi(Canvas& canvas, Rect box, bool externalAntenna)
 {
-    if (!wifi.draw(canvas, 100)) {
-        return false;
-    }
-    if (wifi.state() == Popup::Closed || wifi.state() == Popup::Closing) {
-        return true;
-    }
-    const auto box = wifi.bounds();
-    if (!canvas.PushClip({int16_t(box.x + 1), int16_t(box.y + 1), int16_t(box.width - 2), int16_t(box.height - 2)})) {
-        return false;
-    }
     const int x      = box.x + box.width / 2;
     const int y      = box.y + box.height / 2;
     const auto field = Color::FromHex(0x725151);
@@ -72,7 +62,6 @@ static bool draw_wifi(Canvas& canvas, const Popup& wifi, bool externalAntenna)
     } else {
         ok &= label(canvas, 109, x, y + 96, "Using internal antenna.", theme::body, 0xffffff);
     }
-    canvas.PopClip();
     return ok;
 }
 
@@ -127,7 +116,8 @@ bool HomeView::draw(Canvas& canvas, const HomeState& state) const
         ok &= canvas.BlitSurface(24, assets::arrow_state_on, {4, newer ? 449 : 498});
     }
 
-    return ok && draw_wifi(canvas, state.wifi, state.externalAntenna);
+    return ok && state.wifi.draw(canvas, 100,
+                                 [&](Canvas& body, Rect box) { return draw_wifi(body, box, state.externalAntenna); });
 }
 
 }  // namespace tab5
