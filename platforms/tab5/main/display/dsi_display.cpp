@@ -1,7 +1,7 @@
 #include "dsi_display.h"
 #include <bsp/display.h>
-#include <esp_cache.h>
 #include <esp_heap_caps.h>
+#include <esp_lcd_panel_ops.h>
 #include <esp_log.h>
 #include <esp_private/esp_cache_private.h>
 
@@ -20,6 +20,13 @@ bool IRAM_ATTR transfer_complete(ppa_client_handle_t, ppa_event_data_t*, void* d
     xSemaphoreGiveFromISR(static_cast<SemaphoreHandle_t>(data), &wake);
     return wake == pdTRUE;
 }
+
+bool IRAM_ATTR scan_complete(esp_lcd_panel_handle_t, esp_lcd_dpi_panel_event_data_t*, void* data)
+{
+    BaseType_t wake = pdFALSE;
+    xSemaphoreGiveFromISR(static_cast<SemaphoreHandle_t>(data), &wake);
+    return wake == pdTRUE;
+}
 }  // namespace
 
 esp_err_t DsiDisplay::open(esp_lcd_panel_handle_t panel)
@@ -30,28 +37,35 @@ esp_err_t DsiDisplay::open(esp_lcd_panel_handle_t panel)
     if (_raster) {
         return ESP_ERR_INVALID_STATE;
     }
-    void* buffer      = nullptr;
-    const auto result = esp_lcd_dpi_panel_get_frame_buffer(panel, 1, &buffer);
+    // The IDF DPI driver starts scanning buffer zero.
+    void* front       = nullptr;
+    void* back        = nullptr;
+    const auto result = esp_lcd_dpi_panel_get_frame_buffer(panel, 2, &front, &back);
     if (result != ESP_OK) {
         return result;
     }
-    if (!buffer) {
+    if (!front || !back || front == back) {
         return ESP_ERR_INVALID_STATE;
     }
 
-    _frame  = static_cast<uint16_t*>(buffer);
-    _raster = static_cast<uint16_t*>(heap_caps_malloc(_strip_bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
-    if (!_raster) {
+    _scanned = xSemaphoreCreateBinary();
+    _raster  = static_cast<uint16_t*>(heap_caps_malloc(_strip_bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+    if (!_raster || !_scanned) {
         return ESP_ERR_NO_MEM;
     }
-    const auto ppa = enable_ppa();
+    esp_lcd_dpi_panel_event_callbacks_t callbacks{};
+    callbacks.on_frame_buf_complete = scan_complete;
+    const auto registered           = esp_lcd_dpi_panel_register_event_callbacks(panel, &callbacks, _scanned);
+    if (registered != ESP_OK) {
+        return registered;
+    }
+    _panel         = panel;
+    const auto ppa = enable_ppa(front, back);
     if (ppa != ESP_OK) {
         ESP_LOGW(_tag, "PPA unavailable (%s), using CPU rotation", esp_err_to_name(ppa));
         release_ppa();
-        configure(_frame);
-    } else {
-        configure(_frame, _staging[0], _staging[1]);
     }
+    configure(static_cast<uint16_t*>(front), static_cast<uint16_t*>(back), _staging[0], _staging[1]);
     return ESP_OK;
 }
 
@@ -60,15 +74,15 @@ render::Surface DsiDisplay::surface() const
     return render::Surface::FromBytes(_raster, screen.width, stripRows, screen.width * 2, render::PixelFormat::kRgb565);
 }
 
-esp_err_t DsiDisplay::enable_ppa()
+esp_err_t DsiDisplay::enable_ppa(const void* front, const void* back)
 {
     size_t alignment  = 0;
     const auto result = esp_cache_get_alignment(_dma_caps, &alignment);
     if (result != ESP_OK) {
         return result;
     }
-    if (!alignment || reinterpret_cast<uintptr_t>(_frame) % alignment || _strip_bytes % alignment ||
-        _frame_bytes % alignment) {
+    if (!alignment || reinterpret_cast<uintptr_t>(front) % alignment || reinterpret_cast<uintptr_t>(back) % alignment ||
+        _strip_bytes % alignment || _frame_bytes % alignment) {
         return ESP_ERR_INVALID_SIZE;
     }
 
@@ -101,7 +115,7 @@ bool DsiDisplay::start(int slot, const uint16_t* pixels, render::Rect target)
     op.in.pic_w = op.in.block_w = target.height;
     op.in.pic_h = op.in.block_h = target.width;
     op.in.srm_cm                = PPA_SRM_COLOR_MODE_RGB565;
-    op.out.buffer               = _frame;
+    op.out.buffer               = back_buffer();
     op.out.buffer_size          = _frame_bytes;
     op.out.pic_w                = nativeWidth;
     op.out.pic_h                = nativeHeight;
@@ -130,14 +144,28 @@ bool DsiDisplay::wait(int slot)
     return false;
 }
 
-bool DsiDisplay::sync(int firstRow, int rows)
+bool DsiDisplay::submit(uint16_t* frame)
 {
-    const auto result = esp_cache_msync(_frame + firstRow * nativeWidth, rows * nativeWidth * sizeof(uint16_t),
-                                        ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_UNALIGNED);
+    // Passing a DPI-owned buffer makes IDF flush CPU writes and select the
+    // next DMA source without copying pixels into the active scanout.
+    const auto result = esp_lcd_panel_draw_bitmap(_panel, 0, 0, nativeWidth, nativeHeight, frame);
     if (result != ESP_OK) {
-        ESP_LOGE(_tag, "Scanout cache writeback failed (%s)", esp_err_to_name(result));
+        ESP_LOGE(_tag, "DPI frame submission failed (%s)", esp_err_to_name(result));
+        return false;
     }
-    return result == ESP_OK;
+    // Discard any completion left by an earlier refresh. The DMA ISR selects
+    // its next buffer before signalling frame completion on the panel's core.
+    xSemaphoreTake(_scanned, 0);
+    return true;
+}
+
+bool DsiDisplay::wait_for_scanout()
+{
+    if (xSemaphoreTake(_scanned, pdMS_TO_TICKS(100)) == pdTRUE) {
+        return true;
+    }
+    ESP_LOGE(_tag, "DPI frame switch still pending after 100 ms");
+    return false;
 }
 
 void DsiDisplay::release_ppa()
@@ -159,6 +187,10 @@ void DsiDisplay::release_ppa()
 
 DsiDisplay::~DsiDisplay()
 {
+    esp_lcd_dpi_panel_event_callbacks_t callbacks{};
+    if (_scanned && (!_panel || esp_lcd_dpi_panel_register_event_callbacks(_panel, &callbacks, nullptr) == ESP_OK)) {
+        vSemaphoreDelete(_scanned);
+    }
     heap_caps_free(_raster);
     // The ISR holds only a semaphore handle, never a pointer to this object.
     if (drain()) {

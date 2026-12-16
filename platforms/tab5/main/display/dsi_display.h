@@ -15,15 +15,17 @@ public:
     render::Surface surface() const;
 
 private:
-    esp_err_t enable_ppa();
+    esp_err_t enable_ppa(const void* front, const void* back);
     void release_ppa();
     bool start(int slot, const uint16_t* pixels, render::Rect target) override;
     bool wait(int slot) override;
-    bool sync(int firstRow, int rows) override;
+    bool submit(uint16_t* frame) override;
+    bool wait_for_scanout() override;
 
-    uint16_t* _frame            = nullptr;
-    uint16_t* _raster           = nullptr;
-    ppa_client_handle_t _client = nullptr;
+    esp_lcd_panel_handle_t _panel = nullptr;
+    SemaphoreHandle_t _scanned    = nullptr;
+    uint16_t* _raster             = nullptr;
+    ppa_client_handle_t _client   = nullptr;
     std::array<SemaphoreHandle_t, 2> _done{};
     std::array<uint16_t*, 2> _staging{};
 };

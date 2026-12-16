@@ -13,15 +13,16 @@ public:
     explicit Panel(bool usePpa = true)
     {
         if (usePpa)
-            configure(frame.data(), staging[0].data(), staging[1].data());
+            configure(frame.data(), back.data(), staging[0].data(), staging[1].data());
         else
-            configure(frame.data());
+            configure(frame.data(), back.data());
     }
 
     Pixels frame = Pixels(tab5::framePixels);
+    Pixels back  = Pixels(tab5::framePixels);
     Pixels staging[2]{Pixels(tab5::stripPixels), Pixels(tab5::stripPixels)};
-    int submissions = 0, waits = 0, synced = 0, reject = -1, stalled = -1;
-    bool bad = false, failSync = false;
+    int submissions = 0, waits = 0, flips = 0, reject = -1, stalled = -1;
+    bool bad = false, failSubmit = false, scanning = false;
 
 private:
     struct Transfer {
@@ -32,7 +33,7 @@ private:
 
     bool start(int slot, const uint16_t* data, Rect target) override
     {
-        if (active[slot].data || data != staging[slot].data()) bad = true;
+        if (active[slot].data || data != staging[slot].data() || back_buffer() != back.data()) bad = true;
         if (++submissions == reject) return false;
         active[slot] = {data, target, Pixels(data, data + target.Area())};
         return true;
@@ -47,18 +48,25 @@ private:
         const auto r = op.target;
         for (int y = 0; y < r.width; ++y) {
             for (int x = 0; x < r.height; ++x) {
-                frame[(r.Bottom() - 1 - x) * 720 + r.x + y] = op.snapshot[y * r.height + x];
+                back_buffer()[(r.Bottom() - 1 - x) * 720 + r.x + y] = op.snapshot[y * r.height + x];
             }
         }
         op = {};
         return true;
     }
 
-    bool sync(int first, int rows) override
+    bool submit(uint16_t* page) override
     {
-        ++synced;
-        if (first < 0 || rows <= 0 || first + rows > 1280 || active[0].data || active[1].data) bad = true;
-        return !failSync;
+        ++flips;
+        if (page != back.data() || active[0].data || active[1].data) bad = true;
+        return !failSubmit;
+    }
+
+    bool wait_for_scanout() override
+    {
+        if (scanning) return false;
+        frame.swap(back);
+        return true;
     }
 };
 
@@ -97,47 +105,68 @@ int main()
     if (renderer->frame(draw) || ppa.submissions != 2 || ppa.staging[0] != held || ppa.bad) return 2;
     ppa.stalled = -1;
     if (!renderer->frame(draw) || !renderer->stats().full_frame || !matches(ppa, image)) return 3;
-    if (ppa.submissions != 25 || ppa.synced || ppa.waits <= ppa.submissions) return 4;
+    if (ppa.submissions != 25 || ppa.flips != 1 || ppa.waits <= ppa.submissions) return 4;
 
     Panel fallback;
     fallback.reject = 2;
     renderer        = std::make_unique<tab5::Renderer>(fallback, surface);
     if (!renderer->frame(draw) || !matches(fallback, image)) return 5;
-    if (fallback.waits != 1 || fallback.synced != 22) return 6;
+    if (fallback.waits != 1 || fallback.flips != 1) return 6;
 
     Panel blocked;
     blocked.reject  = 2;
     blocked.stalled = 0;
     renderer        = std::make_unique<tab5::Renderer>(blocked, surface);
-    if (renderer->frame(draw) || blocked.synced || blocked.presented()) return 11;
+    if (renderer->frame(draw) || blocked.flips || blocked.presented()) return 11;
     blocked.stalled = -1;
     if (!renderer->frame(draw) || !matches(blocked, image) || blocked.submissions != 2) return 12;
 
     Panel cpu(false);
-    renderer     = std::make_unique<tab5::Renderer>(cpu, surface);
-    cpu.failSync = true;
-    if (renderer->frame(draw) || cpu.synced != 1 || cpu.presented()) return 7;
-    cpu.failSync = false;
+    renderer       = std::make_unique<tab5::Renderer>(cpu, surface);
+    cpu.failSubmit = true;
+    if (renderer->frame(draw) || cpu.flips != 1 || cpu.presented()) return 7;
+    cpu.failSubmit = false;
     if (!renderer->frame(draw) || !matches(cpu, image) || !renderer->stats().full_frame) return 8;
 
-    // A narrow update with row padding must leave the neighbouring pixels unchanged.
+    // Alternate disjoint and overlapping tiles, including separated runs in a scan line.
     for (auto* panel : {&cpu, &ppa}) {
-        const auto before = panel->frame;
-        uint16_t data[]{1, 2, 77, 3, 4, 77, 5, 6, 77};
-        auto patch = Surface::FromBytes(data, 2, 3, 6, PixelFormat::kRgb565);
-        panel->BeginFrame(tab5::screen);
-        panel->Present({1278, 717, 2, 3}, patch);
-        panel->EndFrame();
-        auto expected = before;
-        for (int i = 0; i < 3; ++i) {
-            expected[720 + 717 + i] = data[i * 3];
-            expected[717 + i]       = data[i * 3 + 1];
+        auto expected = panel->frame;
+        uint16_t data[16 * 17]{};
+        auto patch = Surface::FromBytes(data, 16, 16, 34, PixelFormat::kRgb565);
+        for (int n = 0; n < 6; ++n) {
+            panel->BeginFrame(tab5::screen);
+            for (int y : {0, 32, 704}) {
+                if (n % 2 && y != 32) continue;
+                const int x = n % 3 ? 1264 : 0;
+                for (int j = 0; j < 16; ++j) {
+                    for (int i = 0; i < 16; ++i) {
+                        data[j * 17 + i]                       = n * 1024 + y + i + j;
+                        expected[(1279 - x - i) * 720 + y + j] = data[j * 17 + i];
+                    }
+                }
+                const auto before = panel->frame;
+                panel->Present({int16_t(x), int16_t(y), 16, 16}, patch);
+                if (panel->frame != before) return 15;
+            }
+            panel->EndFrame();
+            if (!panel->presented() || panel->bad || panel->frame != expected) return 9;
         }
-        if (!panel->presented() || panel->bad || panel->frame != expected) return 9;
         panel->BeginFrame(tab5::screen);
-        panel->Present({1279, 718, 2, 3}, patch);
+        panel->Present({1279, 718, 16, 16}, patch);
         panel->EndFrame();
         if (panel->presented() || panel->frame != expected) return 10;
+
+        // A late completion leaves both pages owned by the controller.
+        renderer        = std::make_unique<tab5::Renderer>(*panel, surface);
+        panel->scanning = true;
+        if (renderer->frame(draw) || panel->presented() || panel->frame != expected) return 16;
+        const auto pending = panel->back;
+        const auto count   = panel->flips;
+        image[100] ^= 0xffff;
+        if (renderer->frame(draw) || panel->flips != count || panel->frame != expected || panel->back != pending)
+            return 17;
+        panel->scanning = false;
+        if (!renderer->frame(draw) || !matches(*panel, image)) return 18;
     }
 
     Panel diagnostic;

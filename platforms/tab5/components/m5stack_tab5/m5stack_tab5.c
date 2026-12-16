@@ -1385,7 +1385,7 @@ static esp_err_t init_ili9881c(bsp_lcd_handles_t* ret_handles)
         .dpi_clock_freq_mhz = 60,  // 720*1280 RGB24 60Hz RGB24 // 80,
         .in_color_format    = LCD_COLOR_FMT_RGB565,
         .out_color_format   = LCD_COLOR_FMT_RGB565,
-        .num_fbs            = 1,
+        .num_fbs            = 2,
         .video_timing =
             {
                 .h_size            = BSP_LCD_H_RES,
@@ -1540,7 +1540,7 @@ static esp_err_t init_st712x(bsp_lcd_handles_t* ret_handles, bool is_st7121)
         .dpi_clock_freq_mhz = 70,  // DPI clock frequency
         .in_color_format    = LCD_COLOR_FMT_RGB565,
         .out_color_format   = LCD_COLOR_FMT_RGB565,
-        .num_fbs            = 1,
+        .num_fbs            = 2,
         .video_timing =
             {
                 .h_size            = 720,

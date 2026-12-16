@@ -1,6 +1,6 @@
 #pragma once
 
-#include <graphics/renderer.h>
+#include "damage.h"
 #include <array>
 #include <cstring>
 
@@ -26,9 +26,17 @@ public:
     Scanout(const Scanout&)            = delete;
     Scanout& operator=(const Scanout&) = delete;
 
+    render::DisplayCaps Caps() const final
+    {
+        return {screen.width, screen.height, Damage::tile, Damage::tile};
+    }
+
     void BeginFrame(const render::Rect&) final
     {
-        _frame_ok = drain();
+        _frame_ok = drain() && finish_flip();
+        if (_frame_ok) {
+            _updated = {};
+        }
     }
 
     void Present(const render::Rect& area, const render::Surface& src) final
@@ -36,13 +44,17 @@ public:
         if (!_frame_ok) {
             return;
         }
-        if (!_frame || !screen.Contains(area) || area.height > stripRows || !src.Valid() ||
+        if (!_back || !_front || !screen.Contains(area) || area.height > stripRows || !src.Valid() ||
             src.format != render::PixelFormat::kRgb565 || src.width != area.width || src.height != area.height) {
             _frame_ok = false;
             return;
         }
 
         const auto target = physical(area);
+        if (!_updated.mark(target)) {
+            _frame_ok = false;
+            return;
+        }
         if (_accelerated) {
             const auto slot = _next;
             if (!ready(slot)) {
@@ -77,32 +89,35 @@ public:
         const size_t stride = src.EffectiveStrideBytes() / 2;
         const auto* first   = src.RowPtr(0);
         for (int row = 0; row < target.height; ++row) {
-            auto* out      = _frame + (target.y + row) * nativeWidth + target.x;
+            auto* out      = _back + (target.y + row) * nativeWidth + target.x;
             const auto* in = first + area.width - 1 - row;
             for (int x = 0; x < target.width; ++x) {
                 out[x] = in[x * stride];
             }
         }
-        _frame_ok = sync(target.y, target.height);
     }
 
     void EndFrame() final
     {
-        if (_frame_ok) {
-            _frame_ok = drain();
+        if (!_frame_ok || !drain()) {
+            _frame_ok = false;
+            return;
         }
+        _previous.restore(_back, _front, _updated);
+        _flipping = submit(_back);
+        _frame_ok = _flipping && finish_flip();
     }
 
     bool presented() const final
     {
-        return _frame_ok && !_pending[0] && !_pending[1];
+        return _frame_ok && !_flipping && !_pending[0] && !_pending[1];
     }
 
 protected:
-    // The platform retains the frame and both optional strip buffers until drain succeeds.
-    void configure(uint16_t* frame, uint16_t* first = nullptr, uint16_t* second = nullptr)
+    void configure(uint16_t* front, uint16_t* back, uint16_t* first = nullptr, uint16_t* second = nullptr)
     {
-        _frame       = frame;
+        _front       = front;
+        _back        = back;
         _buffers     = {first, second};
         _accelerated = first && second;
     }
@@ -115,9 +130,31 @@ protected:
 
     virtual bool start(int slot, const uint16_t* pixels, render::Rect target) = 0;
     virtual bool wait(int slot)                                               = 0;
-    virtual bool sync(int firstRow, int rows)                                 = 0;
+    virtual bool submit(uint16_t* frame)                                      = 0;
+    virtual bool wait_for_scanout()                                           = 0;
+
+    uint16_t* back_buffer() const
+    {
+        return _back;
+    }
 
 private:
+    bool finish_flip()
+    {
+        if (!_flipping) {
+            return true;
+        }
+        // A timeout does not cancel the pending DSI switch. Neither page can
+        // be written until the controller acknowledges the new scanout.
+        if (!wait_for_scanout()) {
+            return false;
+        }
+        std::swap(_front, _back);
+        _previous = _updated;
+        _flipping = false;
+        return true;
+    }
+
     bool ready(int slot)
     {
         if (_pending[slot] && !wait(slot)) {
@@ -127,7 +164,11 @@ private:
         return true;
     }
 
-    uint16_t* _frame = nullptr;
+    uint16_t* _front = nullptr;
+    uint16_t* _back  = nullptr;
+    Damage _previous;
+    Damage _updated;
+    bool _flipping = false;
     std::array<uint16_t*, 2> _buffers{};
     std::array<bool, 2> _pending{};
     int _next         = 0;
