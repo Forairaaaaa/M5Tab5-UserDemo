@@ -10,8 +10,9 @@ namespace tab5 {
 using namespace mcui::render;
 
 namespace {
-// Original 0.4 s springs, bounce 0.2 for windows and 0.3 for messages.
-constexpr mcui::core::SpringConfig _popup_spring{171.35f, 20.94f, 0.5f};
+// Shorten the card motion by 10% while preserving its damping ratio.
+constexpr float _speed = 1.f / 0.9f;
+constexpr mcui::core::SpringConfig _popup_spring{171.35f * _speed * _speed, 20.94f * _speed, 0.5f};
 constexpr mcui::core::SpringConfig _notice_spring{171.35f, 18.33f, 0.5f};
 
 bool contains(Rect rect, const hal::Input& event)

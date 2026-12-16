@@ -1,5 +1,6 @@
 #include <widgets/overlay.h>
 #include "screen.h"
+#include <cmath>
 #include <string>
 
 using namespace tab5;
@@ -35,16 +36,19 @@ int main()
     if (!draw()) return 1;
     const auto empty = display.pixels;
     const PopupStyle normal{centered(-300, -190, 60, 60), centered(0, 0, 600, 320)};
-    if (!popup.open(normal, now) || popup.open(normal, now) || !advance(80)) return 2;
+    if (!popup.open(normal, now) || popup.open(normal, now) || !advance(72)) return 2;
     if (popup.bounds().width <= 60 || popup.bounds().width >= 600) return 3;
     const auto mid = popup.bounds();
     mcui::core::SpringState original;
     original.SetTarget(1000);
     original.Step(80, {171.35f, 20.94f, 0.5f});
-    if (popup.motion().value != original.value || popup.motion().velocity != original.velocity) return 30;
+    const auto opening = popup.motion();
+    if (std::abs(opening.value - original.value) > 0.001f ||
+        std::abs(opening.velocity * 0.9f - original.velocity) > 0.01f)
+        return 30;
     click(1200, 530);
     if (passed || popup.state() != Popup::Closing || popup.bounds().width != mid.width) return 4;
-    if (popup.motion().velocity != original.velocity || !advance(160) || popup.bounds().width >= mid.width) return 21;
+    if (popup.motion().velocity != opening.velocity || !advance(160) || popup.bounds().width >= mid.width) return 21;
     const auto velocity = popup.motion().velocity;
     const auto width    = popup.bounds().width;
     if (!popup.open(normal, now) || popup.bounds().width != width || popup.motion().velocity != velocity ||

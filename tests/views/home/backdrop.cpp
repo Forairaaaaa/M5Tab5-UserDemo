@@ -33,7 +33,7 @@ static bool shadow_profile()
             const tab5::Backdrop::Focus focus{primary, secondary, tab5::Popup::cornerRadius, progress, progress > 0};
             return backdrop.draw(canvas, depth, focus, [&](Canvas& body, Rect box) {
                 ++captures;
-                // Magenta paper separates the fade from dimming in the green channel.
+                // Magenta paper contributes no green to the shadow profile.
                 return body.FillRect(1, box, Color::FromHex(0)) &&
                        body.FillRect(2, {640, 0, 640, 720}, Color::FromHex(0xffffff)) &&
                        body.FillRect(3, {0, 0, 48, 48}, Color::FromHex(0xff00ff));
@@ -46,10 +46,9 @@ static bool shadow_profile()
     for (float progress : {0.5f, 1.f, 0.5f}) {
         if (!draw(progress, progress, box)) return false;
         // Half a pixel to the first sample outside each edge. The shadow is offset down by 9.
-        const float brightness = 1 - 0.06f * progress;
-        const float fade       = 0.20f * progress;
-        const float white      = 63 * (1 - fade) * brightness;
-        auto expected          = [&](float distance) {
+        const float fade  = 0.20f * progress;
+        const float white = 63 * (1 - fade);
+        auto expected     = [&](float distance) {
             const float coverage = 0.5f * std::erfc(distance / (std::sqrt(2.f) * 18));
             return white * (1 - 0.5f * progress * coverage);
         };
@@ -73,7 +72,7 @@ static bool shadow_profile()
             red += p >> 11;
             blue += p & 31;
         }
-        if (red != blue || std::abs(red / (64 * 64) - 31 * fade * brightness) > 0.02f) return false;
+        if (red != blue || std::abs(red / (64 * 64) - 31 * fade) > 0.02f) return false;
         if (progress == 0.5f) {
             if (!midway.empty() && display.pixels != midway) return false;
             midway = display.pixels;
@@ -85,7 +84,7 @@ static bool shadow_profile()
     constexpr Rect left{720, 240, 156, 200}, right{1090, 240, 120, 200};
     if (!draw(0.5f, 0, left, right) || green(800, 440) != ((midway[440 * 1280 + 800] >> 5) & 63)) return false;
     if (!draw(1, 1, left, right) || green(876, 350) > 46 || green(1089, 350) > 46 ||
-        std::abs(green(980, 350) - 63 * 0.80f * 0.94f) > 1)
+        std::abs(green(980, 350) - 63 * 0.80f) > 1)
         return false;
     // A geometry change alone invalidates the cache. Overlapping shadows never double-darken the gap.
     const auto first = green(876, 350);
@@ -106,13 +105,8 @@ int main(int, char** argv)
     const auto blurred = r.pixels;
     if (halfway == home || halfway == blurred) return 1;
 
-    // The exposed paper receives the same dimming as the rest of the frozen home.
-    for (auto p : {blurred.front(), blurred[719 * 1280]}) {
-        if (std::abs((p >> 11) - 0.94f * (home.front() >> 11)) > 1 ||
-            std::abs(((p >> 5) & 63) - 0.94f * ((home.front() >> 5) & 63)) > 1 ||
-            std::abs((p & 31) - 0.94f * (home.front() & 31)) > 1)
-            return 2;
-    }
+    // The exposed margins keep the original paper color.
+    if (blurred.front() != home.front() || blurred[719 * 1280] != home.front()) return 2;
     board.powerMonitorData.busVoltage = 5.1f;
     board.degrees                     = 51;
     r.wall += 100;

@@ -96,9 +96,9 @@ int main(int, char** argv)
     r.tap(1239, 536);
     if (b.dimmed != 1 || b.releases != 1 || !visible()) return 3;
 
-    // The RS485 button is still displaced to the right at 210 ms.
+    // The RS485 button is still displaced to the right at 189 ms.
     r.tap(1137, 365);
-    r.advance(209);
+    r.advance(188);
     const auto moving = r.pixels;
     r.event(Input::Down, 1010, 535);
     r.advance(0);
@@ -110,7 +110,7 @@ int main(int, char** argv)
     r.tap(10, 10);
     r.advance(45);
     r.tap(1053, 245);
-    r.advance(209);
+    r.advance(188);
     // MBUS and Ext.Port1 share a clock but have different origins on this frame.
     r.tap(1023, 146);
     if (b.pins != 24 || b.toggles != 1) return 5;
