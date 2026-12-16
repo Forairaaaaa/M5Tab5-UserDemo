@@ -17,6 +17,11 @@ struct Board final : hal::HalBase {
     {
         return now;
     }
+    // The cursor round trip below compares every pixel, including the RTC seconds.
+    std::time_t wallTime() override
+    {
+        return 1735689600;
+    }
     void setSpeakerVolume(uint8_t level) override
     {
         volume = level;

@@ -72,6 +72,10 @@ foreach(board IN ITEMS tab5 tab5x)
     set_tests_properties(home_${board} runtime_${board} PROPERTIES ENVIRONMENT "TZ=Asia/Shanghai;SDL_VIDEODRIVER=dummy")
 endforeach()
 
+add_executable(entrance graphics/entrance.cpp)
+target_link_libraries(entrance PRIVATE desktop_tab5)
+add_test(NAME entrance COMMAND entrance)
+
 find_package(Threads REQUIRED)
 add_executable(camera platform/camera.cpp)
 target_compile_features(camera PRIVATE cxx_std_20)
