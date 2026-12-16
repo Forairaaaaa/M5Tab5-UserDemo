@@ -6,7 +6,7 @@ context: |
   Keep OpenSpec structural headings and SHALL/MUST keywords in English.
 
   M5Tab5-UserDemo 是 Tab5 和 Tab5X 的硬件演示固件，共享 app/ 应用层。
-  platforms/desktop 使用 SDL2；platforms/tab5 使用 ESP-IDF 和本仓库 BSP。
+  platforms/desktop 使用 SDL2，platforms/web 使用工程内的 Emscripten，platforms/tab5 使用 ESP-IDF 和本仓库 BSP。
   两种板型分别构建，横屏逻辑分辨率为 1280×720。
   项目自有目录沿用小写命名，多词用下划线；SDK 补丁放在 patches/，不改上游补丁内容。
   合入外部改动时按本仓库约定核对新增路径和默认配置，不照搬无关目录、生成文件或全局格式化改动。
