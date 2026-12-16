@@ -76,7 +76,9 @@ async function exercise(browser, board, viewport) {
   await tap(250, 325);
   await page.waitForTimeout(120);
   const high = await pixels(217, 321);
-  assert.ok(high[0] > high[1] + 80 && high[0] > 180, "GPIO output must toggle high");
+  const [red, green, blue] = high;
+  assert.ok(red > 180 && red > Math.max(green, blue) + 80 && Math.abs(green - blue) < 16,
+    "HIGH button must be red");
   assert.deepEqual(await pixels(293, 321), high);
   const one = await count();
   assert.notDeepEqual(one, zero);

@@ -165,12 +165,12 @@ private:
         const bool held = pressed(hit.Intersect(list_area(i >= 6)));
         const int y     = hit.y + hit.height / 2;
         const Rect face{hit.x, int16_t(y - 22), hit.width, 44};
-        const uint32_t fill = high ? 0xff866e : 0x363638;
-        const uint32_t down = high ? 0xe47560 : 0x4a4a4c;
+        const uint32_t fill = high ? 0xff6066 : 0x363638;
+        const uint32_t down = high ? 0xe84e56 : 0x4a4a4c;
         return label(canvas, id, r.x, y, "G" + std::to_string(_gpio_pins[i]), Montserrat24, 0xfafafa, Align::Left) &&
                canvas.RoundRect(id + 1, face, 12, Color::FromHex(held ? down : fill)) &&
                label(canvas, id + 2, face.x + face.width / 2, y, high ? "HIGH" : "LOW", Montserrat18,
-                     high ? 0x361611 : 0xd8d8dc);
+                     high ? 0x30090e : 0xd8d8dc);
     }
 
     bool draw_group(Canvas& canvas, int g) const
@@ -185,7 +185,7 @@ private:
         bool ok =
             label(canvas, 210 + g, left, box.y + 27, g ? "MBUS" : "Ext.Port1", theme::body, 0xfafafa, Align::Left);
         ok &= label(canvas, 214 + g, right, box.y + 27, std::to_string(high) + " HIGH", Montserrat16,
-                    high ? 0xff9581 : 0xb2b2b2, Align::Right);
+                    high ? 0xff8086 : 0xb2b2b2, Align::Right);
         ok &= canvas.Line(216 + g, {left, list.y}, {right, list.y}, 1, rule);
         if (g) {
             ok &= canvas.Line(218, {middle, int16_t(list.y + 12)}, {middle, int16_t(list.Bottom() - 12)}, 1, rule);
