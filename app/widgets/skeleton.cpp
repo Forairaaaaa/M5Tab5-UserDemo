@@ -40,10 +40,12 @@ bool Popup::drawSkeleton(Canvas& canvas, uint32_t id, Rect box, bool secondary) 
             break;
         case Skeleton::Calendar:
             block(43, 4, 14, 3, 46);
-            block(5, 13, 44, 10);
-            block(51, 13, 44, 10);
-            block(5, 29, 90, 50, 16);
-            for (int i = 0; i < 4; ++i) block(5 + 24 * i, 84, 18, 9);
+            block(4, 13, 20, 11);
+            block(26, 13, 30, 11);
+            block(4, 28, 52, 65, 16);
+            for (int i = 0; i < 3; ++i) block(64 + 11 * i, 14, 8, 61, 16);
+            block(62, 45, 34, 11);
+            block(62, 81, 34, 12, 48);
             break;
         case Skeleton::List:
             block(34, 5, 32, 4, 46);
