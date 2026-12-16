@@ -23,12 +23,28 @@ constexpr Pose _poses[]  = {{-.17f, 0, .18f, .15f},       {-.11f, .055f, .26f, .
                             {0, .995f, 1, .993f},         {0, .998f, 1, .997f},          {0, 1, 1, 1}};
 constexpr uint32_t _land = (std::size(_poses) - 1) * 30;
 
-inline uint16_t mix(uint32_t a, uint32_t b, uint32_t weight)
+// Leave five bits between channels so one multiply interpolates all three.
+// Keep the horizontal results spread out for the vertical interpolation.
+constexpr uint32_t _channels = 0x07e0f81f;
+
+inline uint32_t spread(uint32_t pixel)
 {
-    // Two packed RB components and one G component, rounded to RGB565.
-    const auto rb = ((a & 0xf81f) * (32 - weight) + (b & 0xf81f) * weight + 0x8010) >> 5;
-    const auto g  = ((a & 0x07e0) * (32 - weight) + (b & 0x07e0) * weight + 0x0200) >> 5;
-    return (rb & 0xf81f) | (g & 0x07e0);
+    return (pixel | (pixel << 16)) & _channels;
+}
+
+inline uint32_t interpolate(uint32_t a, uint32_t b, uint32_t weight)
+{
+    return (((a << 5) + (b - a) * weight + 0x02008010) >> 5) & _channels;
+}
+
+inline uint16_t pack(uint32_t pixel)
+{
+    return uint16_t(pixel | (pixel >> 16));
+}
+
+inline uint16_t mix(uint16_t a, uint16_t b, uint32_t weight)
+{
+    return pack(interpolate(spread(a), spread(b), weight));
 }
 
 // Prefilter the fine traces and small labels before shrinking the home artwork.
@@ -45,10 +61,12 @@ void downsample(const uint16_t* src, int w, int h, uint16_t* out)
 template <int Level>
 uint16_t sample(const uint16_t* src, int u, int v, int w = _width >> Level, int h = _height >> Level)
 {
-    const int x   = std::clamp((u >> Level) - 16, 0, (w - 1) * 32 - 1);
-    const int y   = std::clamp((v >> (Level + 11)) - 16, 0, (h - 1) * 32 - 1);
-    const auto* p = src + (y >> 5) * w + (x >> 5);
-    return mix(mix(p[0], p[1], x & 31), mix(p[w], p[w + 1], x & 31), y & 31);
+    const int x       = std::clamp((u >> Level) - 16, 0, (w - 1) * 32 - 1);
+    const int y       = std::clamp((v >> (Level + 11)) - 16, 0, (h - 1) * 32 - 1);
+    const auto* p     = src + (y >> 5) * w + (x >> 5);
+    const auto top    = interpolate(spread(p[0]), spread(p[1]), x & 31);
+    const auto bottom = interpolate(spread(p[w]), spread(p[w + 1]), x & 31);
+    return pack(interpolate(top, bottom, y & 31));
 }
 
 // Cache more samples during the fast part of the sweep. Only the visible
