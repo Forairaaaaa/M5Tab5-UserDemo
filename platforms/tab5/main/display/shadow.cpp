@@ -1,13 +1,18 @@
 #include "shadow.h"
 #include <algorithm>
 #include <cmath>
+#ifdef ESP_PLATFORM
+#include <driver/ppa.h>
+#include <esp_heap_caps.h>
+#endif
 
 namespace tab5 {
 namespace {
 using namespace mcui::render;
 
-constexpr int _shift  = 9;
-constexpr int _stride = screen.width;
+constexpr int _shift     = 9;
+constexpr int _stride    = screen.width;
+constexpr int _overshoot = 6;
 // Fold the dark shadow into both interpolation weights. At small sigmas
 // the sampled Gaussian is almost a delta, so interpolate by center weight.
 struct Blend {
@@ -30,15 +35,66 @@ inline unsigned mask(const Backdrop::Focus& focus, int x, int y)
     return focus.secondary.Empty() ? a : std::max(a, mask(focus.secondary, x, y));
 }
 
+#ifdef ESP_PLATFORM
+// A padded A8 shadow atlas fits any popup. Reposition its four quadrants
+// around the animated rectangle and let the PPA blend the cropped edges.
+constexpr int _pad          = 64;
+constexpr int _pitch        = screen.width + 2 * _pad;
+constexpr int _height       = screen.height + 2 * _pad;
+uint8_t* _atlas             = nullptr;
+ppa_client_handle_t _client = nullptr;
+
+bool stamp(const uint16_t* source, uint16_t* target, Rect box, Rect band, int current)
+{
+    const int cx = box.x + box.width / 2;
+    const int cy = box.y + box.height / 2 + _shift;
+    ppa_blend_oper_config_t op{};
+    op.in_bg.buffer = source;
+    op.in_bg.pic_w = op.out.pic_w = screen.width;
+    op.in_bg.pic_h = op.out.pic_h = screen.height;
+    op.in_bg.blend_cm = op.out.blend_cm = PPA_BLEND_COLOR_MODE_RGB565;
+    op.in_fg.buffer                     = _atlas;
+    op.in_fg.pic_w                      = _pitch;
+    op.in_fg.pic_h                      = _height;
+    op.in_fg.blend_cm                   = PPA_BLEND_COLOR_MODE_A8;
+    op.fg_alpha_update_mode             = PPA_ALPHA_SCALE;
+    op.fg_alpha_scale_ratio             = current / 510.f;
+    op.out.buffer                       = target;
+    op.out.buffer_size                  = screen.Area() * 2;
+    op.mode                             = PPA_TRANS_MODE_BLOCKING;
+    for (int y = band.y; y < band.Bottom();) {
+        const int bottom        = y < cy ? std::min<int>(cy, band.Bottom()) : band.Bottom();
+        op.in_fg.block_offset_y = y - _shift - (y < cy ? box.y : box.Bottom() - screen.height) + _pad;
+        op.in_bg.block_offset_y = op.out.block_offset_y = y;
+        op.in_bg.block_h = op.in_fg.block_h = bottom - y;
+        for (int x = band.x; x < band.Right();) {
+            const int right         = x < cx ? std::min<int>(cx, band.Right()) : band.Right();
+            op.in_fg.block_offset_x = x - (x < cx ? box.x : box.Right() - screen.width) + _pad;
+            op.in_bg.block_offset_x = op.out.block_offset_x = x;
+            op.in_bg.block_w = op.in_fg.block_w = right - x;
+            if (ppa_do_blend(_client, &op) != ESP_OK) return false;
+            x = right;
+        }
+        y = bottom;
+    }
+    return true;
+}
+#endif
+
 // During rapid travel share only the shadow strength across four pixels.
 // The RGB565 colors still come from four separate frozen home pixels.
-void shade(const uint16_t* source, uint16_t* target, Rect band, const Backdrop::Focus& focus, int current,
-           const Backdrop::Focus& outgoing, int prior)
+void shade(const Gaussian::Planes& planes, const Blend* table, uint16_t* target, Rect band,
+           const Backdrop::Focus& focus, int current, const Backdrop::Focus& outgoing, int prior)
 {
     for (int y = band.y; y < band.Bottom(); y += 2) {
         for (int x = band.x; x < band.Right(); x += 2) {
             unsigned amount = current * mask(focus, x, y - _shift);
             if (prior) amount += prior * mask(outgoing, x, y - _shift);
+            const auto* source = planes[0];
+            if (table) {
+                const auto mix = table[(amount + 127) / 255];
+                source         = planes[mix.plane + (mix.b > mix.a)];
+            }
             const unsigned bias = (0xc13fa9a9u * x + 0x91e10da5u * y) >> 24;
             const unsigned gain = 32 - ((amount + bias * 16) >> 12);
             auto darken         = [gain](uint32_t p) {
@@ -66,11 +122,39 @@ inline uint16_t filter(const Blend* table, const Gaussian::Planes& planes, int i
     return uint16_t(channel(a >> 11, b >> 11) << 11 | channel(a >> 5 & 63, b >> 5 & 63) << 5 | channel(a & 31, b & 31));
 }
 
+bool nearDestination(Rect box, Rect target)
+{
+    if (box.Empty() || target.Empty()) return box.Empty() && target.Empty();
+    return std::abs(box.x - target.x) <= _overshoot && std::abs(box.y - target.y) <= _overshoot &&
+           std::abs(box.Right() - target.Right()) <= _overshoot &&
+           std::abs(box.Bottom() - target.Bottom()) <= _overshoot;
+}
+
 bool same(Rect a, Rect b)
 {
     return a.x == b.x && a.y == b.y && a.width == b.width && a.height == b.height;
 }
 }  // namespace
+
+void CardShadow::prepare()
+{
+#ifdef ESP_PLATFORM
+    _atlas = static_cast<uint8_t*>(heap_caps_aligned_alloc(128, _pitch * _height, MALLOC_CAP_SPIRAM | MALLOC_CAP_DMA));
+    if (!_atlas) return;
+    ppa_client_config_t config{};
+    config.oper_type             = PPA_OPERATION_BLEND;
+    config.max_pending_trans_num = 1;
+    config.data_burst_length     = PPA_DATA_BURST_LENGTH_64;
+    if (ppa_register_client(&config, &_client) != ESP_OK) {
+        heap_caps_free(_atlas);
+        _atlas = nullptr;
+        return;
+    }
+    for (int y = 0; y < _height; ++y) {
+        for (int x = 0; x < _pitch; ++x) _atlas[y * _pitch + x] = mask(screen, x - _pad, y - _pad);
+    }
+#endif
+}
 
 void CardShadow::switchCard()
 {
@@ -85,26 +169,39 @@ void CardShadow::add(Rect box, bool opaque)
         Rect r = screen.Intersect({int16_t(x), int16_t(y), int16_t(w), int16_t(h)});
         if (!r.Empty()) _bands[_count++] = r;
     };
-    const int left = box.x - reach;
-    const int top  = box.y - reach + _shift;
+    const bool full  = _quality == std::size(blends);
+    const int extent = full ? reach : 36;
+    const int left   = box.x - extent;
+    const int top    = box.y - extent + _shift;
+    const int width  = box.width + 2 * extent;
     // The outgoing card no longer covers its shadow after a switch.
     if (!opaque) {
-        band(left, top, box.width + 2 * reach, box.height + 2 * reach);
+        band(left, top, width, box.height + 2 * extent);
         return;
     }
-    // Omit the solid interior and retain the four small rounded corners.
-    band(left, top, box.width + 2 * reach, reach + 1 - _shift);
-    band(left, box.Bottom() - 1, box.width + 2 * reach, reach + 1 + _shift);
-    band(left, box.y, reach + 1, box.height);
-    band(box.Right() - 1, box.y, reach + 1, box.height);
-    for (int x : {int(box.x), box.Right() - radius}) {
-        band(x, box.y, radius, radius);
-        band(x, box.Bottom() - radius, radius, radius);
+    // Keep enough pixels under the border for the last few pixels of rebound.
+    const int inset  = full ? _overshoot + 1 : 1;
+    const int corner = radius + inset - 1;
+    band(left, top, width, extent + inset - _shift);
+    band(left, box.Bottom() - inset, width, extent + inset + _shift);
+    band(left, box.y, extent + inset, box.height);
+    band(box.Right() - inset, box.y, extent + inset, box.height);
+    for (int x : {int(box.x), box.Right() - corner}) {
+        band(x, box.y, corner, corner);
+        band(x, box.Bottom() - corner, corner, corner);
     }
 }
 
 bool CardShadow::draw(Canvas& canvas, Gaussian& blur, uint16_t* pixels, float depth, Focus focus, float quality)
 {
+    // Anchor only the shadow. The card and its hit area follow the original spring.
+    if (quality == 1 && !focus.closing && focus.opaque && focus.progress >= 0.99f && depth >= 0.99f &&
+        nearDestination(focus.primary, focus.destination) &&
+        nearDestination(focus.secondary, focus.secondaryDestination)) {
+        focus.primary   = focus.destination;
+        focus.secondary = focus.secondaryDestination;
+        depth = focus.progress = 1;
+    }
     const int strength = std::lround(std::clamp(depth, 0.f, 1.f) * 255);
     const int current  = std::clamp(int(std::lround(focus.progress * 255)), 0, strength);
     const int prior    = _outgoing.primary.Empty() ? 0 : strength - current;
@@ -127,9 +224,16 @@ bool CardShadow::draw(Canvas& canvas, Gaussian& blur, uint16_t* pixels, float de
         }
         for (size_t i = 0; i < _count; ++i) {
             auto& r = _bands[i];
-            if (!detail) {
+#ifdef ESP_PLATFORM
+            if (!detail && !prior && focus.secondary.Empty() && _client &&
+                stamp(blur.planes()[0], pixels, focus.primary, r, current))
+                continue;
+#endif
+            if (detail < int(std::size(blends))) {
                 r = r.AlignTo(2, 2, screen);
-                shade(blur.planes()[0], pixels, r, focus, current, _outgoing, prior);
+                if (detail) blur.refresh(r);
+                shade(blur.planes(), detail ? blends[detail - 1] : nullptr, pixels, r, focus, current, _outgoing,
+                      prior);
                 continue;
             }
             blur.refresh(r);

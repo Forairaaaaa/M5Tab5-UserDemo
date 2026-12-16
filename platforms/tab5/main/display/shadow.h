@@ -10,6 +10,7 @@ namespace tab5 {
 // The same RGB565 storage backs the clipped bands of both GPIO cards.
 class CardShadow {
 public:
+    static void prepare();
     void switchCard();
     bool draw(render::Canvas& canvas, Gaussian& blur, uint16_t* pixels, float depth, Backdrop::Focus focus,
               float quality);

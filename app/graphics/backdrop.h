@@ -15,6 +15,7 @@ public:
         bool opaque;
         float velocity = 0;  // Card travel per second.
         bool closing   = false;
+        mcui::render::Rect destination{}, secondaryDestination{};
     };
 
     Backdrop();

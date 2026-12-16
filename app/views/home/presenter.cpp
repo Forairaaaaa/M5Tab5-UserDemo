@@ -272,14 +272,18 @@ bool HomePresenter::update(uint32_t now, std::time_t wallTime)
 
 bool HomePresenter::draw(mcui::render::Canvas& canvas) const
 {
-    const auto& popup = _panel ? _panel->popup() : _state.wifi;
+    const auto& popup    = _panel ? _panel->popup() : _state.wifi;
+    const auto secondary = _panel ? _panel->secondaryDestination() : mcui::render::Rect{};
+    const auto motion    = popup.motion();
     const Backdrop::Focus focus{popup.bounds(),
-                                _panel ? _panel->secondaryBounds() : mcui::render::Rect{},
+                                secondary.Empty() ? secondary : popup.bounds(secondary),
                                 Popup::cornerRadius,
-                                popup.motion().value / 1000.f,
+                                motion.value / 1000.f,
                                 popup.opacity() == 255,
-                                popup.motion().velocity / 1000.f,
-                                popup.state() == Popup::Closing};
+                                motion.velocity / 1000.f,
+                                popup.state() == Popup::Closing,
+                                popup.destination(),
+                                secondary};
     const bool home = _frozen ? _backdrop.draw(canvas, _depth.value / 1000.f, focus,
                                                [&](auto& body, auto) { return _view.draw(body, _state); })
                               : _view.draw(canvas, _state);

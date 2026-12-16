@@ -14,9 +14,10 @@ int main(int, char** argv)
     tab5::Backdrop layer;
     auto green = [&](int x, int y) { return (display.pixels[y * 1280 + x] >> 5) & 63; };
     auto draw  = [&](float depth, Rect primary = {}, Rect secondary = {}, float progress = -1, float velocity = 0,
-                    bool closing = false) {
-        const tab5::Backdrop::Focus focus{primary, secondary, 24,     progress < 0 ? depth : progress,
-                                          true,    velocity,  closing};
+                    bool closing = false, Rect destination = {}, Rect secondTarget = {}) {
+        const tab5::Backdrop::Focus focus{primary,     secondary, 24,      progress < 0 ? depth : progress,
+                                          true,        velocity,  closing, destination,
+                                          secondTarget};
         return display.renderer->frame([&](Canvas& canvas) {
             return layer.draw(canvas, depth, focus, [&](Canvas& c, Rect) {
                 ++captures;
@@ -70,6 +71,15 @@ int main(int, char** argv)
     if (!draw(1, box) || green(639, 342) <= edge || display.pixels != levels.back()) return 22;
     if (!draw(1, box, {}, 1, -0.1f, true) || display.pixels != fast) return 24;
     if (!draw(1, box) || display.pixels != levels.back()) return 25;
+    // Late spring samples share the destination shadow. A larger move
+    // must invalidate it, even at identical strength.
+    if (!draw(1, {416, 148, 444, 196}, {}, 1.005f, 0.02f, false, box) || display.renderer->stats().dirty_pixels ||
+        display.pixels != levels.back())
+        return 26;
+    if (!draw(1, {410, 148, 450, 196}, {}, 1.005f, 0.02f, false, box) || !display.renderer->stats().dirty_pixels ||
+        display.pixels == levels.back())
+        return 27;
+    if (!draw(1, box) || display.pixels != levels.back()) return 28;
     // Switching exposes the former card's interior. Its shadow must
     // remain there while the new card starts at zero progress.
     layer.switchCard();
@@ -91,6 +101,9 @@ int main(int, char** argv)
     const Rect left{180, 220, 360, 180}, right{720, 160, 400, 320};
     if (!draw(1, left, right)) return 10;
     const auto pair = display.pixels;
+    if (!draw(1, {184, 221, 360, 180}, {716, 155, 402, 321}, 1.005f, 0.03f, false, left, right) ||
+        display.renderer->stats().dirty_pixels || display.pixels != pair)
+        return 29;
     if (!draw(1, left) || display.pixels == pair) return 11;
     for (int y = 0; y < 720; ++y) {
         const auto a = pair.begin() + 1280 * y;

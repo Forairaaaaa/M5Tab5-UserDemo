@@ -29,7 +29,7 @@ public:
         return _popup;
     }
 
-    virtual mcui::render::Rect secondaryBounds() const
+    virtual mcui::render::Rect secondaryDestination() const
     {
         return {};
     }

@@ -34,7 +34,7 @@ Pixels allocate()
 {
 #ifdef ESP_PLATFORM
     return Pixels(
-        static_cast<uint16_t*>(heap_caps_aligned_alloc(16, screen.Area() * 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)));
+        static_cast<uint16_t*>(heap_caps_aligned_alloc(128, screen.Area() * 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)));
 #else
     return Pixels(static_cast<uint16_t*>(std::malloc(screen.Area() * 2)));
 #endif
@@ -102,6 +102,7 @@ struct Artwork {
             vTaskDelay(1);
 #endif
         }
+        CardShadow::prepare();
         ready.store(true);
     }
 

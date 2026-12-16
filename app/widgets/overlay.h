@@ -46,6 +46,10 @@ public:
         return _state == Opening || _state == Open;
     }
     uint8_t opacity() const;
+    mcui::render::Rect destination() const
+    {
+        return _style.target;
+    }
 
     mcui::core::SpringState motion() const
     {
