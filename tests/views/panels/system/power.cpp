@@ -43,16 +43,29 @@ int main(int, char** argv)
     r.advance(20000);
     if (board.calls != "O") return 4;
     const int entry[] = {41, 115, 188, 262}, button[] = {238, 238, 275, 322};
+    const char* names[] = {"off", "touch", "shake", "alarm"};
     for (int i = 0; i < 4; i++) {
         int sounds = progressions;
         r.open(1202, entry[i]);
-        r.dismiss(739, button[i]);
+        r.save(names[i]);
+        const auto idle = r.pixels;
+        r.event(hal::Input::Down, 608, button[i]);
+        r.advance(16);
+        if (r.pixels == idle) return 8;
+        r.event(hal::Input::Cancel, 608, button[i]);
+        r.advance(16);
+        if (r.pixels != idle) return 9;
+        r.tap(763, button[i]);
+        r.swipe(919, button[i], button[i] - 70);
+        r.advance(50);
+        if (r.pixels != idle || board.calls.size() != size_t(i + 1)) return 10;
+        r.dismiss(608, button[i]);
         if (board.calls.size() != size_t(i + 1) || progressions != sounds + (i == 3 ? 1 : 2)) return 5;
         r.open(1202, entry[i]);
-        r.event(hal::Input::Down, 970, button[i]);
+        r.event(hal::Input::Down, 919, button[i]);
         r.advance(50);
-        if (board.calls.size() != size_t(i + 1)) return 6;
-        r.event(hal::Input::Up, 970, button[i]);
+        if (board.calls.size() != size_t(i + 1) || r.pixels == idle) return 6;
+        r.event(hal::Input::Up, 919, button[i]);
         r.tap(970, button[i]);
         r.advance(20000);
     }

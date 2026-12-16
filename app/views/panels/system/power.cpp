@@ -8,26 +8,26 @@ using namespace mcui::render;
 
 struct Dialog {
     PopupStyle style;
-    uint32_t confirm;
+    uint32_t accent;
     const char* message;
     void (hal::HalBase::*command)();
 };
 
 constexpr Dialog _dialogs[] = {
     {{centered(562, -319, 146, 70), centered(123, -200, 703, 291), Skeleton::Dialog, 0xb14948, 0x783a39},
-     0xe65a57,
+     0x842b2b,
      "",
      &hal::HalBase::powerOff},
     {{centered(562, -245, 146, 70), centered(123, -200, 703, 291), Skeleton::Dialog, 0x6b6d48, 0x54553d},
-     0x979a60,
+     0x414326,
      "Touch the screen to wake it up.",
      &hal::HalBase::sleepAndTouchWakeup},
-    {{centered(562, -172, 146, 70), centered(123, -163, 703, 291), Skeleton::Dialog, 0xb18f6c, 0x896b4d},
-     0xd5aa7e,
+    {{centered(562, -172, 146, 70), centered(123, -163, 703, 291), Skeleton::Dialog, 0xaa8766, 0x896b4d},
+     0x694528,
      "Please place it still before confirming.",
      &hal::HalBase::sleepAndShakeWakeup},
     {{centered(562, -98, 146, 70), centered(123, -116, 703, 291), Skeleton::Dialog, 0x637991, 0x435a73},
-     0x709dce,
+     0x2f4865,
      "It will automatically wake up in 10 seconds.",
      &hal::HalBase::sleepAndRtcWakeup}};
 
@@ -47,14 +47,23 @@ private:
     uint32_t _start_time;
     int _remaining = 15;
 
-    int center_y() const
-    {
-        return _dialog.style.target.y + 145;
-    }
-
     Rect button(bool confirm) const
     {
-        return centered(confirm ? 330 : 99, center_y() - 360 + 78, 183, 58);
+        constexpr int inset = 50, gap = 19, height = 68;
+        const auto box      = _dialog.style.target;
+        const int16_t width = (box.width - 2 * inset - gap) / 2;
+        const int16_t x     = confirm ? box.Right() - inset - width : box.x + inset;
+        return {x, int16_t(box.Bottom() - 38 - height), width, height};
+    }
+
+    bool drawButton(Canvas& canvas, uint32_t id, bool primary, const char* text) const
+    {
+        const auto box = button(primary);
+        auto fill      = primary ? theme::text : Color::FromHex(_dialog.accent);
+        if (pressed(box)) fill.a = 192;
+        return canvas.RoundRect(id, box, 16, fill) &&
+               label(canvas, id + 1, box.x + box.width / 2, box.y + box.height / 2, text, Montserrat24,
+                     primary ? _dialog.accent : 0xffffff);
     }
 
     void confirm(uint32_t now)
@@ -98,21 +107,21 @@ private:
     {
         const bool off   = _action == PowerAction::Off;
         const bool shake = _action == PowerAction::Shake;
+        const int left   = button(false).x;
+        const int top    = _dialog.style.target.y;
         bool ok =
-            label(canvas, 210, 462, center_y() - 92,
+            label(canvas, 210, left, top + 59,
                   _action == PowerAction::Touch ? "Your device will enter sleepmode." : "Your device will shut down.",
                   Montserrat36, 0xffffff, Align::Left);
-        ok &= label(canvas, 211, 462, center_y() - (shake ? 37 : 21),
+        ok &= label(canvas, 211, left, top + (shake ? 106 : 116),
                     off ? "Shut down automatically in " + std::to_string(_remaining) + " seconds." : _dialog.message,
                     Montserrat24, 0xffffff, Align::Left);
         if (shake) {
-            ok &= label(canvas, 212, 462, center_y() - 6, "Shake the device to wake it up.", Montserrat24, 0xffffff,
+            ok &= label(canvas, 212, left, top + 138, "Shake the device to wake it up.", Montserrat24, 0xffffff,
                         Align::Left);
         }
-        ok &= canvas.RoundRect(213, button(false), 18, Color::FromHex(_dialog.style.border));
-        ok &= canvas.RoundRect(214, button(true), 18, Color::FromHex(_dialog.confirm));
-        ok &= label(canvas, 215, 739, center_y() + 78, "Cancel", Montserrat24, 0xffffff);
-        ok &= label(canvas, 216, 970, center_y() + 78, off ? "Shut Down" : "Sleep", Montserrat24, 0xffffff);
+        ok &= drawButton(canvas, 213, false, "Cancel");
+        ok &= drawButton(canvas, 215, true, off ? "Shut Down" : "Sleep");
         return ok;
     }
 };

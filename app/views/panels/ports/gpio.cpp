@@ -137,7 +137,7 @@ private:
     {
         bool ok  = true;
         auto box = _panel_bounds[g];
-        if (!pushClip(canvas, {box.x, int16_t(box.y + 4), box.width, int16_t(box.height - 8)})) {
+        if (!pushClip(canvas, {box.x, int16_t(box.y + 8), box.width, int16_t(box.height - 16)})) {
             return false;
         }
         ok &= label(canvas, 210 + g, box.x + box.width / 2, box.y + 26 - _offsets[g], g ? "MBUS" : "Ext.Port1",
@@ -155,7 +155,7 @@ private:
             ok &= label(canvas, id + 3, r.x + 162, r.y + 31, _pin_high[i] ? "HIGH" : "LOW", theme::body, 0xffffff);
         }
         canvas.PopClip();
-        ok &= scrollbar(canvas, 212 + g, box, height(g), _offsets[g]);
+        ok &= scrollbar(canvas, 212 + g, box, height(g), _offsets[g], Popup::cornerRadius);
         return ok;
     }
 };

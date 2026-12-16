@@ -26,10 +26,10 @@ bool Popup::drawSkeleton(Canvas& canvas, uint32_t id, Rect box, bool secondary) 
 
     switch (_style.skeleton) {
         case Skeleton::Dialog:
-            block(7, 14, 64, 9, 54);
-            block(7, 39, 51, 6);
-            block(34, 67, 26, 20);
-            block(67, 67, 26, 20, 48);
+            block(7, 16, 64, 9, 54);
+            block(7, 37, 51, 6);
+            block(7, 64, 41, 23);
+            block(52, 64, 41, 23, 48);
             break;
         case Skeleton::Fields:
             block(6, 23, 22, 6, 48);

@@ -40,6 +40,11 @@ public:
     }
 
 protected:
+    bool pressed(mcui::render::Rect box) const
+    {
+        return _is_pressed && !_has_moved && inside(box, _press_start);
+    }
+
     // Canvas clips are specified in screen coordinates, even under a translation.
     static bool pushClip(mcui::render::Canvas& canvas, mcui::render::Rect box)
     {
