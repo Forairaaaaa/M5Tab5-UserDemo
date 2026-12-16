@@ -236,14 +236,17 @@ The configuration is saved in the project's `sdkconfig`. The defaults use Size
 
 The [shared theme](app/graphics/theme.h) provides dark surfaces and Montserrat 22.
 Images and bitmap fonts are compiled into the application. The display
-uses RGB565 strips. Tab5X draws into two alternating 16-row DMA strips in
+uses RGB565 strips. Both boards draw into two alternating 16-row DMA strips in
 internal SRAM (80 KiB total). If internal memory is tight, the display uses
-32-row strips in PSRAM. The original Tab5 keeps a separate raster surface.
-Both boards commit complete frames to the DSI back buffer and wait for scanout
-before reusing the old page.
+32-row strips in PSRAM. Both boards commit complete frames to the DSI back
+buffer and wait for scanout before reusing the old page.
 
-While a card is open, the launcher stays frozen at its original size and
-brightness. Tab5X uses a lightweight shadow during fast travel and dismissal.
+Cards open with a static preview and close with a skeleton that follows the
+card's outline. Taps can interrupt either direction. The launcher stays
+frozen at its original size and brightness until the last card closes.
+Only the area under the card shadow softens as the card settles.
+
+Tab5 and Tab5X use a lightweight shadow during fast travel and dismissal.
 The PPA blends a cached alpha mask over the frozen launcher. While the card
 moves, the second core prepares two sets of edge strips for its destination,
 using five full-resolution Gaussian images in PSRAM. The renderer reuses

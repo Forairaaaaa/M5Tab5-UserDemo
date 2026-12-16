@@ -104,13 +104,17 @@ add_custom_command(OUTPUT "${shadow_table}"
     COMMAND "${Python3_EXECUTABLE}" "${shadow_script}" "${shadow_table}"
     DEPENDS "${shadow_script}"
     VERBATIM)
-add_executable(backdrop_device
-    platform/backdrop.cpp
-    "${root}/platforms/tab5/main/display/backdrop.cpp"
-    "${root}/platforms/tab5/main/display/gaussian.cpp"
-    "${root}/platforms/tab5/main/display/shadow.cpp"
-    "${shadow_table}")
-target_include_directories(backdrop_device PRIVATE "${CMAKE_CURRENT_BINARY_DIR}" "${root}/platforms/tab5/main" views/panels graphics)
-target_link_libraries(backdrop_device PRIVATE desktop_tab5x)
-add_test(NAME backdrop_device COMMAND backdrop_device)
-set_tests_properties(backdrop_device PROPERTIES ENVIRONMENT "TZ=Asia/Shanghai")
+add_custom_target(shadow_table DEPENDS "${shadow_table}")
+foreach(board IN ITEMS tab5 tab5x)
+    set(target "backdrop_device_${board}")
+    add_executable(${target}
+        platform/backdrop.cpp
+        "${root}/platforms/tab5/main/display/backdrop.cpp"
+        "${root}/platforms/tab5/main/display/gaussian.cpp"
+        "${root}/platforms/tab5/main/display/shadow.cpp")
+    add_dependencies(${target} shadow_table)
+    target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}" "${root}/platforms/tab5/main" views/panels graphics)
+    target_link_libraries(${target} PRIVATE desktop_${board})
+    add_test(NAME ${target} COMMAND ${target})
+    set_tests_properties(${target} PROPERTIES ENVIRONMENT "TZ=Asia/Shanghai")
+endforeach()

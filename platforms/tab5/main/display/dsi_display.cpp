@@ -29,7 +29,7 @@ bool IRAM_ATTR scan_complete(esp_lcd_panel_handle_t, esp_lcd_dpi_panel_event_dat
 }
 }  // namespace
 
-esp_err_t DsiDisplay::open(esp_lcd_panel_handle_t panel, bool direct)
+esp_err_t DsiDisplay::open(esp_lcd_panel_handle_t panel)
 {
     if (!panel) {
         return ESP_ERR_INVALID_ARG;
@@ -59,12 +59,12 @@ esp_err_t DsiDisplay::open(esp_lcd_panel_handle_t panel, bool direct)
         return registered;
     }
     _panel         = panel;
-    const auto ppa = enable_ppa(front, back, direct);
+    const auto ppa = enable_ppa(front, back);
     if (ppa != ESP_OK) {
         ESP_LOGW(_tag, "PPA unavailable (%s), using CPU rotation", esp_err_to_name(ppa));
         release_ppa();
     }
-    if (!direct || !_client) {
+    if (!_client) {
         _raster = static_cast<uint16_t*>(heap_caps_malloc(_strip_bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
         if (!_raster) return ESP_ERR_NO_MEM;
     }
@@ -79,7 +79,7 @@ render::Surface DsiDisplay::surface(unsigned slot) const
                                       render::PixelFormat::kRgb565);
 }
 
-esp_err_t DsiDisplay::enable_ppa(const void* front, const void* back, bool direct)
+esp_err_t DsiDisplay::enable_ppa(const void* front, const void* back)
 {
     size_t alignment  = 0;
     const auto result = esp_cache_get_alignment(_dma_caps, &alignment);
@@ -111,7 +111,7 @@ esp_err_t DsiDisplay::enable_ppa(const void* front, const void* back, bool direc
     constexpr size_t reserveBytes = 128 * 1024;
     constexpr size_t stagingBytes = 2 * fastRows * screen.width * sizeof(uint16_t);
     const bool internal =
-        direct && heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) >= reserveBytes + stagingBytes &&
+        heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) >= reserveBytes + stagingBytes &&
         reserve(fastRows, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
     if (!internal && !reserve(stripRows, _dma_caps)) return ESP_ERR_NO_MEM;
     for (auto& done : _done) {
