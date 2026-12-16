@@ -43,14 +43,26 @@ void downsample(const uint16_t* src, int w, int h, uint16_t* out)
 }
 
 template <int Level>
-uint16_t sample(const uint16_t* src, int u, int v)
+uint16_t sample(const uint16_t* src, int u, int v, int w = _width >> Level, int h = _height >> Level)
 {
-    constexpr int w = _width >> Level, h = _height >> Level;
     const int x   = std::clamp((u >> Level) - 16, 0, (w - 1) * 32 - 1);
     const int y   = std::clamp((v >> (Level + 11)) - 16, 0, (h - 1) * 32 - 1);
     const auto* p = src + (y >> 5) * w + (x >> 5);
     return mix(mix(p[0], p[1], x & 31), mix(p[w], p[w + 1], x & 31), y & 31);
 }
+
+// Cache more samples during the fast part of the sweep. Only the visible
+// rectangle is stored, so the first few frames are particularly cheap.
+constexpr uint32_t _times[] = {18, 36, 54, 72, 91, 112, 137, 168, 209, 265, 340};
+
+struct Image {
+    std::unique_ptr<uint16_t[]> pixels;
+    Rect box{};
+};
+
+struct Frame : Image {
+    Image logo;
+};
 
 struct Projection {
     struct Column {
@@ -119,27 +131,147 @@ struct Projection {
 };
 }  // namespace
 
-bool HomeEntrance::draw(Canvas& canvas, uint32_t elapsed, const Snapshot::Paint& paint)
+struct HomeEntrance::Cache {
+    Snapshot home;
+    const uint16_t* src = nullptr;
+    Projection projection;
+    std::unique_ptr<uint16_t[]> levels;
+    Frame frames[std::size(_times)];
+    size_t ready = 0, selected = 0;
+    int row        = 0;
+    bool exhausted = false;
+};
+
+HomeEntrance::HomeEntrance(bool bake) : _bake(bake)
 {
-    const bool prepare = !_home.ready();
-    const auto* src    = _home.freeze(canvas, screen, 0xffffff, paint);
-    if (prepare && src) {
-        _pixels.reset(new (std::nothrow) uint16_t[screen.Area()]);
-        if (!_pixels) return true;
-        _levels.reset(new (std::nothrow) uint16_t[screen.Area() / 4 + screen.Area() / 16]);
-        if (_levels) {
-            downsample(src, _width, _height, _levels.get());
-            downsample(_levels.get(), _width / 2, _height / 2, _levels.get() + screen.Area() / 4);
+}
+
+HomeEntrance::~HomeEntrance() = default;
+
+void HomeEntrance::release()
+{
+    _cache.reset();
+}
+
+HomeEntrance::Logo::Logo(uint32_t ms)
+{
+    const float t = ms / float(logoDuration);
+    scale         = 1.f - .22f * t * t;
+    alpha         = std::lround(255 * (1.f - t * t * (3.f - 2.f * t)));
+}
+
+void HomeEntrance::prepareLogo(Canvas& canvas, Rect bounds, const Snapshot::Paint& paint)
+{
+    if (!_cache || !_cache->src || _cache->frames[0].logo.pixels) return;
+    // Before the window reaches the wordmark it sits entirely on white. Flatten both
+    // parts once and bake the retreat, avoiding translucent transforms at playback.
+    Snapshot original;
+    const auto* src = original.freeze(canvas, bounds, 0xffffff, paint);
+    if (!src) return;
+    for (size_t i = 0; i < std::size(_times) && _times[i] < logoDuration; ++i) {
+        const Logo pose(_times[i]);
+        auto& image = _cache->frames[i].logo;
+        const int w = bounds.width, h = bounds.height;
+        image.box = {int16_t(std::lround(640 + (bounds.x - 640) * pose.scale)),
+                     int16_t(std::lround(360 + (bounds.y - 360) * pose.scale)), int16_t(std::lround(w * pose.scale)),
+                     int16_t(std::lround(h * pose.scale))};
+        image.pixels.reset(new (std::nothrow) uint16_t[image.box.Area()]);
+        if (!image.pixels) return;
+        const int dx      = std::lround(65536.f / pose.scale);
+        const int opacity = (pose.alpha * 32 + 127) / 255;
+        auto* out         = image.pixels.get();
+        for (int y = 0; y < image.box.height; ++y) {
+            const int v = y * dx + dx / 2;
+            for (int x = 0; x < image.box.width; ++x) {
+                const int u = (x * dx + dx / 2) >> 11;
+                *out++      = mix(0xffff, sample<0>(src, u, v, w, h), opacity);
+            }
         }
     }
-    // On allocation failure keep the logo until the normal live handoff.
-    if (!elapsed || !ready()) return true;
-    if (elapsed >= _land) return canvas.BlitSurface(110, SurfaceView::FromRgb565(src, _width, _height, _width), {});
-    Projection projection;
-    const auto box = projection.setup(elapsed);
-    projection.paint(src, _levels.get(), box, _pixels.get());
-    const auto view = SurfaceView::FromRgb565(_pixels.get(), box.width, box.height, box.width);
-    return canvas.BlitSurface(110, view, {box.x, box.y}, elapsed);
+}
+
+void HomeEntrance::prepareNext()
+{
+    if (!_cache || !_bake || _elapsed) return;
+    auto& c = *_cache;
+    if (!c.src || c.exhausted || c.ready == std::size(_times)) return;
+    auto& frame = c.frames[c.ready];
+    if (!c.row) {
+        frame.box = c.projection.setup(_times[c.ready]);
+        if (!c.projection.mip) c.levels.reset();
+        frame.pixels.reset(new (std::nothrow) uint16_t[frame.box.Area()]);
+        if (!frame.pixels) {
+            c.exhausted = true;
+            return;
+        }
+    }
+    // Work in strips between logo updates, without extending the animation.
+    auto strip = frame.box;
+    strip.y += c.row;
+    strip.height = std::min(24, frame.box.height - c.row);
+    c.projection.paint(c.src, c.levels.get(), strip, frame.pixels.get() + c.row * strip.width);
+    c.row += strip.height;
+    if (c.row == frame.box.height) {
+        c.row = 0;
+        ++c.ready;
+    }
+}
+
+bool HomeEntrance::advance(uint32_t ms)
+{
+    if (!_cache || !_cache->src) return false;
+    auto& c       = *_cache;
+    uint32_t next = std::min(ms, _land);
+    if (_bake && next < _land) {
+        next = 0;
+        for (size_t i = 0; i < c.ready && _times[i] <= ms; ++i) {
+            c.selected = i;
+            next       = _times[i];
+        }
+        // Never display an unfinished strip or hold a partial pose on a slow boot.
+        if (next && ms > next + 80) next = _land;
+    }
+    if (next == _elapsed) return false;
+    _elapsed = next;
+    return true;
+}
+
+bool HomeEntrance::draw(Canvas& canvas, const Snapshot::Paint& paint)
+{
+    if (!_cache) {
+        _cache.reset(new (std::nothrow) Cache);
+        if (!_cache) return true;
+        auto& c = *_cache;
+        c.src   = c.home.freeze(canvas, screen, 0xffffff, paint);
+        if (!c.src) return true;
+        if (!_bake) {
+            c.frames[0].pixels.reset(new (std::nothrow) uint16_t[screen.Area()]);
+            if (!c.frames[0].pixels) {
+                c.src = nullptr;
+                return true;
+            }
+        }
+        c.levels.reset(new (std::nothrow) uint16_t[screen.Area() / 4 + screen.Area() / 16]);
+        if (c.levels) {
+            downsample(c.src, _width, _height, c.levels.get());
+            downsample(c.levels.get(), _width / 2, _height / 2, c.levels.get() + screen.Area() / 4);
+        }
+    }
+    if (!_elapsed) return true;
+    auto& c = *_cache;
+    if (_elapsed == _land) return canvas.BlitSurface(110, SurfaceView::FromRgb565(c.src, _width, _height, _width), {});
+    auto& frame = c.frames[c.selected];
+    if (!_bake) {
+        frame.box = c.projection.setup(_elapsed);
+        c.projection.paint(c.src, c.levels.get(), frame.box, frame.pixels.get());
+    }
+    const auto box  = frame.box;
+    const auto view = SurfaceView::FromRgb565(frame.pixels.get(), box.width, box.height, box.width);
+    if (!canvas.BlitSurface(110, view, {box.x, box.y}, _elapsed)) return false;
+    if (!frame.logo.pixels) return true;
+    const auto r    = frame.logo.box;
+    const auto logo = SurfaceView::FromRgb565(frame.logo.pixels.get(), r.width, r.height, r.width);
+    return canvas.BlitSurface(111, logo, {r.x, r.y}, _elapsed);
 }
 
 }  // namespace tab5

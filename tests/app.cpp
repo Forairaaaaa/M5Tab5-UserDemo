@@ -73,7 +73,7 @@ static void quit()
     SDL_PushEvent(&e);
 }
 
-static int exercise(bool preview, const char* output)
+static int exercise(bool preview, const char* output, tab5::BootView::Transition transition)
 {
     SdlDisplay display;
     if (!display.open()) return 1;
@@ -120,7 +120,7 @@ static int exercise(bool preview, const char* output)
         SdlDisplay& sdl;
         tab5::PointerInput pointer;
     } replay(display);
-    tab5::App app(board, replay, *renderer, tab5::BootView::Window);
+    tab5::App app(board, replay, *renderer, transition);
     std::vector<uint16_t> landing;
     // At a 10 ms step the suffix comes to rest at 2460 ms.
     constexpr uint32_t settled = 2460;
@@ -155,6 +155,10 @@ static int exercise(bool preview, const char* output)
                 std::fwrite(surface.pixels, 2, tab5::screen.Area(), file);
                 std::fclose(file);
             }
+        }
+        if (ms == settled + 590) {
+            // The departing wordmark and the incoming home must be visible at the same time.
+            if (!colored(490, 300, 300, 115) || !colored(0, 300, 64, 115)) return 26;
         }
         if (ms == settled + 690) {
             // The left edge has entered. The right side is still white.
@@ -208,8 +212,12 @@ static int exercise(bool preview, const char* output)
 int main(int argc, char** argv)
 {
     const bool preview = argc == 2 && !std::strcmp(argv[1], "--preview");
-    const int result   = exercise(preview, argc == 2 && !preview ? argv[1] : nullptr);
+    int result         = exercise(preview, argc == 2 && !preview ? argv[1] : nullptr, tab5::BootView::Window);
     hal::Destroy();
+    if (!result && argc == 1) {
+        result = exercise(false, nullptr, tab5::BootView::BakedWindow);
+        hal::Destroy();
+    }
     if (result) std::fprintf(stderr, "App test failed at step %d\n", result);
     return result;
 }

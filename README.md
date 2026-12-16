@@ -243,6 +243,11 @@ internal SRAM (80 KiB total). If internal memory is tight, the display uses
 32-row strips in PSRAM. Both boards commit complete frames to the DSI back
 buffer and wait for scanout before reusing the old page.
 
+The browser and both boards use the final 450 ms of the logo hold for the
+home screen entrance. The browser renders the perspective transform live.
+The boards prepare cropped RGB565 frames in PSRAM during the logo animation
+and release them when the live home screen takes over.
+
 Cards open with a static preview and close with a skeleton that follows the
 card's outline. Taps can interrupt either direction. The launcher stays
 frozen at its original size and brightness until the last card closes.
@@ -274,8 +279,8 @@ idf.py -B build/tab5 -D SDKCONFIG="$PWD/build/config/tab5.sdkconfig" \
 #### ESP32-C6 Coprocessor
 
 Wi-Fi runs on the on-board ESP32-C6 through ESP-Hosted, and the host side uses
-`esp_hosted` 2.12.12. If the C6 still runs older ESP-Hosted firmware, the boot
-log reports a version mismatch such as `Co-proc [0.0.0]`. Update the C6 to the
+`esp_hosted` 2.12.12. If the C6 still runs older ESP-Hosted firmware, opening
+the Wi-Fi card can log a version mismatch such as `Co-proc [0.0.0]`. Update the C6 to the
 matching ESP-Hosted slave firmware to clear it. The merged image for the C6
 (ESP-Hosted 2.12.12, SDIO, written at offset 0x0) and its flash command are in
 `platforms/tab5/wifi_c6_fw`.

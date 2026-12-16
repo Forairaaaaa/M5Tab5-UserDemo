@@ -48,7 +48,10 @@ add_custom_command(OUTPUT "${shadow_table}"
     VERBATIM)
 target_include_directories(${COMPONENT_LIB} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 set_source_files_properties(display/shadow.cpp PROPERTIES OBJECT_DEPENDS "${shadow_table}")
-set_source_files_properties(display/backdrop.cpp display/gaussian.cpp display/shadow.cpp PROPERTIES COMPILE_OPTIONS "-O3")
+set_source_files_properties(
+    "${CMAKE_CURRENT_LIST_DIR}/../../../app/graphics/entrance.cpp"
+    display/backdrop.cpp display/gaussian.cpp display/shadow.cpp
+    PROPERTIES COMPILE_OPTIONS "-O3")
 
 # ESP-Hosted buffer placement must match the board (see main/Kconfig.projbuild). An existing
 # sdkconfig keeps these values when the chip revision range is switched, so check them here

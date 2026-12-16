@@ -32,7 +32,7 @@ extern "C" void app_main(void)
     auto* renderer = new (storage) tab5::Renderer(display, display.surface(), display.surface(1));
 
     tab5::prepare_backdrop();
-    tab5::App app(*hardware, tab5::input(), *renderer);
+    tab5::App app(*hardware, tab5::input(), *renderer, tab5::BootView::BakedWindow);
     bool backlight_enabled = false;
     while (app.update()) {
         if (!backlight_enabled && display.presented()) {

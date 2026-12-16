@@ -8,17 +8,30 @@ namespace tab5 {
 class HomeEntrance {
 public:
     static constexpr uint32_t duration = 450;
-    bool ready() const
+    explicit HomeEntrance(bool bake);
+    ~HomeEntrance();
+
+    struct Logo {
+        explicit Logo(uint32_t ms);
+        float scale;
+        uint8_t alpha;
+    };
+    static constexpr uint32_t logoDuration = 105;
+    void prepareLogo(mcui::render::Canvas& canvas, mcui::render::Rect bounds, const Snapshot::Paint& paint);
+    void prepareNext();
+    bool advance(uint32_t elapsed);
+    bool draw(mcui::render::Canvas& canvas, const Snapshot::Paint& paint);
+    void release();
+    uint32_t elapsed() const
     {
-        return _home.ready() && _pixels;
+        return _elapsed;
     }
 
-    bool draw(mcui::render::Canvas& canvas, uint32_t elapsed, const Snapshot::Paint& paint);
-
 private:
-    Snapshot _home;
-    std::unique_ptr<uint16_t[]> _pixels;
-    std::unique_ptr<uint16_t[]> _levels;
+    struct Cache;
+    std::unique_ptr<Cache> _cache;
+    uint32_t _elapsed = 0;
+    bool _bake;
 };
 
 }  // namespace tab5

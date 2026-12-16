@@ -11,8 +11,8 @@ class HomePresenter;
 
 class BootView {
 public:
-    enum Transition { Cut, Window };
-    explicit BootView(Transition transition = Cut) : _transition(transition)
+    enum Transition { Cut, Window, BakedWindow };
+    explicit BootView(Transition transition = Cut) : _transition(transition), _entrance(transition == BakedWindow)
     {
     }
 
@@ -27,7 +27,7 @@ public:
     bool draw(mcui::render::Canvas& canvas, const HomePresenter* preview);
 
 private:
-    enum Phase { Start, Delay, Tab, Suffix, Hold, Enter };
+    enum Phase { Start, Prepare, Delay, Tab, Suffix, Hold, Enter };
 
     Transition _transition;
     Phase _phase         = Start;
@@ -38,7 +38,6 @@ private:
     mcui::core::SpringState _tab;
     mcui::core::SpringState _suffix;
     HomeEntrance _entrance;
-    uint32_t _elapsed = 0;
 };
 
 }  // namespace tab5
