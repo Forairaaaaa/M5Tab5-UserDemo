@@ -27,23 +27,54 @@ static bool gaussian_profile()
     using namespace mcui::render;
     TestScreen display;
     tab5::Backdrop backdrop;
-    int captures = 0;
+    int captures      = 0;
+    const auto swatch = Color::FromHex(0x986868);
+    std::vector<uint16_t> midway;
     for (float progress : {0.5f, 1.f, 0.5f}) {
         if (!display.renderer->frame([&](Canvas& canvas) {
                 return backdrop.draw(canvas, progress, [&](Canvas& body, Rect box) {
                     ++captures;
                     return body.FillRect(1, box, Color::FromHex(0)) &&
-                           body.FillRect(2, {640, 360, 640, 360}, Color::FromHex(0xffffff));
+                           body.FillRect(2, {640, 360, 480, 360}, Color::FromHex(0xffffff)) &&
+                           body.FillRect(3, {40, 10, 320, 320}, swatch) &&
+                           body.FillRect(4, {400, 10, 320, 320}, Color::FromHex(0xfe610d));
                 });
             }))
             return false;
-        const float sigma = 6 * progress * (1 - 0.04f * progress);
-        for (int d = -18; d < 18; ++d) {
-            const float expected = 31.5f * (1 + std::erf((d + 0.5f) / (std::sqrt(2.f) * sigma)));
-            for (int idx : {500 * 1280 + 640 + d, (360 + d) * 1280 + 850}) {
-                if (std::abs(((display.pixels[idx] >> 5) & 63) - expected) > 1.1f) return false;
-            }
+        const float scale = 1 - 0.04f * progress;
+        const float sigma = 30 * progress * scale;
+        const float tint  = 0.30f * progress;
+        auto step         = [&](float d) {
+            const float white = 0.5f * (1 + std::erf(d / (std::sqrt(2.f) * sigma)));
+            return 63 * (tint + (1 - tint) * white);
+        };
+        auto green        = [&](int x, int y) { return (display.pixels[y * 1280 + x] >> 5) & 63; };
+        const float right = 640 + 480 * scale;
+        for (int d = -90; d < 90; ++d) {
+            // The center is stationary while the far edge tracks the scale.
+            const int x = int(right) + d;
+            if (std::abs(green(640 + d, 550) - step(d + 0.5f)) > 1.1f ||
+                std::abs(green(900, 360 + d) - step(d + 0.5f)) > 1.1f ||
+                std::abs(green(x, 550) - step(right - x - 0.5f)) > 1.1f)
+                return false;
         }
+        if (progress == 0.5f) {
+            if (!midway.empty() && display.pixels != midway) return false;
+            midway = display.pixels;
+        }
+        // Check the saturation gain and white overlay independently of the Gaussian edges.
+        const auto patch = display.region({200, 160, 40, 40});
+        float meanRed = 0, meanBlue = 0;
+        for (auto p : patch) {
+            meanRed += p >> 11;
+            meanBlue += p & 31;
+        }
+        const auto source  = swatch.ToRgb565();
+        const float chroma = (source >> 11) - (source & 31);
+        if (std::abs((meanRed - meanBlue) / patch.size() - chroma * (1 + 0.8f * progress) * (1 - tint)) > 0.05f)
+            return false;
+        // Blue in this saturated orange clips to zero before the white layer.
+        if (std::abs((display.pixels[180 * 1280 + 560] & 31) - 31 * tint) > 1) return false;
     }
     return captures == 1;
 }
@@ -74,10 +105,8 @@ int main(int, char** argv)
     const auto blurred = r.pixels;
     if (contrast(home) <= halfway || halfway <= contrast(blurred)) return 1;
 
-    // Both sides retreat equally, keeping the card in screen coordinates.
-    const auto edge = blurred[0];
-    const auto* row = blurred.data() + 360 * 1280;
-    if (home[0] != edge || row[5] != edge || row[1274] != edge || row[40] == edge || row[1239] == edge) return 2;
+    // The exposed margin continues the light artwork beneath the same tint.
+    if (((blurred.front() >> 5) & 63) < 50 || ((blurred.back() >> 5) & 63) < 50) return 2;
     board.powerMonitorData.busVoltage = 5.1f;
     board.degrees                     = 51;
     r.wall += 100;

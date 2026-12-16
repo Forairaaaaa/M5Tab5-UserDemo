@@ -10,15 +10,21 @@ namespace tab5 {
 namespace {
 using namespace mcui::render;
 constexpr int _width = screen.width, _height = screen.height;
-constexpr float _shrink    = 0.04f;
-constexpr float _max_sigma = 6.f;
-constexpr int _padding     = int(4 * _max_sigma);
-constexpr int _stride      = _width + 2 * _padding;
+constexpr float _shrink = 0.04f;
+// Light appearance of UIBlurEffect.Style.regular, including the source-over tint.
+constexpr float _max_sigma  = 30.f;
+constexpr float _saturation = 1.8f;
+constexpr float _tint_white = 1.f;
+constexpr float _tint_alpha = 0.30f;
+constexpr int _radius       = int(4 * _max_sigma);
+// Only keep the filter tails that can come into view as the artwork recedes.
+constexpr int _margin = int(_width * _shrink / (2 * (1 - _shrink))) + 2;
+constexpr int _stride = _width + 2 * _margin;
 
 // A normalized, symmetric Gaussian in source pixels. Both passes run at 1280x720.
 struct Gaussian {
     int radius;
-    std::array<float, _padding + 1> weights{};
+    std::array<float, _radius + 1> weights{};
 
     explicit Gaussian(float sigma) : radius(int(std::ceil(4 * sigma)))
     {
@@ -50,12 +56,28 @@ struct Sample {
     }
 };
 
-// Quantize only at the final RGB565 write. A stationary threshold pattern
-// preserves subtle gradients without adding temporal noise or tinting flat fills.
-constexpr uint8_t _threshold[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
+// Screen-space R2 dithering keeps smooth RGB565 gradients stationary.
+float threshold(int x, int y)
+{
+    const uint32_t phase = 0xc13fa9a9u * x + 0x91e10da5u * y;
+    return ((phase >> 24) + 0.5f) / 256;
+}
 
-template <int Shift, int Mask>
-void channel(const uint16_t* source, float* scratch, uint16_t* frame, const Gaussian& kernel, float scale)
+// Saturate the blurred colors and composite the tint before quantizing.
+uint16_t composite(float r, float g, float b, float progress, float bias)
+{
+    const float luma  = 0.2126f * r + 0.7152f * g + 0.0722f * b;
+    const float gain  = 1 + (_saturation - 1) * progress;
+    const float alpha = _tint_alpha * progress;
+    const auto encode = [&](float component, int maxCode) {
+        const float saturated = std::clamp(luma + gain * (component - luma), 0.f, 1.f);
+        return int((saturated + alpha * (_tint_white - saturated)) * maxCode + bias);
+    };
+    return uint16_t((encode(r, 31) << 11) | (encode(g, 63) << 5) | encode(b, 31));
+}
+
+template <int Shift, int Mask, typename Write>
+void channel(const uint16_t* source, float* scratch, const Gaussian& kernel, float scale, Write write)
 {
     // The two launcher assets have different paper colors at their corners.
     const float paper = (source[0] >> Shift) & Mask;
@@ -65,13 +87,13 @@ void channel(const uint16_t* source, float* scratch, uint16_t* frame, const Gaus
     for (int y = 0; y < _height; ++y) {
         // Extend the artwork into its own paper color. Keep the filter tails
         // outside the scaled image so there's no visible rectangular cut.
-        float line[_stride + 2 * _padding];
-        float* samples = line + _padding;
-        std::fill_n(line, 2 * _padding, paper);
-        std::fill_n(samples + _padding + _width, 2 * _padding, paper);
+        float line[_stride + 2 * _radius];
+        float* samples = line + _radius;
+        std::fill_n(line, _radius + _margin, paper);
+        std::fill_n(samples + _margin + _width, _radius + _margin, paper);
         auto* dst = scratch + y * _stride;
         for (int x = 0; x < _width; ++x) {
-            samples[x + _padding] = (source[y * _width + x] >> Shift) & Mask;
+            samples[x + _margin] = (source[y * _width + x] >> Shift) & Mask;
         }
         for (int x = 0; x < _stride; ++x) {
             dst[x] = samples[x] * kernel.weights[0];
@@ -106,19 +128,10 @@ void channel(const uint16_t* source, float* scratch, uint16_t* frame, const Gaus
         }
         for (int x = 0; x < _width; ++x) {
             const Sample u(x, _width, scale);
-            float value = paper;
-            const int i = u.first + _padding;
-            if (i >= 0 && i < _stride - 1) {
-                const float a = line[i];
-                value         = a + (line[i + 1] - a) * u.fraction + outside;
-            }
-            const float bias = (_threshold[y & 3][x & 3] + 0.5f) / 16;
-            auto& pixel      = frame[y * _width + x];
-            const auto bits  = uint16_t(int(value + bias) << Shift);
-            if constexpr (Shift == 11)
-                pixel = bits;
-            else
-                pixel |= bits;
+            const int i       = u.first + _margin;
+            const float a     = line[i];
+            const float value = a + (line[i + 1] - a) * u.fraction + outside;
+            write(x, y, std::clamp(value / Mask, 0.f, 1.f));
         }
     }
 }
@@ -128,9 +141,17 @@ void Backdrop::compose(const uint16_t* source, float progress)
 {
     const Gaussian kernel(_max_sigma * progress);
     const float scale = 1 - _shrink * progress;
-    channel<11, 31>(source, _scratch.get(), _frame.get(), kernel, scale);
-    channel<5, 63>(source, _scratch.get(), _frame.get(), kernel, scale);
-    channel<0, 31>(source, _scratch.get(), _frame.get(), kernel, scale);
+    // Reuse the red plane for the finished frame once all three channels are available.
+    auto* red   = _frame.get();
+    auto* green = red + screen.Area();
+    channel<11, 31>(source, _scratch.get(), kernel, scale,
+                    [&](int x, int y, float r) { red[y * _width + x] = uint16_t(r * 65535 + 0.5f); });
+    channel<5, 63>(source, _scratch.get(), kernel, scale,
+                   [&](int x, int y, float g) { green[y * _width + x] = uint16_t(g * 65535 + 0.5f); });
+    channel<0, 31>(source, _scratch.get(), kernel, scale, [&](int x, int y, float b) {
+        const int i = y * _width + x;
+        red[i]      = composite(red[i] / 65535.f, green[i] / 65535.f, b, progress, threshold(x, y));
+    });
 }
 
 bool Backdrop::draw(Canvas& canvas, float progress, const Snapshot::Paint& paint)
@@ -141,7 +162,7 @@ bool Backdrop::draw(Canvas& canvas, float progress, const Snapshot::Paint& paint
     }
     if (_step < 0) {
         _scratch.reset(new (std::nothrow) float[_stride * _height]);
-        _frame.reset(new (std::nothrow) uint16_t[screen.Area()]);
+        _frame.reset(new (std::nothrow) uint16_t[2 * screen.Area()]);
         if (!_scratch || !_frame) {
             _scratch.reset();
             _frame.reset();
