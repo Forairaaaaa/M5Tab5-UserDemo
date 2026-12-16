@@ -40,21 +40,46 @@ int main(int, char** argv)
         r.advance(20);
         r.advance(20);
         if (!b.trace(r, 816, 447)) return 3;
-        auto idle = r.pixels;
+        // Exclude the animated arc and live waveform from label comparisons.
+        auto face = [&] {
+            std::vector<uint16_t> pixels;
+            for (int y = 454; y < 498; ++y) {
+                const auto row = r.pixels.begin() + y * 1280 + 971;
+                pixels.insert(pixels.end(), row, row + 80);
+            }
+            return pixels;
+        };
+        const auto fill  = [&] { return r.pixels[440 * 1280 + 1011]; };
+        const auto green = fill();
+        const auto play  = face();
+        auto idle        = r.pixels;
         r.tap(1011, 476);
-        if (b.starts != 1 || idle == r.pixels) return 4;
-        auto starting = r.pixels;
+        if (b.starts != 1 || play == face() || fill() != green) return 4;
+        const auto stop = face();
+        r.advance(100);
+        if (face() != stop) return 12;
+        r.advance(160);
+        r.save("music_starting");
+        if (face() == stop || fill() != green) return 13;
         r.tap(1011, 476);
+        if (face() != play) return 14;
+        r.advance(100);
         r.tap(1011, 476);
-        if (b.starts != 1 || b.stops != 1 || starting == r.pixels) return 5;
+        if (b.starts != 1 || b.stops != 1 || face() != play) return 5;
+        r.advance(160);
+        r.save("music_stopping");
+        if (face() == play || fill() != green) return 15;
         b.status = b.MUSIC_PLAY_ERROR;
         r.advance(20);
-        auto error = r.pixels;
+        if (fill() == green) return 16;
         r.tap(1011, 476);
-        if (b.starts != 2 || r.pixels == error) return 6;
+        if (b.starts != 2 || face() != stop) return 6;
         b.status = b.MUSIC_PLAY_PLAYING;
         r.advance(20);
+        r.save("music_playing");
+        if (face() != stop) return 17;
         r.tap(1011, 476);
+        if (face() != play) return 18;
         r.dismiss();
         if (b.stops != 2 || progressions != 1) return 7;
         count = b.captures;
