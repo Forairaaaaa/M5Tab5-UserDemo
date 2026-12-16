@@ -1,6 +1,7 @@
 #include "app.h"
 #include <views/home/presenter.h>
 #include <assets/images.h>
+#include <audio/tones.h>
 #include <diagnostics.h>
 
 namespace tab5 {
@@ -8,6 +9,7 @@ namespace tab5 {
 App::App(hal::HalBase& devices, hal::InputSource& input, Renderer& renderer)
     : _devices(devices), _input(input), _renderer(renderer)
 {
+    audio::prepare_click_tones();
     _renderer.invalidate();
 }
 

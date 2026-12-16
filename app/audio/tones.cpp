@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <cstdint>
 #include <algorithm>
+#include <array>
 #include <hal/hal.h>
 
 static constexpr int SAMPLE_RATE = 48000;
@@ -37,22 +38,25 @@ void generate_tone_with_linear_envelope(std::vector<int16_t>& buffer, double fre
 
 namespace audio {
 
-void play_tone(int frequency, double durationSec)
-{
-    if (GetHAL()->getSpeakerVolume() <= 0) {
-        return;
-    }
+namespace {
 
-    const int sample_rate = 48000;
-    const int samples     = static_cast<int>(sample_rate * durationSec);
+constexpr int _click_notes[] = {76, 84, 86, 87, 88, 89, 91, 93, 95, 96};
+std::array<std::vector<int16_t>, std::size(_click_notes)> _click_samples;
+
+int frequency_from_midi(int midi)
+{
+    return static_cast<int>(440.0 * std::pow(2.0, (midi - 69) / 12.0));
+}
+
+std::vector<int16_t> make_tone(int frequency, double durationSec)
+{
+    const int samples = static_cast<int>(SAMPLE_RATE * durationSec);
     std::vector<int16_t> buffer(samples * 2);  // 双声道
 
     const int fade_len    = 200;  // 淡出长度（采样点）
     const float amplitude = 32767.0f / 5;
 
-    // Rotate one sample at a time so the UI does not have to evaluate a
-    // double-precision sine for every sample before it can draw the next frame.
-    const double step    = 2.0 * PI * frequency / sample_rate;
+    const double step    = 2.0 * PI * frequency / SAMPLE_RATE;
     const float sin_step = std::sin(step);
     const float cos_step = std::cos(step);
     float sine           = 0;
@@ -76,6 +80,26 @@ void play_tone(int frequency, double durationSec)
         sine             = next;
     }
 
+    return buffer;
+}
+
+}  // namespace
+
+void prepare_click_tones()
+{
+    for (size_t i = 0; i < _click_samples.size(); ++i) {
+        if (_click_samples[i].empty()) {
+            _click_samples[i] = make_tone(frequency_from_midi(_click_notes[i]), click_duration);
+        }
+    }
+}
+
+void play_tone(int frequency, double durationSec)
+{
+    if (GetHAL()->getSpeakerVolume() <= 0) {
+        return;
+    }
+    auto buffer = make_tone(frequency, durationSec);
     GetHAL()->audioPlay(buffer);
 }
 
@@ -123,8 +147,15 @@ void play_tone_from_midi(int midi, double durationSec)
         return;
     }
 
-    double freq = 440.0 * std::pow(2.0, (midi - 69) / 12.0);
-    play_tone(static_cast<int>(freq), durationSec);
+    if (durationSec == click_duration) {
+        for (size_t i = 0; i < _click_samples.size(); ++i) {
+            if (_click_notes[i] == midi && !_click_samples[i].empty()) {
+                GetHAL()->audioPlay(_click_samples[i]);
+                return;
+            }
+        }
+    }
+    play_tone(frequency_from_midi(midi), durationSec);
 }
 
 void play_random_tone(int semitoneShift, double durationSec)
@@ -133,7 +164,7 @@ void play_random_tone(int semitoneShift, double durationSec)
         return;
     }
 
-    std::vector<int> scale = {60, 62, 64, 65, 67, 69, 71};  // C大调音阶（C D E F G A B）
+    static constexpr std::array scale = {60, 62, 64, 65, 67, 69, 71};
 
     int index = rand() % scale.size();
     int midi  = scale[index] + semitoneShift;
@@ -147,22 +178,10 @@ void play_next_tone_progression(double durationSec)
         return;
     }
 
-    constexpr int REPEAT_EACH_CHORD = 1;
-    constexpr int SEMITONE_SHIFT    = 24;
-
-    static std::vector<int> melody = {60, 67, 69, 64, 65, 60, 65, 67};  // 15634145
-
-    static size_t index       = 0;
-    static int repeat_counter = -1;
-
-    if (++repeat_counter >= REPEAT_EACH_CHORD) {
-        repeat_counter = 0;
-        index++;
-    }
-
-    int midi = melody[index % melody.size()] + SEMITONE_SHIFT;
-
-    play_tone_from_midi(midi, durationSec);
+    static constexpr std::array melody = {84, 91, 93, 88, 89, 84, 89, 91};  // 15634145
+    static size_t index                = 0;
+    play_tone_from_midi(melody[index], durationSec);
+    index = (index + 1) % melody.size();
 }
 
 void play_chord(const std::vector<int>& midiNotes, double durationSec)

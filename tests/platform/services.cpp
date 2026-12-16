@@ -3,6 +3,7 @@
 #include <app.h>
 #include <audio/tones.h>
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <numbers>
 #include <memory>
@@ -10,8 +11,10 @@
 class ClockedDesktop final : public HalDesktop {
 public:
     std::vector<int16_t> samples;
+    const int16_t* source = nullptr;
     void audioPlay(std::vector<int16_t>& data, bool async) override
     {
+        source  = data.data();
         samples = data;
         HalDesktop::audioPlay(data, async);
     }
@@ -35,7 +38,7 @@ public:
     }
 };
 
-static int exercise()
+static int exercise(int iteration)
 {
     SdlDisplay display;
     if (!display.open()) return 1;
@@ -83,6 +86,29 @@ static int exercise()
         if (board.samples[i * 2] != board.samples[i * 2 + 1] || std::abs(board.samples[i * 2] - expected) > 2)
             return 17;
     }
+    // All default UI notes have independent storage shared across callers.
+    constexpr int notes[] = {76, 84, 86, 87, 88, 89, 91, 93, 95, 96};
+    std::array<const int16_t*, 128> clicks{};
+    for (int midi : notes) {
+        audio::play_tone_from_midi(midi);
+        if (!board.source || std::find(clicks.begin(), clicks.end(), board.source) != clicks.end()) return 18;
+        clicks[midi] = board.source;
+    }
+    board.setSpeakerVolume(0);
+    board.source = nullptr;
+    audio::play_next_tone_progression();
+    if (board.source) return 19;
+    board.setSpeakerVolume(60);
+    // Each previous exercise opened the camera once after the full cycle.
+    constexpr std::array melody = {84, 91, 93, 88, 89, 84, 89, 91};
+    for (size_t i = 0; i < melody.size(); ++i) {
+        audio::play_next_tone_progression();
+        if (board.source != clicks[melody[(iteration + i) % melody.size()]]) return 20;
+    }
+    audio::play_random_tone();
+    if (std::find(clicks.begin(), clicks.end(), board.source) == clicks.end()) return 21;
+    audio::play_tone_from_midi(84, 0.05);
+    if (board.samples.size() != 2400 * 2) return 22;
     // Interrupt an active peripheral through the same SDL close path as the application.
     for (auto type : {SDL_MOUSEBUTTONDOWN, SDL_MOUSEBUTTONUP}) {
         SDL_Event click{};
@@ -106,7 +132,7 @@ static int exercise()
 int main()
 {
     for (int i = 0; i < 2; ++i) {
-        const auto result = exercise();
+        const auto result = exercise(i);
         if (!result && static_cast<ClockedDesktop*>(GetHAL())->camera) return 15;
         hal::Destroy();
         if (result) return result;
