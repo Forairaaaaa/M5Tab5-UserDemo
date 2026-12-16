@@ -11,8 +11,9 @@ namespace {
 using namespace mcui::render;
 using Focus          = Backdrop::Focus;
 constexpr int _width = screen.width, _height = screen.height;
-constexpr float _shrink    = 0.04f;
-constexpr float _dim_alpha = 0.06f;
+constexpr float _shrink      = 0.04f;
+constexpr float _dim_alpha   = 0.06f;
+constexpr float _paper_alpha = 0.10f;
 // A soft black shadow and a much smaller amount of defocus in its footprint.
 constexpr int _offset         = _height / 80;
 constexpr int _shadow_sigma   = 2 * _offset;
@@ -132,6 +133,11 @@ struct Rgb {
         g += ((p >> 5) & 63) * weight;
         b += (p & 31) * weight;
     }
+
+    Rgb mix(Rgb other, float amount) const
+    {
+        return {r + (other.r - r) * amount, g + (other.g - g) * amount, b + (other.b - b) * amount};
+    }
 };
 
 // Fold bilinear sampling into both axes of the local Gaussian.
@@ -210,6 +216,9 @@ struct Backdrop::Cache {
         depth                  = progress;
         const float scale      = 1 - _shrink * depth;
         const float brightness = 1 - _dim_alpha * depth;
+        const float fade       = _paper_alpha * depth;
+        Rgb paper{};
+        paper.add(source[0], 1.f);
         // The new spring starts at zero while the background keeps its depth.
         const float now      = std::min(depth, focus.progress);
         const float previous = outgoing.primary.Empty() ? 0.f : depth - now;
@@ -226,9 +235,10 @@ struct Backdrop::Cache {
                 }
                 float amount = now * shadow.coverage(focus, x, y);
                 if (previous > 0) amount += previous * shadow.coverage(outgoing, x, y);
-                const auto index      = int(std::min(1.f, 2 * amount) * (kernels.size() - 1) + 0.5f);
-                const auto color      = sample(source.get(), Sample(x, _width, scale), v, kernels[index]);
-                frame[y * _width + x] = composite(color, brightness * (1 - _shadow_alpha * amount), x, y);
+                const auto index = int(std::min(1.f, 2 * amount) * (kernels.size() - 1) + 0.5f);
+                const auto color = sample(source.get(), Sample(x, _width, scale), v, kernels[index]);
+                frame[y * _width + x] =
+                    composite(color.mix(paper, fade), brightness * (1 - _shadow_alpha * amount), x, y);
             }
         }
         return true;
