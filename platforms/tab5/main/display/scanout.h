@@ -1,6 +1,6 @@
 #pragma once
 
-#include <ui/core/renderer.h>
+#include <graphics/renderer.h>
 #include <array>
 #include <cstring>
 
@@ -8,10 +8,10 @@ namespace tab5 {
 namespace render = mcui::render;
 
 // Tab5 panels scan portrait RGB565. A landscape pixel (x, y) lands at (y, 1279 - x).
-constexpr int nativeWidth  = ui::screen.height;
-constexpr int nativeHeight = ui::screen.width;
+constexpr int nativeWidth  = screen.height;
+constexpr int nativeHeight = screen.width;
 constexpr int stripRows    = 32;
-constexpr int stripPixels  = ui::screen.width * stripRows;
+constexpr int stripPixels  = screen.width * stripRows;
 constexpr int framePixels  = nativeWidth * nativeHeight;
 
 constexpr render::Rect physical(render::Rect area)
@@ -19,7 +19,7 @@ constexpr render::Rect physical(render::Rect area)
     return {area.y, static_cast<int16_t>(nativeHeight - area.Right()), area.height, area.width};
 }
 
-class Scanout : public ui::Display {
+class Scanout : public Display {
 public:
     Scanout()                          = default;
     Scanout(const Scanout&)            = delete;
@@ -33,7 +33,7 @@ public:
     void Present(const render::Rect& area, const render::Surface& src) final
     {
         if (!ok_) return;
-        if (!frame_ || !ui::screen.Contains(area) || area.height > stripRows || !src.Valid() ||
+        if (!frame_ || !screen.Contains(area) || area.height > stripRows || !src.Valid() ||
             src.format != render::PixelFormat::kRgb565 || src.width != area.width || src.height != area.height) {
             ok_ = false;
             return;

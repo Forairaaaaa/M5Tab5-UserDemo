@@ -90,7 +90,7 @@ int main()
     };
 
     Panel ppa;
-    auto renderer = std::make_unique<ui::Renderer>(ppa, surface);
+    auto renderer = std::make_unique<tab5::Renderer>(ppa, surface);
     ppa.stalled   = 0;
     if (renderer->frame(draw) || ppa.submissions != 2 || ppa.presented()) return 1;
     const auto held = ppa.staging[0];
@@ -101,20 +101,20 @@ int main()
 
     Panel fallback;
     fallback.reject = 2;
-    renderer        = std::make_unique<ui::Renderer>(fallback, surface);
+    renderer        = std::make_unique<tab5::Renderer>(fallback, surface);
     if (!renderer->frame(draw) || !matches(fallback, image)) return 5;
     if (fallback.waits != 1 || fallback.synced != 22) return 6;
 
     Panel blocked;
     blocked.reject  = 2;
     blocked.stalled = 0;
-    renderer        = std::make_unique<ui::Renderer>(blocked, surface);
+    renderer        = std::make_unique<tab5::Renderer>(blocked, surface);
     if (renderer->frame(draw) || blocked.synced || blocked.presented()) return 11;
     blocked.stalled = -1;
     if (!renderer->frame(draw) || !matches(blocked, image) || blocked.submissions != 2) return 12;
 
     Panel cpu(false);
-    renderer     = std::make_unique<ui::Renderer>(cpu, surface);
+    renderer     = std::make_unique<tab5::Renderer>(cpu, surface);
     cpu.failSync = true;
     if (renderer->frame(draw) || cpu.synced != 1 || cpu.presented()) return 7;
     cpu.failSync = false;
@@ -125,7 +125,7 @@ int main()
         const auto before = panel->frame;
         uint16_t data[]{1, 2, 77, 3, 4, 77, 5, 6, 77};
         auto patch = Surface::FromBytes(data, 2, 3, 6, PixelFormat::kRgb565);
-        panel->BeginFrame(ui::screen);
+        panel->BeginFrame(tab5::screen);
         panel->Present({1278, 717, 2, 3}, patch);
         panel->EndFrame();
         auto expected = before;
@@ -134,14 +134,14 @@ int main()
             expected[717 + i]       = data[i * 3 + 1];
         }
         if (!panel->presented() || panel->bad || panel->frame != expected) return 9;
-        panel->BeginFrame(ui::screen);
+        panel->BeginFrame(tab5::screen);
         panel->Present({1279, 718, 2, 3}, patch);
         panel->EndFrame();
         if (panel->presented() || panel->frame != expected) return 10;
     }
 
     Panel diagnostic;
-    renderer = std::make_unique<ui::Renderer>(diagnostic, surface);
+    renderer = std::make_unique<tab5::Renderer>(diagnostic, surface);
     if (!drawPattern(*renderer) || diagnostic.bad || diagnostic.submissions != 24) return 13;
     const auto& pixels = diagnostic.frame;
     if (pixels[1279 * 720] != 0xf800 || pixels[0] != 0x07e0 || pixels.back() != 0x001f || pixels[719] != 0 ||

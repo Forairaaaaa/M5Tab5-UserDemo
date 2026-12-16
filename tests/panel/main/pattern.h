@@ -1,20 +1,21 @@
 #pragma once
-#include <ui/core/renderer.h>
-#include <ui/widgets/theme.h>
+#include <graphics/renderer.h>
+#include <graphics/theme.h>
 #include <cstdio>
 
-inline bool drawPattern(ui::Renderer& renderer)
+inline bool drawPattern(tab5::Renderer& renderer)
 {
     using namespace mcui::render;
     bool narrow = false;
     auto draw   = [&](Canvas& c) {
-        if (!c.Clear(1, ui::theme::panel) || !c.Text(2, {500, 340}, "TOP ^   RIGHT >", Montserrat36, ui::theme::text))
+        if (!c.Clear(1, tab5::theme::panel) ||
+            !c.Text(2, {500, 340}, "TOP ^   RIGHT >", Montserrat36, tab5::theme::text))
             return false;
         for (int16_t y = 0; y < 720; y += 32) {
             char label[8];
             std::snprintf(label, sizeof(label), "%03d", y);
-            if (!c.Text(10 + y, {70, y}, label, Montserrat16, ui::theme::text) ||
-                !c.FillRect(11 + y, {120, y, 320, 1}, ui::theme::file))
+            if (!c.Text(10 + y, {70, y}, label, Montserrat16, tab5::theme::text) ||
+                !c.FillRect(11 + y, {120, y, 320, 1}, tab5::theme::file))
                 return false;
         }
         return c.FillRect(800, {0, 0, 56, 56}, Color::FromHex(0xff0000)) &&

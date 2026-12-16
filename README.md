@@ -2,6 +2,36 @@
 
 User demo source code of [M5Tab5](https://docs.m5stack.com/en/products/sku/k145) and M5Tab5X (SKU: C145-X/K145-X).
 
+## Application layout
+
+The [desktop entry](platforms/desktop/main.cpp) and
+[device entry](platforms/tab5/main/app_main.cpp) prepare the hardware,
+input and renderer. Both drive [App](app/app.h) through the same
+[update loop](app/app.cpp). The app plays the startup sound as the logo
+appears, starts the access point when it settles and opens the home screen
+one second later.
+
+| Directory | What to change here |
+| --- | --- |
+| [views](app/views) | Boot animation, home screen and peripheral windows |
+| [widgets](app/widgets) | Reusable popups, notices and scrolling |
+| [graphics](app/graphics) | Renderer, text drawing and theme |
+| [assets](app/assets) | Images, fonts and icons |
+| [audio](app/audio) | Feedback tones and melodies |
+| [hal](app/hal) | Device state, commands and input events |
+
+The [home view](app/views/home/view.cpp) owns layout and touch targets.
+The [presenter](app/views/home/presenter.cpp) handles gestures and reads
+the HAL directly. Its [switch handlers](app/views/home/switches.cpp)
+manage device commands and connection notices.
+
+To add a peripheral window, implement it alongside related panels, declare
+its factory in [panel.h](app/views/panels/panel.h) and list its source in
+[sources.cmake](app/sources.cmake). Connect the touch target in the home
+view to the factory in `HomePresenter::activate`. Add a replay under
+[tests/views/panels](tests/views/panels) and register it in
+[tests/CMakeLists.txt](tests/CMakeLists.txt) for both boards.
+
 ## Build
 
 ### Fetch Dependencies
@@ -167,7 +197,7 @@ MIPI DSI PHY reference clock from this revision configuration automatically.
 The configuration is saved in the project's `sdkconfig`. The defaults use Size
 (`-Os`) optimization.
 
-The [shared theme](app/ui/widgets/theme.h) provides dark surfaces and Montserrat 22.
+The [shared theme](app/graphics/theme.h) provides dark surfaces and Montserrat 22.
 Images and bitmap fonts are compiled into the application. The display
 uses RGB565 strips and a separate pair of transfer buffers. Keep the main
 task stack at the project default of 24 KiB when moving custom settings

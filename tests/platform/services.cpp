@@ -31,7 +31,7 @@ static int exercise()
 {
     SdlDisplay display;
     if (!display.open()) return 1;
-    auto renderer = std::make_unique<ui::Renderer>(display, display.surface());
+    auto renderer = std::make_unique<tab5::Renderer>(display, display.surface());
     auto host     = std::make_unique<ClockedDesktop>();
     auto& board   = *host;
     hal::Inject(std::move(host));

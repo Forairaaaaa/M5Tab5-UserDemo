@@ -1,10 +1,10 @@
 #include "app.h"
-#include <ui/home/presenter.h>
+#include <views/home/presenter.h>
 #include <assets/images.h>
 #include <diagnostics.h>
 
 namespace tab5 {
-App::App(hal::HalBase& devices, hal::InputSource& input, ui::Renderer& renderer)
+App::App(hal::HalBase& devices, hal::InputSource& input, Renderer& renderer)
     : devices_(devices), input_(input), renderer_(renderer)
 {
     renderer_.invalidate();
@@ -44,7 +44,7 @@ void App::updateBoot(uint32_t now)
     if (step.settled) devices_.startWifiAp();
     if (step.finished) {
         devices_.setSpeakerVolume(60);
-        home_ = std::make_unique<ui::HomePresenter>(devices_);
+        home_ = std::make_unique<HomePresenter>(devices_);
         renderer_.invalidate();
         redraw_ = true;
     }

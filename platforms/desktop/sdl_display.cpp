@@ -15,7 +15,7 @@ SdlDisplay::~SdlDisplay()
 bool SdlDisplay::open()
 {
     if (initialized_) return texture_ != nullptr;
-    constexpr int w = ui::screen.width, h = ui::screen.height;
+    constexpr int w = tab5::screen.width, h = tab5::screen.height;
     initialized_ = SDL_InitSubSystem(SDL_INIT_VIDEO) == 0;
     if (initialized_) {
         window_ = SDL_CreateWindow(TAB5_BOARD_NAME, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, w, h, 0);
@@ -32,7 +32,7 @@ bool SdlDisplay::open()
 
 Surface SdlDisplay::surface()
 {
-    return Surface::FromBytes(pixels_.data(), ui::screen.width, ui::screen.height, ui::screen.width * 2,
+    return Surface::FromBytes(pixels_.data(), tab5::screen.width, tab5::screen.height, tab5::screen.width * 2,
                               PixelFormat::kRgb565);
 }
 
@@ -62,7 +62,7 @@ bool SdlDisplay::poll(hal::Input& input)
             case SDL_RENDER_DEVICE_RESET:
                 if (texture_) SDL_DestroyTexture(texture_);
                 texture_ = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_RGB565, SDL_TEXTUREACCESS_STREAMING,
-                                             ui::screen.width, ui::screen.height);
+                                             tab5::screen.width, tab5::screen.height);
                 input    = {texture_ ? Event::Expose : Event::Quit, time};
                 return true;
             case SDL_MOUSEBUTTONDOWN:

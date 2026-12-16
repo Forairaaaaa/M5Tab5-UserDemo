@@ -46,8 +46,7 @@ esp_err_t DsiDisplay::open(esp_lcd_panel_handle_t panel)
 
 render::Surface DsiDisplay::surface() const
 {
-    return render::Surface::FromBytes(raster_, ui::screen.width, stripRows, ui::screen.width * 2,
-                                      render::PixelFormat::kRgb565);
+    return render::Surface::FromBytes(raster_, screen.width, stripRows, screen.width * 2, render::PixelFormat::kRgb565);
 }
 
 esp_err_t DsiDisplay::enablePpa()

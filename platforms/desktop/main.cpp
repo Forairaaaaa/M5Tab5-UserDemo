@@ -12,7 +12,7 @@ int main()
 {
     SdlDisplay display;
     if (!display.open()) return 1;
-    auto renderer = std::make_unique<ui::Renderer>(display, display.surface());
+    auto renderer = std::make_unique<tab5::Renderer>(display, display.surface());
     hal::Inject(std::make_unique<HalDesktop>());
     {
         tab5::App app(*GetHAL(), display, *renderer);

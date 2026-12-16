@@ -1,11 +1,11 @@
 #pragma once
 
 #include <hal/input.h>
-#include <ui/core/renderer.h>
+#include <graphics/renderer.h>
 #include <SDL2/SDL.h>
 #include <vector>
 
-class SdlDisplay final : public ui::Display, public hal::InputSource {
+class SdlDisplay final : public tab5::Display, public hal::InputSource {
 public:
     SdlDisplay() = default;
     ~SdlDisplay() override;
@@ -13,10 +13,10 @@ public:
     SdlDisplay& operator=(const SdlDisplay&) = delete;
 
     bool open();
-    ui::render::Surface surface();
+    tab5::render::Surface surface();
     bool poll(hal::Input& event) override;
-    void BeginFrame(const ui::render::Rect&) override;
-    void Present(const ui::render::Rect& area, const ui::render::Surface& src) override;
+    void BeginFrame(const tab5::render::Rect&) override;
+    void Present(const tab5::render::Rect& area, const tab5::render::Surface& src) override;
     void EndFrame() override;
     bool presented() const override
     {

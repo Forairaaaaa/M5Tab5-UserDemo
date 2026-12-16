@@ -25,9 +25,9 @@ extern "C" void app_main(void)
 
     // Keep the command history and text arenas out of the main task stack and internal RAM.
     void* storage =
-        heap_caps_aligned_alloc(alignof(ui::Renderer), sizeof(ui::Renderer), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        heap_caps_aligned_alloc(alignof(tab5::Renderer), sizeof(tab5::Renderer), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     ESP_ERROR_CHECK(storage ? ESP_OK : ESP_ERR_NO_MEM);
-    auto* renderer = new (storage) ui::Renderer(display, display.surface());
+    auto* renderer = new (storage) tab5::Renderer(display, display.surface());
     tab5::App app(*hardware, tab5::input(), *renderer);
     bool lit = false;
     while (app.update()) {

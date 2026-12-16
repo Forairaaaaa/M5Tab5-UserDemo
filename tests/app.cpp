@@ -76,7 +76,7 @@ static int exercise(bool preview, const char* output)
 {
     SdlDisplay display;
     if (!display.open()) return 1;
-    auto renderer = std::make_unique<ui::Renderer>(display, display.surface());
+    auto renderer = std::make_unique<tab5::Renderer>(display, display.surface());
     if (preview) {
         hal::Inject(std::make_unique<HalDesktop>());
         tab5::App app(*GetHAL(), display, *renderer);
@@ -150,7 +150,7 @@ static int exercise(bool preview, const char* output)
             if (output) {
                 auto* file = std::fopen(output, "wb");
                 if (!file) return 7;
-                std::fwrite(surface.pixels, 2, ui::screen.Area(), file);
+                std::fwrite(surface.pixels, 2, tab5::screen.Area(), file);
                 std::fclose(file);
             }
         }
@@ -159,7 +159,7 @@ static int exercise(bool preview, const char* output)
             if (surface.pixels[0] != static_cast<const uint16_t*>(assets::launcher_bg.data)[0]) return 9;
             std::printf("AP %u ms, home %u ms\n", ap, ms);
             auto& input = replay.pointer;
-            const std::vector<uint16_t> before(surface.pixels, surface.pixels + ui::screen.Area());
+            const std::vector<uint16_t> before(surface.pixels, surface.pixels + tab5::screen.Area());
             input.mouse(board.now, 599, 176, true);
             if (!app.update() || std::equal(before.begin(), before.end(), surface.pixels)) return 14;
             input.disconnect(board.now);
