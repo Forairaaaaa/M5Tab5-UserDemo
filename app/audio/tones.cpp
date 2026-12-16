@@ -50,6 +50,14 @@ void play_tone(int frequency, double durationSec)
     const int fade_len    = 200;  // 淡出长度（采样点）
     const float amplitude = 32767.0f / 5;
 
+    // Rotate one sample at a time so the UI does not have to evaluate a
+    // double-precision sine for every sample before it can draw the next frame.
+    const double step    = 2.0 * PI * frequency / sample_rate;
+    const float sin_step = std::sin(step);
+    const float cos_step = std::cos(step);
+    float sine           = 0;
+    float cosine         = 1;
+
     for (int i = 0; i < samples; ++i) {
         float amp = amplitude;
 
@@ -59,9 +67,13 @@ void play_tone(int frequency, double durationSec)
             amp *= fade_factor;
         }
 
-        int16_t value     = static_cast<int16_t>(amp * sin(2.0 * M_PI * frequency * i / sample_rate));
+        int16_t value     = static_cast<int16_t>(amp * sine);
         buffer[i * 2]     = value;  // 左声道
         buffer[i * 2 + 1] = value;  // 右声道
+
+        const float next = sine * cos_step + cosine * sin_step;
+        cosine           = cosine * cos_step - sine * sin_step;
+        sine             = next;
     }
 
     GetHAL()->audioPlay(buffer);

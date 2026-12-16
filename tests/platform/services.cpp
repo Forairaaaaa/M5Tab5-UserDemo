@@ -3,10 +3,18 @@
 #include <app.h>
 #include <audio/tones.h>
 #include <algorithm>
+#include <cmath>
+#include <numbers>
 #include <memory>
 
 class ClockedDesktop final : public HalDesktop {
 public:
+    std::vector<int16_t> samples;
+    void audioPlay(std::vector<int16_t>& data, bool async) override
+    {
+        samples = data;
+        HalDesktop::audioPlay(data, async);
+    }
     bool camera = false;
     void startCameraCapture() override
     {
@@ -67,6 +75,14 @@ static int exercise()
     board.uartMonitorSend("Hello M5Stack!");
     audio::play_tone_from_midi(88);
     if (!SDL_WasInit(SDL_INIT_AUDIO)) return 10;
+    // MIDI 88 uses the integer 1318 Hz tone, with a 200-sample fade.
+    if (board.samples.size() != 4800 * 2) return 16;
+    for (int i = 0; i < 4800; ++i) {
+        const double fade   = std::min(1.0, (4800 - i) / 200.0);
+        const auto expected = int16_t(32767.0 / 5 * fade * std::sin(2 * std::numbers::pi * 1318 * i / 48000));
+        if (board.samples[i * 2] != board.samples[i * 2 + 1] || std::abs(board.samples[i * 2] - expected) > 2)
+            return 17;
+    }
     // Interrupt an active peripheral through the same SDL close path as the application.
     for (auto type : {SDL_MOUSEBUTTONDOWN, SDL_MOUSEBUTTONUP}) {
         SDL_Event click{};
