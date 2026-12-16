@@ -102,4 +102,10 @@ int main()
     if (!render(160, 0x00ff00, 0x07e0) || paints != 2 || !popup.close(now)) return 25;
     if (!render(20, 0x00ff00, 0x07e0) || !render(40, 0x0000ff, 0x07e0) || paints != 3) return 26;
     if (!advance(120) || display.pixels != empty) return 27;
+
+    auto retained          = normal;
+    retained.retainPreview = true;
+    if (!popup.open(retained, now) || !render(60, 0xff0000, 0xf800) || !render(200, 0xff0000, 0xf800) || paints != 4)
+        return 28;
+    if (!popup.close(now) || !render(40, 0xff0000, 0xf800) || paints != 4 || !advance(160)) return 29;
 }

@@ -20,6 +20,8 @@ struct PopupStyle {
     uint32_t fill   = 0x232323;
     uint32_t border = 0;
     bool closeDot   = false;
+    // Reuse the opening image until a control changes the displayed data.
+    bool retainPreview = false;
 };
 
 class Popup {

@@ -78,7 +78,13 @@ public:
     Control hit(mcui::render::Point point) const;
     bool draw(mcui::render::Canvas& canvas, const HomeState& state) const;
 
-    static constexpr PopupStyle wifiStyle{centered(-309, -187, 60, 60), centered(34, -70, 602, 332), 0x483333, 0, true};
+    static constexpr PopupStyle wifiStyle{
+        .source        = centered(-309, -187, 60, 60),
+        .target        = centered(34, -70, 602, 332),
+        .fill          = 0x483333,
+        .closeDot      = true,
+        .retainPreview = true,
+    };
 
 private:
     std::array<mcui::core::HitEntry, ControlCount - 1> _buttons{};

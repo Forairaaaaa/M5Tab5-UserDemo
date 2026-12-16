@@ -10,6 +10,11 @@ namespace {
 using namespace mcui::render;
 using namespace std::chrono;
 
+constexpr PopupStyle _rtc_style{
+    .source        = centered(436, -219, 75, 75),
+    .target        = centered(214, 85, 800, 480),
+    .retainPreview = true,
+};
 constexpr Rect _apply_button{1057, 607, 155, 43};
 constexpr Rect _headers[] = {{495, 270, 354, 50}, {860, 270, 353, 50}};
 
@@ -34,7 +39,7 @@ std::string padded(int value)
 class RtcSettingWindow final : public Panel {
 public:
     RtcSettingWindow(hal::HalBase& devices, Notices& notices, uint32_t now)
-        : Panel(devices, notices, {centered(436, -219, 75, 75), centered(214, 85, 800, 480)}, now, "RTC Setting")
+        : Panel(devices, notices, _rtc_style, now, "RTC Setting")
     {
     }
 
@@ -102,6 +107,7 @@ private:
 
     void onPress(const hal::Input& event) override
     {
+        _popup.invalidatePreview();
         _drag_start_value = _offset;
         if (_active_menu < 0) {
             for (int i = 0; i < 3; ++i) {

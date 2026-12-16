@@ -41,7 +41,9 @@ void Popup::resume(float progress, uint32_t now)
 
 void Popup::settle()
 {
-    invalidatePreview();
+    if (!_style.retainPreview) {
+        invalidatePreview();
+    }
     _progress = 1;
     _state    = Open;
 }
@@ -151,7 +153,8 @@ bool Popup::draw(Canvas& canvas, uint32_t id, const Snapshot::Paint& content, Re
     }
 
     if (content) {
-        if (_state == Open) {
+        auto& preview = _previews[secondary.Empty() ? 0 : 1];
+        if (_state == Open && !preview.ready()) {
             if (!content(canvas, target)) {
                 return false;
             }
@@ -161,7 +164,6 @@ bool Popup::draw(Canvas& canvas, uint32_t id, const Snapshot::Paint& content, Re
                     {int16_t(box.x + 8), int16_t(box.y + 8), int16_t(box.width - 16), int16_t(box.height - 16)})) {
                 return false;
             }
-            auto& preview = _previews[secondary.Empty() ? 0 : 1];
             const bool ok = preview.draw(canvas, id + 2, target, offset(target), opacity, _style.fill, content);
             canvas.PopClip();
             if (!ok) {

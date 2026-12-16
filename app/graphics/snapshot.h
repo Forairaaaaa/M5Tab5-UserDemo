@@ -12,6 +12,11 @@ class Snapshot {
 public:
     using Paint = std::function<bool(mcui::render::Canvas&, mcui::render::Rect)>;
 
+    bool ready() const
+    {
+        return _pixels != nullptr;
+    }
+
     bool draw(mcui::render::Canvas& canvas, uint32_t id, mcui::render::Rect target, mcui::render::Point offset,
               uint8_t opacity, uint32_t fill, const Paint& paint);
 
