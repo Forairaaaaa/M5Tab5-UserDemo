@@ -5,6 +5,7 @@ set(MCUI_ENABLE_KIT OFF)
 add_subdirectory(dependencies/mooncake-ui)
 find_package(SDL2 REQUIRED)
 find_package(Threads REQUIRED)
+find_package(OpenMP QUIET COMPONENTS CXX)
 
 include(app/sources.cmake)
 include(app/assets/images.cmake)
@@ -28,3 +29,6 @@ target_link_libraries(app_desktop_build PRIVATE
 set_target_properties(app_desktop_build PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/desktop"
 )
+if(OpenMP_CXX_FOUND)
+    target_link_libraries(app_desktop_build PRIVATE OpenMP::OpenMP_CXX)
+endif()

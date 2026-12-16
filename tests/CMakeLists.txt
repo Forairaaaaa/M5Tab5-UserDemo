@@ -55,7 +55,7 @@ foreach(board IN ITEMS tab5 tab5x)
     add_test(NAME services_${board} COMMAND services_${board}_test)
     set_tests_properties(services_${board} PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")
     foreach(replay IN ITEMS
-            home/home home/home_view home/switches
+            home/home home/home_view home/switches home/backdrop
             panels/opening panels/interrupt panels/audio/mic panels/audio/music
             panels/media/preview panels/media/sd
             panels/ports/gpio panels/ports/i2c panels/ports/serial

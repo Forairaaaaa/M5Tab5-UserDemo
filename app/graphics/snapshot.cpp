@@ -39,8 +39,7 @@ bool Snapshot::capture(Rect target, uint32_t fill, const Paint& paint, FrameAren
     return true;
 }
 
-bool Snapshot::draw(Canvas& canvas, uint32_t id, Rect target, Point offset, uint8_t opacity, uint32_t fill,
-                    const Paint& paint)
+const uint16_t* Snapshot::freeze(Canvas& canvas, Rect target, uint32_t fill, const Paint& paint)
 {
     if (!_attempted) {
         _attempted            = true;
@@ -51,8 +50,14 @@ bool Snapshot::draw(Canvas& canvas, uint32_t id, Rect target, Point offset, uint
             arena->Rollback(checkpoint);
         }
     }
-    if (_pixels) {
-        auto source = SurfaceView::FromRgb565(_pixels.get(), target.width, target.height, target.width);
+    return _pixels.get();
+}
+
+bool Snapshot::draw(Canvas& canvas, uint32_t id, Rect target, Point offset, uint8_t opacity, uint32_t fill,
+                    const Paint& paint)
+{
+    if (const auto* pixels = freeze(canvas, target, fill, paint)) {
+        auto source = SurfaceView::FromRgb565(pixels, target.width, target.height, target.width);
         auto shift  = Matrix2D::Translate(target.x + offset.x, target.y + offset.y);
         return canvas.BlitTransform(id, source, shift, SampleMode::kNearest, _version, BlendMode::kSrcOver, opacity);
     }

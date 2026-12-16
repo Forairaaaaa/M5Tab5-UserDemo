@@ -19,6 +19,7 @@ public:
 
     bool draw(mcui::render::Canvas& canvas, uint32_t id, mcui::render::Rect target, mcui::render::Point offset,
               uint8_t opacity, uint32_t fill, const Paint& paint);
+    const uint16_t* freeze(mcui::render::Canvas& canvas, mcui::render::Rect target, uint32_t fill, const Paint& paint);
 
 private:
     bool capture(mcui::render::Rect target, uint32_t fill, const Paint& paint, mcui::render::FrameArena* arena);

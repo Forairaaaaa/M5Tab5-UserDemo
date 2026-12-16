@@ -50,6 +50,12 @@ bool Popup::close(uint32_t now)
     return true;
 }
 
+void Popup::follow(mcui::core::SpringState& spring, uint32_t now) const
+{
+    spring.SetTarget(_motion.target);
+    spring.Step(now - _last, _popup_spring);
+}
+
 bool Popup::update(uint32_t now)
 {
     if (_state != Opening && _state != Closing) {

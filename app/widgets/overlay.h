@@ -48,6 +48,7 @@ public:
     }
 
     void resume(mcui::core::SpringState motion, uint32_t now);
+    void follow(mcui::core::SpringState& spring, uint32_t now) const;
     mcui::render::Rect bounds(mcui::render::Rect target = {}) const;
     mcui::render::Point offset(mcui::render::Rect target = {}) const;
     bool draw(mcui::render::Canvas& canvas, uint32_t id, const Snapshot::Paint& content = {},

@@ -64,6 +64,8 @@ int main(int, char** argv)
     r.open(1238, 370);
     r.save("camera_opening");
     auto opening = r.pixels;
+    // The camera must leave the entire band above the card on the frozen backdrop.
+    auto backdrop = [&] { return std::equal(opening.begin(), opening.begin() + 120 * 1280, r.pixels.begin()); };
     r.tap(50, 40);
     r.tap(1238, 370);
     r.advance(1100);
@@ -73,8 +75,7 @@ int main(int, char** argv)
     if (b.starts != 2 || b.stops != 1 || r.pixels != opening) return 3;
     b.publish(0x1234);
     r.advance(20);
-    if (r.pixels[140 * 1280 + 401] != 0x2222 || r.pixels[579 * 1280 + 1160] != 0x3333 || r.pixels[0] != home[0])
-        return 4;
+    if (r.pixels[140 * 1280 + 401] != 0x2222 || r.pixels[579 * 1280 + 1160] != 0x3333 || !backdrop()) return 4;
     r.tap(750, 395);
     if (r.pixels[0] != 0x1111 || r.pixels.back() != 0x4444 || r.pixels[87654] != 0x1234) return 5;
     for (int i = 1; i <= 8; ++i) {
@@ -83,7 +84,7 @@ int main(int, char** argv)
         if (r.pixels[87654] != i) return 6;
     }
     r.tap(118, 152);
-    if (b.starts != 2 || r.pixels[140 * 1280 + 401] != 0x2222 || r.pixels[0] != home[0]) return 7;
+    if (b.starts != 2 || r.pixels[140 * 1280 + 401] != 0x2222 || !backdrop()) return 7;
     r.tap(1244, 545);
     if (b.stops != 2) return 8;
     b.finish();

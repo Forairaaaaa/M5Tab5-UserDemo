@@ -198,6 +198,11 @@ bool HomePresenter::Motion::step(uint32_t now, int& value) const
 
 bool HomePresenter::update(uint32_t now, std::time_t wallTime)
 {
+    // Keep the backdrop's momentum when a different card takes over.
+    const auto& popup = _panel ? _panel->popup() : _state.wifi;
+    if (popup.state() != Popup::Closed) {
+        popup.follow(_depth, now);
+    }
     bool changed = _state.wifi.update(now);
     if (_panel) {
         changed |= _panel->update(now, wallTime);
@@ -206,6 +211,18 @@ bool HomePresenter::update(uint32_t now, std::time_t wallTime)
         }
     }
     changed |= _notices.update(now);
+    if (_panel || _state.wifi.state() != Popup::Closed) {
+        _frozen = true;
+        return changed;
+    }
+    if (_frozen) {
+        _frozen             = false;
+        _backdrop           = {};
+        _depth              = {};
+        _last_sensor_update = now - 100;
+        _last_clock_update  = now - 1000;
+        _last_switch_update = now - 200;
+    }
     changed |= _brightness_feedback.step(now, _state.brightness.offset);
     changed |= _volume_feedback.step(now, _state.volume.offset);
     changed |= _dot_x.step(now, _state.dotX);
@@ -251,7 +268,10 @@ bool HomePresenter::update(uint32_t now, std::time_t wallTime)
 
 bool HomePresenter::draw(mcui::render::Canvas& canvas) const
 {
-    return _view.draw(canvas, _state) && (!_panel || _panel->draw(canvas)) && _notices.draw(canvas);
+    const bool home = _frozen ? _backdrop.draw(canvas, _depth.value / 1000.f,
+                                               [&](auto& body, auto) { return _view.draw(body, _state); })
+                              : _view.draw(canvas, _state);
+    return home && _view.drawWifi(canvas, _state) && (!_panel || _panel->draw(canvas)) && _notices.draw(canvas);
 }
 
 }  // namespace tab5

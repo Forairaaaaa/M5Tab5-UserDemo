@@ -116,8 +116,13 @@ bool HomeView::draw(Canvas& canvas, const HomeState& state) const
         ok &= canvas.BlitSurface(24, assets::arrow_state_on, {4, newer ? 449 : 498});
     }
 
-    return ok && state.wifi.draw(canvas, 100,
-                                 [&](Canvas& body, Rect box) { return draw_wifi(body, box, state.externalAntenna); });
+    return ok;
+}
+
+bool HomeView::drawWifi(Canvas& canvas, const HomeState& state) const
+{
+    return state.wifi.draw(canvas, 100,
+                           [&](Canvas& body, Rect box) { return draw_wifi(body, box, state.externalAntenna); });
 }
 
 }  // namespace tab5
