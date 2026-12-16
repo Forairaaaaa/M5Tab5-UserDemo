@@ -2,6 +2,7 @@
 #include <audio/tones.h>
 #include <views/format.h>
 #include <assets/images.h>
+#include <graphics/corners.h>
 #include <bitset>
 
 namespace tab5 {
@@ -13,12 +14,16 @@ using namespace mcui::render;
 constexpr Rect _external_button{123, 190, 122, 52};
 constexpr Rect _internal_button{323, 190, 122, 52};
 constexpr Rect _power_button{41, 188, 62, 55};
-constexpr Rect _origin = TAB5_BOARD_TAB5X ? centered(-598, 180, 75, 75) : centered(-505, 229, 75, 75);
+// The RGB565 assets include padding. Round the artwork inside it, leaving the hit box intact.
+constexpr Rect _table{44, 249, 480, 258};
+constexpr Rect _power_face{44, 191, 56, 48};
+constexpr uint32_t _surface = 0x1a1a1a;
+constexpr Rect _origin      = TAB5_BOARD_TAB5X ? centered(-598, 180, 75, 75) : centered(-505, 229, 75, 75);
 
 class I2cScanWindow final : public Panel {
 public:
     I2cScanWindow(hal::HalBase& devices, Notices& notices, uint32_t now)
-        : Panel(devices, notices, {_origin, centered(-356, -12, 512, 356), Skeleton::Grid, 0x1a1a1a}, now, nullptr)
+        : Panel(devices, notices, {_origin, centered(-356, -12, 512, 356), Skeleton::Grid, _surface}, now, nullptr)
     {
     }
 
@@ -100,8 +105,12 @@ private:
     {
         bool ok = canvas.BlitSurface(210, _scan_internal ? assets::internal_i2c_dev_chart : assets::porta_i2c_dev_chart,
                                      {34, 181});
-        if (!_scan_internal && _ext_5v_enabled) {
-            ok &= canvas.BlitSurface(211, assets::porta_i2c_ext5v_on, {_power_button.x, _power_button.y});
+        ok &= roundCorners<9>(canvas, 212, _table, Color::FromHex(_surface));
+        if (!_scan_internal) {
+            if (_ext_5v_enabled) {
+                ok &= canvas.BlitSurface(211, assets::porta_i2c_ext5v_on, {_power_button.x, _power_button.y});
+            }
+            ok &= roundCorners<6>(canvas, 216, _power_face, Color::FromHex(_surface));
         }
         for (int address = 0; address < 128; ++address) {
             if (_detected_addresses[address]) {

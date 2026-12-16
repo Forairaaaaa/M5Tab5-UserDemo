@@ -1,5 +1,6 @@
 #include <views/panels/panel.h>
 #include <diagnostics.h>
+#include <graphics/corners.h>
 
 namespace tab5 {
 
@@ -7,8 +8,9 @@ namespace {
 
 using namespace mcui::render;
 
-constexpr Rect _window_rect  = centered(141, 0, 800, 480);
-constexpr Rect _preview_rect = centered(141, 0, 760, 440);
+constexpr Rect _window_rect   = centered(141, 0, 800, 480);
+constexpr Rect _preview_rect  = centered(141, 0, 760, 440);
+constexpr int _preview_radius = 16;
 
 class CameraWindow final : public Panel {
 public:
@@ -89,7 +91,8 @@ private:
     bool onDraw(Canvas& canvas) const override
     {
         if (!_frame) {
-            return label(canvas, 210, 781, 336, _capture_failed ? "Camera unavailable" : "Opening Camera ...",
+            return canvas.RoundRect(209, _preview_rect, _preview_radius, Color::FromHex(0x131313)) &&
+                   label(canvas, 210, 781, 360, _capture_failed ? "Camera unavailable" : "Opening Camera ...",
                          Montserrat24, 0xfafafa);
         }
         // The compositor reads synchronously into its own surfaces. The current
@@ -101,7 +104,8 @@ private:
         constexpr Rect crop{(hal::CameraFrame::width - _preview_rect.width) / 2,
                             (hal::CameraFrame::height - _preview_rect.height) / 2, _preview_rect.width,
                             _preview_rect.height};
-        return canvas.BlitSubSurface(211, source, crop, {_preview_rect.x, _preview_rect.y}, _frame.sequence());
+        return canvas.BlitSubSurface(211, source, crop, {_preview_rect.x, _preview_rect.y}, _frame.sequence()) &&
+               roundCorners<_preview_radius>(canvas, 212, _preview_rect, theme::panel);
     }
 };
 

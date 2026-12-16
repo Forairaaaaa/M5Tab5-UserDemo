@@ -44,12 +44,20 @@ int main(int, char** argv)
         Replay r(b, argv);
         r.open(x, y);
         if (!b.internal || b.external || b.starts != 1) return 1;
+        auto rounded = [&](int left, int top, int right, int bottom) {
+            const auto at       = [&](int x, int y) { return r.pixels[y * 1280 + x]; };
+            const auto surround = at(31, 300);
+            return at(left, top) == surround && at(right, top) == surround && at(left, bottom) == surround &&
+                   at(right, bottom) == surround && at(left + 12, top + 1) != surround;
+        };
+        if (!rounded(44, 249, 523, 506)) return 10;
         r.save("i2c_internal");
         auto internal = r.pixels;
         r.tap(72, 215);
         r.advance(420);
         if (!tones.empty() || b.writes || r.pixels != internal) return 2;
         r.tap(184, 216);
+        if (!rounded(44, 249, 523, 506) || !rounded(44, 191, 99, 238)) return 11;
         r.save("i2c_port_a");
         r.advance(299);
         if (b.external != 1) return 3;
@@ -61,6 +69,7 @@ int main(int, char** argv)
             if (i == 27) r.save("i2c_power_off");
         }
         if (b.writes != 1 || b.power || b.external != 2) return 5;
+        if (!rounded(44, 191, 99, 238)) return 12;
         r.tap(72, 215);
         if (!b.power || b.writes != 2 || b.external != 3) return 6;
         r.tap(384, 216);

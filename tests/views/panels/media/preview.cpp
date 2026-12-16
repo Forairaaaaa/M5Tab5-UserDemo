@@ -63,7 +63,14 @@ int main(int, char** argv)
     if (b.starts || b.stops || r.pixels != home) return 1;
     r.open(1238, 370);
     r.save("camera_opening");
-    auto opening = r.pixels;
+    auto opening        = r.pixels;
+    const auto at       = [&](int x, int y) { return r.pixels[y * 1280 + x]; };
+    const auto surround = at(395, 360);
+    auto rounded        = [&] {
+        return at(401, 140) == surround && at(1160, 140) == surround && at(401, 579) == surround &&
+               at(1160, 579) == surround && at(420, 140) != surround;
+    };
+    if (!rounded()) return 15;
     // The camera must leave the entire band above the card on the frozen backdrop.
     auto backdrop = [&] { return std::equal(opening.begin(), opening.begin() + 120 * 1280, r.pixels.begin()); };
     r.tap(50, 40);
@@ -75,16 +82,23 @@ int main(int, char** argv)
     if (b.starts != 2 || b.stops != 1 || r.pixels != opening) return 3;
     b.publish(0x1234);
     r.advance(20);
-    if (r.pixels[140 * 1280 + 401] != 0x2222 || r.pixels[579 * 1280 + 1160] != 0x3333 || !backdrop()) return 4;
+    if (!rounded() || at(417, 140) != 0x1234 || at(1144, 579) != 0x1234 || !backdrop()) return 4;
+    r.save("camera_preview");
+    b.publish(0xabcd);
+    r.advance(20);
+    if (!rounded() || at(781, 360) != 0xabcd) return 16;
     r.tap(750, 395);
-    if (r.pixels[0] != 0x1111 || r.pixels.back() != 0x4444 || r.pixels[87654] != 0x1234) return 5;
+    // The window mask must not modify the borrowed frame, even at the crop corners.
+    if (r.pixels[0] != 0x1111 || r.pixels.back() != 0x4444 || r.pixels[87654] != 0xabcd || at(260, 140) != 0x2222 ||
+        at(1019, 579) != 0x3333)
+        return 5;
     for (int i = 1; i <= 8; ++i) {
         b.publish(i);
         r.advance(10);
         if (r.pixels[87654] != i) return 6;
     }
     r.tap(118, 152);
-    if (b.starts != 2 || r.pixels[140 * 1280 + 401] != 0x2222 || !backdrop()) return 7;
+    if (b.starts != 2 || !rounded() || at(781, 360) != 8 || !backdrop()) return 7;
     r.tap(1244, 545);
     if (b.stops != 2) return 8;
     b.finish();
