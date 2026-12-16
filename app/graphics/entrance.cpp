@@ -55,10 +55,9 @@ uint16_t sample(const uint16_t* src, int u, int v)
 struct Projection {
     struct Column {
         int u, v, step;
-        float side, top, bottom;
+        int top, bottom, coverage;  // In 1/32 pixel units for antialiasing.
     };
     std::array<Column, _width> columns;
-    float radius, strength;
     int mip;
 
     Rect setup(uint32_t ms)
@@ -73,12 +72,10 @@ struct Projection {
         const float cy    = _height * .5f + (_height - near) * .04f;
         // Blend neighbouring levels so there is no resolution step as the window opens.
         mip          = std::clamp(int(32 * std::log2(.80f * _width / (right - left))), 0, 64);
-        strength     = std::min(1.f, (_width - right) / 108.f);
-        radius       = std::min(26.f, near * .068f) * strength;
-        const int x0 = std::max(0, int(left) - 26);
-        const int x1 = std::min(_width, int(right) + 27);
-        const int y0 = std::max(0, int(cy - near * .5f) - 20);
-        const int y1 = std::min(_height, int(cy + near * .5f) + 36);
+        const int x0 = std::max(0, int(left));
+        const int x1 = std::min(_width, int(std::ceil(right)));
+        const int y0 = std::max(0, int(cy - near * .5f));
+        const int y1 = std::min(_height, int(std::ceil(cy + near * .5f)));
         for (int x = x0; x < x1; ++x) {
             // Vertical sides give a single reciprocal depth and vertical step per column.
             const float s      = std::clamp((x + .5f - left) / (right - left), 0.f, 1.f);
@@ -88,43 +85,21 @@ struct Projection {
             columns[x]         = {int(s * far / height * _width * 32 + .5f),
                                   int((.5f - top) * step),
                                   int(step + .5f),
-                                  std::min(x + .5f - left, right - x - .5f),
-                                  top,
-                                  top + height};
+                                  int(top * 32 + .5f),
+                                  int((top + height) * 32 + .5f),
+                                  int(std::min({1.f, x + 1 - left, right - x}) * 32 + .5f)};
         }
         return {int16_t(x0), int16_t(y0), int16_t(x1 - x0), int16_t(y1 - y0)};
-    }
-
-    float distance(float side, float vertical) const
-    {
-        if (side >= radius || vertical >= radius) return std::min(side, vertical);
-        const float dx = radius - side, dy = radius - vertical;
-        return radius - std::sqrt(dx * dx + dy * dy);
-    }
-
-    uint16_t edge(const Column& c, float y, uint16_t pixel) const
-    {
-        const float d = distance(c.side, std::min(y - c.top, c.bottom - y));
-        if (d >= .5f) return pixel;
-        // A soft shadow on white, offset below the window and fading at landing.
-        static const auto shadow = [] {
-            std::array<float, 41> ramp{};
-            for (int i = 0; i < int(ramp.size()); ++i) ramp[i] = 56.f * std::erfc((i - 10) * .07857f);
-            return ramp;
-        }();
-        const float shade = distance(c.side, std::min(y - 8 - c.top, c.bottom + 8 - y));
-        const int tone    = 255 - int(strength * shadow[std::clamp(int(10.f - shade), 0, 40)]);
-        auto bg           = uint16_t(((tone >> 3) << 11) | ((tone >> 2) << 5) | (tone >> 3));
-        return d <= -.5f ? bg : mix(bg, pixel, int((d + .5f) * 32));
     }
 
     void paint(const uint16_t* src, const uint16_t* levels, Rect box, uint16_t* out) const
     {
         for (int y = box.y; y < box.Bottom(); ++y) {
             for (int x = box.x; x < box.Right(); ++x) {
-                const auto& c  = columns[x];
-                uint16_t pixel = 0xffff;
-                if (c.side > -.5f && y + 1 > c.top && y < c.bottom) {
+                const auto& c      = columns[x];
+                const int coverage = std::min({c.coverage, (y + 1) * 32 - c.top, c.bottom - y * 32});
+                uint16_t pixel     = 0xffff;
+                if (coverage > 0) {
                     const int u = c.u, v = c.v + y * c.step;
                     if (mip == 0 || !levels)
                         pixel = sample<0>(src, u, v);
@@ -135,9 +110,8 @@ struct Projection {
                         else
                             pixel = mix(half, sample<2>(levels + screen.Area() / 4, u, v), mip - 32);
                     }
+                    if (coverage < 32) pixel = mix(0xffff, pixel, coverage);
                 }
-                if (c.side < radius + 1 || y < c.top + radius + 1 || y > c.bottom - radius - 1)
-                    pixel = edge(c, y + .5f, pixel);
                 *out++ = pixel;
             }
         }
