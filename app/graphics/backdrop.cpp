@@ -11,7 +11,8 @@ namespace {
 using namespace mcui::render;
 using Focus          = Backdrop::Focus;
 constexpr int _width = screen.width, _height = screen.height;
-constexpr float _shrink = 0.04f;
+constexpr float _shrink    = 0.04f;
+constexpr float _dim_alpha = 0.06f;
 // A soft black shadow and a much smaller amount of defocus in its footprint.
 constexpr int _offset         = _height / 80;
 constexpr int _shadow_sigma   = 2 * _offset;
@@ -155,13 +156,12 @@ Rgb sample(const uint16_t* source, Sample u, Sample v, const Kernel& kernel)
     return color;
 }
 
-uint16_t composite(Rgb rgb, float shadow, int x, int y)
+uint16_t composite(Rgb rgb, float transmission, int x, int y)
 {
     // Stationary R2 dithering keeps the dark tail smooth on RGB565.
-    const uint32_t phase     = 0xc13fa9a9u * x + 0x91e10da5u * y;
-    const float bias         = ((phase >> 24) + 0.5f) / 256;
-    const float transmission = 1 - _shadow_alpha * shadow;
-    auto encode              = [&](float channel) { return int(channel * transmission + bias); };
+    const uint32_t phase = 0xc13fa9a9u * x + 0x91e10da5u * y;
+    const float bias     = ((phase >> 24) + 0.5f) / 256;
+    auto encode          = [&](float channel) { return int(channel * transmission + bias); };
     return uint16_t((encode(rgb.r) << 11) | (encode(rgb.g) << 5) | encode(rgb.b));
 }
 
@@ -206,9 +206,10 @@ struct Backdrop::Cache {
             same(focus.secondary, current.secondary) && focus.radius == current.radius &&
             focus.opaque == current.opaque)
             return false;
-        current           = focus;
-        depth             = progress;
-        const float scale = 1 - _shrink * depth;
+        current                = focus;
+        depth                  = progress;
+        const float scale      = 1 - _shrink * depth;
+        const float brightness = 1 - _dim_alpha * depth;
         // The new spring starts at zero while the background keeps its depth.
         const float now      = std::min(depth, focus.progress);
         const float previous = outgoing.primary.Empty() ? 0.f : depth - now;
@@ -227,12 +228,13 @@ struct Backdrop::Cache {
                 if (previous > 0) amount += previous * shadow.coverage(outgoing, x, y);
                 const auto index      = int(std::min(1.f, 2 * amount) * (kernels.size() - 1) + 0.5f);
                 const auto color      = sample(source.get(), Sample(x, _width, scale), v, kernels[index]);
-                frame[y * _width + x] = composite(color, amount, x, y);
+                frame[y * _width + x] = composite(color, brightness * (1 - _shadow_alpha * amount), x, y);
             }
         }
         return true;
     }
 };
+
 Backdrop::Backdrop()                               = default;
 Backdrop::~Backdrop()                              = default;
 Backdrop& Backdrop::operator=(Backdrop&&) noexcept = default;
