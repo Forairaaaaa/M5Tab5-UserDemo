@@ -1,4 +1,5 @@
 #include <hal/camera_session.h>
+#include <frame_pool.h>
 #include <latch>
 #include <algorithm>
 #include <atomic>
@@ -28,6 +29,38 @@ static bool solid(const CameraFrame& frame)
 {
     return std::all_of(frame.pixels(), frame.pixels() + CameraFrame::bytes / 2,
                        [&](auto v) { return v == frame.sequence(); });
+}
+
+static int reuse()
+{
+    using tab5::FramePool;
+    static_assert(FramePool::bytes == CameraFrame::bytes);
+    FramePool::prepare();
+    auto card = FramePool::borrow();
+    auto mask = FramePool::borrow();
+    if (!card || !mask || card == mask || FramePool::borrow()) return 40;
+    auto* first  = card.get();
+    auto* second = mask.get();
+    if (uintptr_t(first) % 128 || uintptr_t(second) % 128) return 41;
+    card.reset();
+    mask.reset();
+
+    CameraSession session;
+    auto id    = session.start();
+    auto front = FramePool::acquire();
+    auto back  = FramePool::acquire();
+    if (front.get() != first || back.get() != second) return 42;
+    auto* stream = session.stream(id, std::move(front), std::move(back));
+    if (!stream || !write(*stream, 1)) return 43;
+    auto held = session.take();
+    if (!held || !session.stop() || FramePool::borrow()) return 44;
+    auto overlap = FramePool::acquire();
+    if (!overlap || overlap.get() == first || overlap.get() == second) return 45;
+    if (!session.finish(id, true)) return 46;
+    auto free = FramePool::borrow();
+    if (free.get() != second || FramePool::borrow() || !solid(held)) return 47;
+    held = {};
+    return FramePool::borrow().get() == first ? 0 : 48;
 }
 
 static int lifecycle()
@@ -139,5 +172,7 @@ int main()
         producer.join();
         if (!valid || last != 120) return 13;
     }
-    return allocated ? 14 : lifecycle();
+    if (allocated) return 14;
+    if (int error = reuse()) return error;
+    return lifecycle();
 }

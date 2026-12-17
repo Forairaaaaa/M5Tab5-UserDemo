@@ -1,17 +1,29 @@
 #include "panel_test.h"
 #include <display/backdrop.h>
+#include <frame_pool.h>
 
 struct Board : PanelBoard {
     int cameras = 0;
+    tab5::FramePool::Buffer first{nullptr, std::free}, second{nullptr, std::free};
     void startCameraCapture() override
     {
+        first  = tab5::FramePool::borrow();
+        second = tab5::FramePool::borrow();
+        if (!first || !second) std::abort();
         ++cameras;
+    }
+    // Hold the last frame until after the close to simulate a producer
+    // finishing its last transfer during the animation.
+    void stopCameraCapture() override
+    {
+        second.reset();
     }
 };
 
 int main(int, char** argv)
 {
     tab5::prepare_backdrop();
+    tab5::FramePool::prepare();
     struct Entry {
         int x, y;
         const char* name;

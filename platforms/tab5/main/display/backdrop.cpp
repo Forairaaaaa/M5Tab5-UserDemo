@@ -195,10 +195,11 @@ void prepare_backdrop()
 #endif
 }
 
+static_assert(FramePool::bytes == screen.Area() * sizeof(uint16_t));
 struct Backdrop::Cache {
     CardShadow shadow;
-    bool prefetch  = true;
-    Pixels scratch = allocate();
+    bool prefetch             = true;
+    FramePool::Buffer scratch = FramePool::acquire();
     float quality = 0, lastVelocity = 0;
 
     ~Cache()
@@ -270,8 +271,8 @@ bool Backdrop::draw(Canvas& canvas, float depth, Focus focus, const Snapshot::Pa
     _cache->quality      = quality;
     // Preserve the home command IDs and types. Replacing each readout with
     // an equivalent blit would dirty every control at the start of the spring.
-    return paint(canvas, screen) && _cache->shadow.draw(canvas, *_art.blur, _cache->scratch.get(), depth, focus,
-                                                        quality, quality ? &_art.rest : nullptr);
+    return paint(canvas, screen) && _cache->shadow.draw(canvas, *_art.blur, _cache->scratch, depth, focus, quality,
+                                                        quality ? &_art.rest : nullptr);
 }
 
 }  // namespace tab5

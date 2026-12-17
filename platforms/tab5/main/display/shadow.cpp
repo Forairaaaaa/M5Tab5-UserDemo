@@ -96,10 +96,8 @@ bool stamp(const uint16_t* source, uint16_t* target, Rect box, Rect band, int cu
 #ifdef TAB5_NATIVE_CARD_WARP
 // Bend the baked alpha mask, leaving the RGB565 background in place. The PPA
 // blends the band in one transfer, including the full-resolution edge pixels.
-uint8_t* _bent = nullptr;
-bool stampWarp(const uint16_t* source, uint16_t* target, const CardWarp& warp, Rect band, int current)
+bool stampWarp(const uint16_t* source, uint16_t* target, uint8_t* bent, const CardWarp& warp, Rect band, int current)
 {
-    if (!_bent) return false;
     if (!current) {
         for (int y = band.y; y < band.Bottom(); ++y) {
             const int index = y * _stride + band.x;
@@ -115,8 +113,8 @@ bool stampWarp(const uint16_t* source, uint16_t* target, const CardWarp& warp, R
             const auto* row = coverage[std::min(u, 2 * reach + radius)];
             const int top = box.y + _shift, bottom = box.Bottom() + _shift;
             for (int y = band.y; y < band.Bottom(); ++y) {
-                const int v            = std::min(y - top, bottom - 1 - y) + reach;
-                _bent[y * _stride + x] = v < 0 ? 0 : row[std::min(v, 2 * reach + radius)];
+                const int v           = std::min(y - top, bottom - 1 - y) + reach;
+                bent[y * _stride + x] = v < 0 ? 0 : row[std::min(v, 2 * reach + radius)];
             }
         }
     } else {
@@ -126,7 +124,7 @@ bool stampWarp(const uint16_t* source, uint16_t* target, const CardWarp& warp, R
             const int sy   = pos - (pos < box.y + box.height / 2 ? box.y : box.Bottom() - screen.height) + _pad;
             if (sy < 0 || sy >= _height) return false;
             const auto* row = _atlas + sy * _pitch;
-            auto* out       = _bent + y * _stride;
+            auto* out       = bent + y * _stride;
             const int mid   = std::clamp(box.x + box.width / 2, int(band.x), int(band.Right()));
             const int left  = std::min(mid, std::max(int(band.x), box.x - _pad));
             const int right = std::max(mid, std::min<int>(band.Right(), box.Right() + _pad));
@@ -137,7 +135,7 @@ bool stampWarp(const uint16_t* source, uint16_t* target, const CardWarp& warp, R
         }
     }
     auto op                 = blendConfig(source, target, current);
-    op.in_fg.buffer         = _bent;
+    op.in_fg.buffer         = bent;
     op.in_fg.pic_w          = screen.width;
     op.in_fg.pic_h          = screen.height;
     op.in_fg.block_offset_x = op.in_bg.block_offset_x = op.out.block_offset_x = band.x;
@@ -236,9 +234,6 @@ void CardShadow::prepare()
         _atlas = nullptr;
         return;
     }
-#ifdef TAB5_NATIVE_CARD_WARP
-    _bent = static_cast<uint8_t*>(heap_caps_aligned_alloc(128, screen.Area(), MALLOC_CAP_SPIRAM | MALLOC_CAP_DMA));
-#endif
     for (int y = 0; y < _height; ++y) {
         for (int x = 0; x < _pitch; ++x) _atlas[y * _pitch + x] = mask(screen, x - _pad, y - _pad);
     }
@@ -327,8 +322,8 @@ bool CardShadow::Rest::draw(Canvas& canvas, bool full) const
     return true;
 }
 
-bool CardShadow::draw(Canvas& canvas, Gaussian& blur, uint16_t* pixels, float depth, Focus focus, float quality,
-                      const Rest* rest)
+bool CardShadow::draw(Canvas& canvas, Gaussian& blur, FramePool::Buffer& scratch, float depth, Focus focus,
+                      float quality, const Rest* rest)
 {
     // Anchor only the shadow. The card and its hit area follow the original spring.
     const bool atTarget = !focus.closing && focus.opaque && focus.progress >= 0.99f && depth >= 0.99f &&
@@ -339,10 +334,21 @@ bool CardShadow::draw(Canvas& canvas, Gaussian& blur, uint16_t* pixels, float de
         if (quality > 0 && atTarget) {
             _last     = rest->focus;
             _strength = -1;
+#ifdef TAB5_NATIVE_CARD_WARP
+            // The baked bands are independent. Return the last animation
+            // slot before the camera requests its two output buffers.
+            if (focus.velocity == 0) scratch.reset();
+#endif
             return rest->draw(canvas, quality >= 0.875f);
         }
         quality = 0;
     }
+    if (!scratch) {
+        scratch = FramePool::acquire();
+        if (!scratch) return true;
+        _strength = -1;
+    }
+    auto* pixels = scratch.get();
     if (quality == 1 && atTarget) {
         focus.primary   = focus.destination;
         focus.secondary = focus.secondaryDestination;
@@ -406,12 +412,17 @@ bool CardShadow::draw(Canvas& canvas, Gaussian& blur, uint16_t* pixels, float de
             add(_outgoing.primary, false);
             add(_outgoing.secondary, false);
         }
+#if defined(ESP_PLATFORM) && defined(TAB5_NATIVE_CARD_WARP)
+        // PPA runs synchronously. The A8 mask can be returned after the last band.
+        auto maskBuffer =
+            !rectangular && !detail && !prior && _client ? FramePool::borrow() : FramePool::Buffer{nullptr, std::free};
+#endif
         for (size_t i = 0; i < _count; ++i) {
             auto& r = _bands[i];
 #ifdef ESP_PLATFORM
 #ifdef TAB5_NATIVE_CARD_WARP
-            if (!rectangular && !detail && !prior && _client &&
-                stampWarp(blur.planes()[0], pixels, focus.warp, r, current))
+            if (maskBuffer && stampWarp(blur.planes()[0], pixels, reinterpret_cast<uint8_t*>(maskBuffer.get()),
+                                        focus.warp, r, current))
                 continue;
 #endif
             if (rectangular && !detail && !prior && separate && _client &&

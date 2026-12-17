@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gaussian.h"
+#include <frame_pool.h>
 #include <graphics/backdrop.h>
 #include <graphics/renderer.h>
 #include <array>
@@ -25,7 +26,7 @@ public:
 
     static void prepare();
     void switchCard();
-    bool draw(render::Canvas& canvas, Gaussian& blur, uint16_t* pixels, float depth, Backdrop::Focus focus,
+    bool draw(render::Canvas& canvas, Gaussian& blur, FramePool::Buffer& scratch, float depth, Backdrop::Focus focus,
               float quality, const Rest* rest);
 
 private:
