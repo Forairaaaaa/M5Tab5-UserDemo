@@ -34,6 +34,11 @@ add_executable(renderer graphics/renderer.cpp)
 target_link_libraries(renderer PRIVATE assets_tab5)
 add_test(NAME renderer COMMAND renderer)
 
+add_executable(web_signals web/signals.cpp)
+target_compile_features(web_signals PRIVATE cxx_std_20)
+target_include_directories(web_signals PRIVATE "${root}/platforms")
+add_test(NAME web_signals COMMAND web_signals)
+
 find_package(SDL2 REQUIRED)
 foreach(board IN ITEMS tab5 tab5x)
     add_library(desktop_${board} STATIC

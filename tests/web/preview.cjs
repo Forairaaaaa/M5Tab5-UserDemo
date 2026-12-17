@@ -45,6 +45,10 @@ async function exercise(browser, board, viewport) {
       pixel(395, 151) === ap && pixel(206, 325) === gpio;
   }, [sample(0, 0), sample(1253, 43), sample(395, 151), sample(206, 325)], { timeout: 10000 });
   await home();
+  const imu = () => pixels(946, 503, 133, 114);
+  const level = await imu();
+  await page.waitForTimeout(350);
+  assert.deepEqual(await imu(), level, "standalone IMU should stay level");
   assert.ok(assets.get("app.wasm"));
   assert.equal(assets.get("app.js"), assets.get("app.wasm"));
   assert.equal(await page.locator("button").count(), 0);
@@ -135,18 +139,44 @@ async function exercise(browser, board, viewport) {
   await tap(40, 40);
   await home();
 
+  // Compare the two live mic traces and the speaker's noise floor with playback.
+  const waveform = (x, y) => canvas.evaluate((c, [x, y]) => {
+    const data = c.getContext("2d").getImageData(x - 110, y - 50, 220, 100).data;
+    const peaks = Array(220).fill(0);
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 1] < 180 || data[i] > 120) continue;
+      const col = (i / 4) % 220;
+      peaks[col] = Math.max(peaks[col], Math.abs(Math.floor(i / 880) - 50));
+    }
+    return peaks;
+  }, [x, y]);
+  await tap(486, 49);
+  await page.waitForTimeout(delay);
+  const left = await waveform(236, 143);
+  assert.ok(Math.max(...left) > 5);
+  assert.notDeepEqual(left, await waveform(505, 143), "left and right microphones are independent");
+  await page.waitForTimeout(150);
+  assert.notDeepEqual(left, await waveform(236, 143), "microphone samples should keep changing");
+  await tap(40, 40);
+  await home();
+
   await tap(865, 639);
   await page.waitForTimeout(delay);
+  const speaker = async () => (await waveform(816, 459)).reduce((a, b) => a + b, 0);
+  const quiet = await speaker();
+  assert.ok(quiet > 0);
   const label = () => pixels(981, 454, 60, 44);
   const play = await label();
   const fill = await pixels(1011, 440);
   assert.ok(fill[1] > 180 && fill[0] < 80);
   await tap(1011, 476);
-  await page.waitForTimeout(100);
+  await page.waitForTimeout(250);
+  assert.ok(await speaker() > 2 * quiet, "playback should rise above the noise floor");
   assert.notDeepEqual(await label(), play);
   assert.deepEqual(await pixels(1011, 440), fill);
   await tap(1011, 476);
-  await page.waitForTimeout(100);
+  await page.waitForTimeout(250);
+  assert.ok(await speaker() < 2 * quiet, "stopping should restore the noise floor");
   assert.deepEqual(await label(), play);
   assert.deepEqual(await pixels(1011, 440), fill);
   await tap(40, 40);
@@ -227,7 +257,7 @@ async function checkShadows(browser, url, reference) {
 }
 
 (async () => {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL });
   try {
     for (const path of ["./", "tab5/"]) {
       const url = new URL(path, base).href;

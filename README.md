@@ -62,7 +62,7 @@ place.
 
 ## Web Build
 
-From Linux or WSL, use Bash, Git, Python 3, CMake 3.21 or later and Ninja.
+On Linux, WSL or macOS, use Bash, Git, Python 3, CMake 3.21 or later and Ninja.
 After fetching dependencies, run
 
 ```bash
@@ -77,6 +77,13 @@ with reduced motion enabled.
 The preview uses simulated peripherals and does not access the host camera,
 microphone or filesystem.
 
+Both Web builds simulate battery discharge near the demo reference of
+7.86 V and −0.48 A at full brightness. Dimming the backlight gradually
+reduces current draw and lets voltage rise slightly. These values are
+illustrative. Mic Test shows independent filtered noise on the two channels.
+Recording increases the amplitude. Music Test shows a low noise floor at
+rest and follows the speaker volume during simulated playback.
+
 The first build downloads Emscripten 4.0.23 and its Node runtime into
 `.cache/emsdk`. The script keeps its configuration and caches under the
 repository's `.cache/` and only sets environment variables for the build.
@@ -88,7 +95,7 @@ or `./platforms/web/build.sh tab5`, then refresh the corresponding page.
 Run `./platforms/web/build.sh pages` and open the
 [gallery](http://127.0.0.1:8125/pages/) on the same server.
 The self-contained `build/web/site/pages/` directory can also be served under
-a repository path. The gallery loads Tab5X first and starts Tab5 only when
+a repository path. The gallery loads Tab5 first and starts Tab5X only when
 selected. WebGL 2 reuses the frozen home and card textures while animating
 popup shapes and shadows. Canvas 2D handles browsers without WebGL 2.
 
@@ -97,6 +104,11 @@ left and right arrow keys to change boards. Swipe on the bezel or in the white
 space to switch without interfering with touchscreen gestures. Each board
 keeps its current panel and settings while parked at the side. Only the
 selected board runs the simulator and updates its floating pose.
+
+The Web IMU shows the projection of 1 g onto the tablet's axes to two decimal
+places. The dot and readings follow the same tilt as the case. When the tablet
+rests face up, the readings settle at X=0.00, Y=0.00 and Z=1.00. Both standalone
+previews and the reduced-motion gallery use this level pose.
 
 The gallery follows the system appearance by default. Use the moon or sun in
 the top right to switch themes. Choosing the system's current theme restores
@@ -115,16 +127,22 @@ at the site root. Pushes and pull requests do not trigger deployment.
 The optional [browser smoke test](tests/web/preview.cjs) exercises both
 layouts, including scaled touch input, interrupted transitions, GPIO and SD
 scrolling, and music controls. The [gallery test](tests/web/gallery.cjs) also
-checks hover, paging, state retention, reduced motion and WebGL context loss.
+checks tilt, hover, paging, state retention, reduced motion and WebGL context loss.
 With both previews and the gallery served, run these from the project root.
 
 ```bash
 (
   source .cache/emsdk/emsdk_env.sh
+  export PATH="$(dirname "$EMSDK_NODE"):$PATH"
   export npm_config_cache="$PWD/.cache/web/npm" NODE_PATH="$PWD/.cache/web/node_modules"
   export PLAYWRIGHT_BROWSERS_PATH="$PWD/.cache/web/browsers"
   npm install --prefix .cache/web --no-save --ignore-scripts playwright-core@1.64.1
-  node .cache/web/node_modules/playwright-core/cli.js install chromium --only-shell
+  if [ "$(uname)" = Darwin ]; then
+    export PLAYWRIGHT_CHANNEL=chromium
+    node .cache/web/node_modules/playwright-core/cli.js install chromium --no-shell
+  else
+    node .cache/web/node_modules/playwright-core/cli.js install chromium --only-shell
+  fi
   node tests/web/preview.cjs
   node tests/web/gallery.cjs
 )

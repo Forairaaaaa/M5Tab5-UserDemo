@@ -1,9 +1,11 @@
 #include <app.h>
 #include <common/simulated_hal.h>
+#include <cmath>
 #include <emscripten.h>
 #include <wasm_backend.h>
 #include <queue>
 #include <graphics/card_warp.h>
+#include "signals.h"
 #ifdef TAB5_WEB_PAGES
 #include "webgl.h"
 #include "popup.h"
@@ -19,6 +21,10 @@ uint32_t ticks()
     return static_cast<uint32_t>(static_cast<uint64_t>(emscripten_get_now()));
 }
 
+// Each board has its own WASM instance. Standalone previews stay level.
+float pitch = 0;
+float yaw   = 0;
+
 class WebHal final : public SimulatedHal {
 public:
     std::string type() override
@@ -29,6 +35,30 @@ public:
     uint32_t millis() override
     {
         return ticks();
+    }
+
+    void updatePowerMonitorData() override
+    {
+        const auto sample             = _signals.power(ticks(), getDisplayBrightness());
+        powerMonitorData.busVoltage   = sample.voltage;
+        powerMonitorData.shuntCurrent = sample.current;
+    }
+
+    void audioRecord(std::vector<int16_t>& data, uint16_t durationMs, float gain) override
+    {
+        const bool recording = getDualMicRecordTestState() == MIC_TEST_RECORDING;
+        const auto volume    = getMusicPlayTestState() == MUSIC_PLAY_PLAYING ? getSpeakerVolume() : 0;
+        _signals.capture(data, durationMs, gain, recording, volume);
+    }
+
+    void updateImuData() override
+    {
+        // Project world +Z (1 g, screen face up) into the tablet's local axes.
+        // CSS applies Rz * Ry * Rx, so the outer rotation about Z drops out.
+        const float cos_yaw = std::cos(yaw);
+        imuData.accelX      = -std::sin(yaw);
+        imuData.accelY      = cos_yaw * std::sin(pitch);
+        imuData.accelZ      = cos_yaw * std::cos(pitch);
     }
 
     bool mountSdCard() override
@@ -47,6 +77,9 @@ public:
         }
         return files;
     }
+
+private:
+    tab5::web::Signals _signals{std::random_device{}()};
 };
 
 class WebDisplay final : public tab5::Display, public hal::InputSource {
@@ -130,8 +163,10 @@ extern "C" EMSCRIPTEN_KEEPALIVE void web_input(int kind, int x, int y)
 
 #ifdef TAB5_WEB_PAGES
 // The page owns the clock so it can stop scheduling an offstage board.
-extern "C" EMSCRIPTEN_KEEPALIVE void web_frame()
+extern "C" EMSCRIPTEN_KEEPALIVE void web_frame(float pitch_rad, float yaw_rad)
 {
+    pitch = pitch_rad;
+    yaw   = yaw_rad;
     tab5::web::popup.begin();
     session->update();
 }

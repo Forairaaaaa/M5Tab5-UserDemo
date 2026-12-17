@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <ctime>
@@ -31,7 +32,12 @@ inline std::string format_power(float value, char unit)
 inline std::string format_axis(char axis, float value)
 {
     char text[48];
+#ifdef __EMSCRIPTEN__
+    // The gallery's small tilt often moves an axis by less than 0.05 g.
+    std::snprintf(text, sizeof(text), "%c:%.2f", axis, std::abs(value) < 0.005f ? 0.0 : static_cast<double>(value));
+#else
     std::snprintf(text, sizeof(text), "%c:%.1f", axis, static_cast<double>(value));
+#endif
     return text;
 }
 

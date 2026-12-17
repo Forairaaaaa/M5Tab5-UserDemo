@@ -4,6 +4,44 @@ const { chromium } = require("playwright-core");
 
 const base = process.argv[2] || "http://127.0.0.1:8125/pages/";
 
+// Use a repeatable tilt and read the rendered dot, including the presenter's smoothing.
+async function checkTilt(browser) {
+  const page = await browser.newPage({ viewport: { width: 1360, height: 830 }, reducedMotion: "no-preference" });
+  await page.addInitScript(() => { Math.random = () => .98; });
+  await page.goto(base);
+  const dot = (id, level) => page.waitForFunction(({ id, level }) => {
+    const screen = document.querySelector(".current #lcd-" + id);
+    if (!screen) return false;
+    const transform = getComputedStyle(screen.closest(".device")).transform;
+    if ((transform === "none") !== level) return false;
+    const pose = new DOMMatrix(transform === "none" ? undefined : transform);
+    const ctx = document.createElement("canvas").getContext("2d");
+    ctx.drawImage(screen, 990, 538, 42, 42, 0, 0, 42, 42);
+    const pixels = ctx.getImageData(0, 0, 42, 42).data;
+    let count = 0, x = 0, y = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i] < 220 || pixels[i + 1] > 130 || pixels[i + 2] < 120) continue;
+      x += (i / 4) % 42 + .5;
+      y += Math.floor(i / 4 / 42) + .5;
+      count++;
+    }
+    const cx = 21 + Math.trunc(pose.m13 * 50);
+    const cy = (id === "tab5" ? 20 : 21) + Math.trunc(pose.m23 * 50);
+    return count > 300 && Math.abs(x / count - cx) < .5 && Math.abs(y / count - cy) < .5;
+  }, { id, level }, { timeout: 10000, polling: 100 });
+  await dot("tab5", false);
+  await page.mouse.move(680, 415);
+  await dot("tab5", true);
+  await page.mouse.move(10, 10);
+  await dot("tab5", false);
+  await page.keyboard.press("ArrowRight");
+  await dot("tab5x", false);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await dot("tab5x", true);
+  await page.close();
+  console.log("IMU follows tilt, hover and reduced motion on both boards");
+}
+
 async function exercise(browser, software) {
   const viewport = software ? { width: 390, height: 844 } : { width: 1360, height: 830 };
   const page = await browser.newPage({ viewport, hasTouch: software, colorScheme: software ? "dark" : "light",
@@ -57,7 +95,8 @@ async function exercise(browser, software) {
     else await page.mouse.click(...coords);
   };
   const gpio = state => page.waitForFunction(state => {
-    const [r, g, b] = window.pixel(document.querySelector(".current canvas"), 217, 321);
+    // This part of the G49 button covers blank paper on both launcher layouts.
+    const [r, g, b] = window.pixel(document.querySelector(".current canvas"), 286, 330);
     if (state === "high") return r > 180 && r > Math.max(g, b) + 80;
     if (state === "low") return r > 10 && Math.max(r, g, b) < 80;
     return Math.min(r, g, b) > 175;
@@ -76,13 +115,13 @@ async function exercise(browser, software) {
     const gl = await page.locator("#lcd-" + id).evaluate(c => c.context instanceof WebGL2RenderingContext);
     assert.equal(gl, !software);
   };
-  await checkBoard("tab5x");
-  await centered("Tab5X");
+  await checkBoard("tab5");
+  await centered("Tab5");
   const neighbours = () => page.evaluate(() => [8, innerWidth - 8].map(x =>
     !!document.elementFromPoint(x, innerHeight / 2).closest(".slot:not(.current)")));
   assert.deepEqual(await neighbours(), [false, true]);
   await page.keyboard.press("ArrowLeft");
-  assert.equal(await tab5x.getAttribute("aria-pressed"), "true");
+  assert.equal(await tab5.getAttribute("aria-pressed"), "true");
   assert.equal(await page.locator("canvas").count(), 2);
   assert.equal(await page.locator("nav button").count(), 2);
   const github = page.getByRole("link", { name: /GitHub/ });
@@ -112,8 +151,8 @@ async function exercise(browser, software) {
   await upright();
   assert.equal(await sidePose(), parked, "hover on the centre board moved its neighbour");
   const unstarted = async () => {
-    assert.equal(await page.locator("#lcd-tab5").evaluate(c => !!c.context), false);
-    assert.equal([...assets.keys()].some(path => path.startsWith(new URL("tab5/", base).pathname)), false);
+    assert.equal(await page.locator("#lcd-tab5x").evaluate(c => !!c.context), false);
+    assert.equal([...assets.keys()].some(path => path.startsWith(new URL("tab5x/", base).pathname)), false);
   };
   await unstarted();
   const body = await page.locator(".current").boundingBox();
@@ -125,9 +164,6 @@ async function exercise(browser, software) {
   if (software) {
     assert.ok(Math.abs(await active.evaluate(c => c.width) - lcd.width) < 1);
   } else {
-    // The one-pixel blue trace should blend with the grey paper but stay distinct.
-    const [r, g, b] = await active.evaluate(c => Array.from(window.pixel(c, 500, 519)));
-    assert.ok(r > 20 && r < 110 && b > g && g > r, "missing or overfiltered LCD trace");
     // Count uploads, not elapsed time. The test browser may use a software GPU.
     await active.evaluate(c => {
       const gl = c.context;
@@ -156,7 +192,7 @@ async function exercise(browser, software) {
   if (software) await theme.tap();
   else await theme.click();
   await checkTheme(software);
-  await centered("Tab5X");
+  await centered("Tab5");
   await gpio("high");
   await theme.press("Enter");
   await checkTheme(!software);
@@ -164,9 +200,9 @@ async function exercise(browser, software) {
   await checkTheme(software);
 
   if (software) {
-    await tab5.tap();
-    await centered("Tab5");
-    await checkBoard("tab5");
+    await tab5x.tap();
+    await centered("Tab5X");
+    await checkBoard("tab5x");
     await upright();
     const session = await page.context().newCDPSession(page);
     for (const [type, x] of [["touchStart", 80], ["touchMove", 160], ["touchMove", 230], ["touchEnd"]]) {
@@ -180,27 +216,32 @@ async function exercise(browser, software) {
       await page.mouse.up();
     };
     await swipe(425);
-    await centered("Tab5X");
+    await centered("Tab5");
     await gpio("high");
     await unstarted();
     await swipe(75);
-    await centered("Tab5");
-    await checkBoard("tab5");
+    await centered("Tab5X");
+    await checkBoard("tab5x");
+    // Wait for the one-pixel trace on Tab5X to settle after the home entrance.
+    await page.waitForFunction(() => {
+      const [r, g, b] = window.pixel(document.querySelector("#lcd-tab5x"), 500, 519);
+      return r > 20 && r < 110 && b > g && g > r;
+    }, null, { timeout: 2500 });
     assert.deepEqual(await neighbours(), [true, false]);
     await page.keyboard.press("ArrowRight");
-    assert.equal(await tab5.getAttribute("aria-pressed"), "true");
+    assert.equal(await tab5x.getAttribute("aria-pressed"), "true");
     await gpio("home");
     await page.mouse.click(8, viewport.height / 2);
-    await centered("Tab5X");
-    await tab5.click();
-    await page.waitForTimeout(90);
-    await tab5x.click();
-    await centered("Tab5X");
-    await page.keyboard.press("ArrowRight");
     await centered("Tab5");
+    await tab5x.click();
+    await page.waitForTimeout(90);
+    await tab5.click();
+    await centered("Tab5");
+    await page.keyboard.press("ArrowRight");
+    await centered("Tab5X");
     await page.keyboard.press("ArrowLeft");
   }
-  await centered("Tab5X");
+  await centered("Tab5");
   await gpio("high");
   if (!software) {
     assert.equal(await active.evaluate(c => c.context.getError()), 0);
@@ -269,10 +310,11 @@ async function exercise(browser, software) {
 }
 
 (async () => {
-  const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] });
+  const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL, args: ["--enable-unsafe-swiftshader"] });
   try {
     await exercise(browser, false);
     await exercise(browser, true);
+    await checkTilt(browser);
   } finally {
     await browser.close();
   }
