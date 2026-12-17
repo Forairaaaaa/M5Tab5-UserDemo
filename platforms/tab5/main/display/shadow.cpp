@@ -114,7 +114,8 @@ constexpr auto columns = [] {
 
 // Bend the baked alpha mask, leaving the RGB565 background in place. The PPA
 // blends the band in one transfer, including the full-resolution edge pixels.
-bool stampWarp(const uint16_t* source, uint16_t* target, uint8_t* bent, const CardWarp& warp, Rect band, int current)
+bool stampWarp(const uint16_t* source, uint16_t* target, uint8_t* bent, const CardWarp& warp, Rect band, int current,
+               const CardWarp* other)
 {
     if (!current) {
         for (int y = band.y; y < band.Bottom(); ++y) {
@@ -125,14 +126,25 @@ bool stampWarp(const uint16_t* source, uint16_t* target, uint8_t* bent, const Ca
     }
     // Once the trailing edge catches up, every slice samples exactly
     // the same rectangle. Feed the original atlas directly to the PPA.
-    if (warp.straight()) return stamp(source, target, warp.slice(0), band, current);
+    if (!other && warp.straight()) return stamp(source, target, warp.slice(0), band, current);
 
     if (warp.horizontal) {
         const auto axis = warp.slice(band.x);
         if (band.x < axis.x - reach || band.Right() > axis.Right() + reach) return false;
         WarpWork::split(band.x, band.Right(), 128, [&](int start, int end) {
             for (int x = start; x < end; ++x) {
-                const Rect box     = warp.slice(x);
+                const Rect box = warp.slice(x);
+                // The GPIO cards can still share a shadow while separating.
+                // Combine the two alpha ramps before blending the background.
+                if (other) {
+                    const auto second = other->slice(x);
+                    if (x >= second.x - reach && x < second.Right() + reach) {
+                        for (int y = band.y; y < band.Bottom(); ++y) {
+                            bent[y * _stride + x] = std::max(mask(box, x, y - _shift), mask(second, x, y - _shift));
+                        }
+                        continue;
+                    }
+                }
                 const int u        = std::min(x - box.x, box.Right() - 1 - x) + reach;
                 const auto& column = columns[std::min(u, 2 * reach + radius)];
                 const int top = box.y + _shift, bottom = box.Bottom() + _shift;
@@ -465,20 +477,17 @@ bool CardShadow::draw(Canvas& canvas, Gaussian& blur, FramePool::Buffer& scratch
                               focus.secondary.Right() + 2 * _motionReach <= focus.primary.x;
 #endif
 #ifdef TAB5_NATIVE_CARD_WARP
-        if (focus.secondaryWarp)
-            addWarp(focus.secondaryWarp, focus.secondary);
-        else
+        if (focus.secondaryWarp) addWarp(focus.secondaryWarp, focus.secondary);
 #endif
-            if (current) {
-            add(focus.secondary, focus.opaque);
-        }
+        if (current && rectangular) add(focus.secondary, focus.opaque);
         if (prior) {
             add(_outgoing.primary, false);
             add(_outgoing.secondary, false);
         }
 #if defined(ESP_PLATFORM) && defined(TAB5_NATIVE_CARD_WARP)
         // PPA runs synchronously. The A8 mask can be returned after the last band.
-        auto maskBuffer = !rectangular && !detail && !prior && separate && _client
+        const bool pair = !separate && focus.warp.horizontal && focus.secondaryWarp.horizontal;
+        auto maskBuffer = !rectangular && !detail && !prior && (separate || pair) && _client
                               ? FramePool::borrow()
                               : FramePool::Buffer{nullptr, std::free};
 #endif
@@ -486,9 +495,13 @@ bool CardShadow::draw(Canvas& canvas, Gaussian& blur, FramePool::Buffer& scratch
             auto& r = _bands[i];
 #ifdef ESP_PLATFORM
 #ifdef TAB5_NATIVE_CARD_WARP
-            if (maskBuffer && stampWarp(blur.planes()[0], pixels, reinterpret_cast<uint8_t*>(maskBuffer.get()),
-                                        i < primaryBands ? focus.warp : focus.secondaryWarp, r, current))
-                continue;
+            if (maskBuffer) {
+                const auto& warp  = i < primaryBands ? focus.warp : focus.secondaryWarp;
+                const auto& other = i < primaryBands ? focus.secondaryWarp : focus.warp;
+                if (stampWarp(blur.planes()[0], pixels, reinterpret_cast<uint8_t*>(maskBuffer.get()), warp, r, current,
+                              pair ? &other : nullptr))
+                    continue;
+            }
 #endif
             if (rectangular && !detail && !prior && separate && _client &&
                 stamp(blur.planes()[0], pixels, i < primaryBands ? focus.primary : focus.secondary, r, current))
@@ -518,8 +531,7 @@ bool CardShadow::draw(Canvas& canvas, Gaussian& blur, FramePool::Buffer& scratch
                 auto& band = i < primaryBands ? rows->shadow : rows->rightShadow;
                 band       = band.Union(_bands[i]);
             }
-            if (!prior && (rows->rightShadow.Empty() || rows->shadow.Right() <= rows->rightShadow.x))
-                rows->home = blur.planes()[0];
+            if (!prior) rows->home = blur.planes()[0];
             rows->scratch = pixels;
         }
 #endif

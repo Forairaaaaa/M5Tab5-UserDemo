@@ -315,12 +315,53 @@ void WarpRows::flush(Rect box)
     });
 }
 
+void WarpRows::resolveRight()
+{
+    lines.swap(rightLines);
+    flush(rightCard);
+    lines.swap(rightLines);
+}
+
 void WarpRows::draw(const render::Surface& dst, render::Point origin, render::Rect clip) const
 {
-    // Once the two GPIO shadows separate, their gap must come from the
-    // frozen home. The right group was already resolved into scratch.
-    const bool split = fused && !rightShadow.Empty() && clip.Right() > rightShadow.x;
-    const int right  = split ? rightShadow.x : clip.Right();
+    if (fused && !rightShadow.Empty() && shadow.Right() > rightShadow.x) {
+        // Before the cards have separated the right group has already
+        // been composited into scratch. Split at the top and bottom of
+        // each shadow so we never read the unpainted corners of the union.
+        while (clip.height > 0) {
+            Rect region{};
+            int end = clip.Bottom();
+            for (const auto box : {shadow, rightShadow}) {
+                if (clip.y < box.y) {
+                    end = std::min<int>(end, box.y);
+                } else if (clip.y < box.Bottom()) {
+                    end    = std::min<int>(end, box.Bottom());
+                    region = region.Union(box);
+                }
+            }
+            auto part   = clip;
+            part.height = end - clip.y;
+            drawRegion(dst, origin, part, region, card, lines.get());
+            clip.height -= part.height;
+            clip.y = end;
+        }
+        return;
+    }
+    if (fused && !rightShadow.Empty() && clip.Right() > rightShadow.x) {
+        auto right  = clip;
+        right.x     = std::max(clip.x, rightShadow.x);
+        right.width = clip.Right() - right.x;
+        drawRegion(dst, origin, right, rightShadow, rightCard, rightLines.get());
+        clip.width -= right.width;
+        if (!clip.width) return;
+    }
+    drawRegion(dst, origin, clip, shadow, card, lines.get());
+}
+
+void WarpRows::drawRegion(const render::Surface& dst, render::Point origin, render::Rect clip, Rect region, Rect bounds,
+                          const Row* rows) const
+{
+    const int right = clip.Right();
     for (int y = clip.y; y < clip.Bottom(); ++y) {
         const int offset = y * screen.width;
         auto* out        = dst.RowPtr(y - origin.y) + (clip.x - origin.x);
@@ -331,24 +372,13 @@ void WarpRows::draw(const render::Surface& dst, render::Point origin, render::Re
                 x = end;
             }
         };
-        if (split) {
-            const int left = std::max<int>(x, right);
-            if (y >= rightShadow.y && y < rightShadow.Bottom() && left < rightShadow.Right()) {
-                const int end = std::min(clip.Right(), rightShadow.Right());
-                std::memcpy(out + (left - x), scratch + offset + left, (end - left) * 2);
-                std::memcpy(out + (end - x), home + offset + end, (clip.Right() - end) * 2);
-            } else {
-                std::memcpy(out + (left - x), home + offset + left, (clip.Right() - left) * 2);
-            }
-            if (x >= right) continue;
-        }
-        if (fused && (y < shadow.y || y >= shadow.Bottom() || clip.x >= shadow.Right() || right <= shadow.x)) {
+        if (fused && (y < region.y || y >= region.Bottom() || clip.x >= region.Right() || right <= region.x)) {
             copy(home, right);
             continue;
         }
-        if (fused) copy(home, shadow.x);
-        if (y >= card.y && y < card.Bottom()) {
-            const auto& row = lines[y];
+        if (fused) copy(home, region.x);
+        if (y >= bounds.y && y < bounds.Bottom()) {
+            const auto& row = rows[y];
             for (int i = 0; i < row.count; ++i) {
                 const auto& span = row.spans[i];
                 if (span.end <= x) continue;
@@ -359,7 +389,7 @@ void WarpRows::draw(const render::Surface& dst, render::Point origin, render::Re
                 x = end;
             }
         }
-        copy(scratch, fused ? std::min<int>(right, shadow.Right()) : right);
+        copy(scratch, fused ? std::min<int>(right, region.Right()) : right);
         if (fused) copy(home, right);
     }
 }
@@ -380,7 +410,7 @@ void Popup::prepareSkeletons()
 {
     // Only static panel geometry is needed here. No view, device or UI
     // arena is touched by the boot worker.
-    using Commands = StaticDisplayList<32>;
+    using Commands = StaticDisplayList<skeletonCapacity>;
     auto commands  = std::unique_ptr<Commands>(new (std::nothrow) Commands);
     if (!commands) return;
     auto& list = commands->List();
@@ -395,7 +425,7 @@ void Popup::prepareSkeletons()
         auto pixels = Snapshot::rasterize(list, target, entry.style.fill);
         if (!pixels) continue;
         entry.rows.pack(pixels.get(), w, h);
-        if (!CardWarp::sideways(entry.style.source, target)) continue;
+        if (!CardWarp::travel(entry.style.source, target).horizontal) continue;
 
         // Transpose in small tiles to keep both row sets in the data cache.
         std::unique_ptr<uint16_t[]> rotated(new (std::nothrow) uint16_t[w * h]);
@@ -416,8 +446,8 @@ bool Popup::drawWarped(Canvas& canvas, uint32_t id, const Snapshot::Paint&, Card
     const auto box  = shape.extent();
     if (shape.horizontal && shape.straight()) shape = {false, false, shape.nearEdge, shape.axis, shape.axis};
 
-    // The right GPIO group is drawn first and may be covered by the left.
-    // Resolve it into scratch before blending the top card over it.
+    // Keep both GPIO groups as spans when their shadows are separate.
+    // While overlapping, resolve the right group before painting the left.
     auto* spans = Renderer::warpRows();
     auto render = [&]<bool Viewfinder>(const SkeletonMap* map) {
         if (shape.horizontal) {
@@ -441,7 +471,12 @@ bool Popup::drawWarped(Canvas& canvas, uint32_t id, const Snapshot::Paint&, Card
     const auto view =
         SurfaceView::FromRgb565(layer.pixels + box.y * screen.width + box.x, box.width, box.height, screen.width);
     if (spans && secondary) {
-        spans->flush(box);
+        if (spans->home && spans->rightLines && spans->shadow.Right() <= spans->rightShadow.x) {
+            spans->rightCard = box;
+            spans->lines.swap(spans->rightLines);
+        } else {
+            spans->flush(box);
+        }
         spans->rightReady = true;
     } else if (spans) {
         spans->source  = static_cast<const uint16_t*>(view.data);

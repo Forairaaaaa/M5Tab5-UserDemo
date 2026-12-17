@@ -79,6 +79,49 @@ static bool checkHandoff(tab5::PopupStyle style)
     return true;
 }
 
+static bool checkTargets()
+{
+    using namespace tab5;
+    using hal::Input;
+    Popup gpio;
+    gpio.open(gpioStyle, 0);
+    gpio.update(160);
+    const auto left = gpio.warp().extent(), right = gpio.warp(true).extent();
+    if (left.Empty() || right.Empty() || left.Right() >= right.x) return false;
+    auto tap = [](Popup& card, int x, int y) {
+        return card.intercept({Input::Down, 160, int16_t(x), int16_t(y)}) &&
+               card.intercept({Input::Up, 160, int16_t(x), int16_t(y)});
+    };
+    for (const auto box : {left, right}) {
+        if (!tap(gpio, box.x + box.width / 2, box.y + box.height / 2) || !gpio.active()) return false;
+    }
+    if (!tap(gpio, (left.Right() + right.x) / 2, 360) || gpio.active()) return false;
+
+    Popup ap;
+    ap.open(HomeView::wifiStyle, 0);
+    ap.update(160);
+    if (ap.intercept({Input::Down, 160, 257, 170}, Popup::Hit::ExtraContent)) return false;
+    const auto box = ap.warp().extent();
+    return tap(ap, box.Right() - 30, box.y + 26) && !ap.active();
+}
+
+// A missing baked template would silently take the rectangular fallback.
+static bool checkLayers(Replay& view, std::string_view name)
+{
+    using namespace mcui::render;
+    StaticDisplayList<128> commands;
+    auto& list = commands.List();
+    std::array<std::byte, 16384> storage;
+    FrameArena arena(storage.data(), storage.size());
+    Canvas canvas(list, tab5::screen, &arena);
+    if (!view.home.draw(canvas)) return false;
+    auto warped = [&](int id) {
+        const auto* cmd = list.FindById(id);
+        return cmd && cmd->type == CmdType::kBlitSurface && cmd->payload.blit_surface.src.Valid();
+    };
+    return warped(name == "wifi" ? 100 : 200) && (name != "gpio" || warped(205));
+}
+
 static bool checkScanout(Replay& view, int x, int y)
 {
     using namespace mcui::render;
@@ -134,6 +177,7 @@ int main(int, char** argv)
     using namespace tab5;
     if (!checkTiming(sdCardStyle)) return 4;
     if (!checkTiming(cameraStyle)) return 5;
+    if (!checkTargets()) return 8;
     for (auto style :
          {rtcStyle, sdCardStyle, cameraStyle, HomeView::wifiStyle, i2cStyle, gpioStyle, serialStyle, dualMicStyle,
           headphoneStyle, musicStyle, powerStyles[0], powerStyles[1], powerStyles[2], powerStyles[3]})
@@ -157,7 +201,7 @@ int main(int, char** argv)
         view.tap(x, y);
         for (int i = 0; i < 5; ++i) view.advance(18);
         view.save(std::string(name) + "-open");
-        if (board.cameras || view.pixels == home) return 1;
+        if (board.cameras || view.pixels == home || !checkLayers(view, name)) return 1;
         view.tap(24, 20);
         view.advance(75);
         view.tap(x, y);
@@ -171,6 +215,7 @@ int main(int, char** argv)
         view.tap(24, 20);
         for (int i = 0; i < 6; ++i) view.advance(17);
         view.save(std::string(name) + "-close");
+        if (!checkLayers(view, name)) return 9;
         view.advance(800);
         if (view.pixels != home) return 3;
         if (!checkScanout(view, x, y)) {

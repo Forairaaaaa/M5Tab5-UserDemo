@@ -23,12 +23,12 @@ struct WarpRows {
         Span spans[20];
     };
     std::unique_ptr<Column[]> columns;
-    std::unique_ptr<Row[]> lines;
+    std::unique_ptr<Row[]> lines, rightLines;
     const uint16_t* source = nullptr;
     uint32_t id = 0, version = 0;
     const uint16_t* home = nullptr;
     uint16_t* scratch    = nullptr;
-    render::Rect shadow{}, rightShadow{}, card{};
+    render::Rect shadow{}, rightShadow{}, card{}, rightCard{};
     bool fused = false, rightReady = false;
     std::array<std::function<void()>, 2> previews;
 
@@ -37,6 +37,7 @@ struct WarpRows {
         source = home = scratch = nullptr;
         fused = rightReady = false;
         previews           = {};
+        rightCard          = {};
         return lines && columns ? this : nullptr;
     }
 
@@ -66,6 +67,9 @@ struct WarpRows {
     void transpose(render::Rect box);
     void flushRow(int y);
     void flush(render::Rect box);
+    void resolveRight();
+    void drawRegion(const render::Surface& dst, render::Point origin, render::Rect clip, render::Rect region,
+                    render::Rect bounds, const Row* rows) const;
     void draw(const render::Surface& dst, render::Point origin, render::Rect clip) const;
 };
 }  // namespace tab5

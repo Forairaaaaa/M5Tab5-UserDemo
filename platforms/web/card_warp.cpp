@@ -83,7 +83,7 @@ bool Popup::drawWarped(Canvas& canvas, uint32_t id, const Snapshot::Paint& conte
     auto& layer         = _layers[secondary];
     auto& preview       = _previews[secondary];
     if (layer.source.empty() || skeleton != layer.skeleton || (!skeleton && !preview.ready())) {
-        StaticDisplayList<32> commands;
+        StaticDisplayList<skeletonCapacity> commands;
         auto& list = commands.List();
         Canvas local(list, target, canvas.GetFrameArena());
         layer.fill   = Color::FromHex(_style.fill).ToPremulArgb8888();

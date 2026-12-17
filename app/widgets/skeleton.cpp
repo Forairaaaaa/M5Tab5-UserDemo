@@ -11,7 +11,7 @@ bool Popup::drawSkeleton(Canvas& canvas, uint32_t id, Rect box, bool secondary, 
     // Work in the panel's final pixel coordinates. At the handoff the
     // colored surfaces stay in place and only their labels need to appear.
     const auto target = secondary ? _style.secondary : _style.target;
-    uint32_t key      = id * 32;
+    uint32_t key      = id * skeletonCapacity;
     bool ok           = true;
     auto block        = [&](int x, int y, int w, int h, int radius, uint32_t rgb, int opacity = 255) {
         const int left   = std::max(contentInset, box.width * x / target.width);
@@ -58,6 +58,13 @@ bool Popup::drawSkeleton(Canvas& canvas, uint32_t id, Rect box, bool secondary, 
             block(498, 392, 270, 56, 16, 0xff8658);
             for (int i = 0; i < 7; ++i) hint(46 + 60 * i, 137, 32, 8);
             for (int i = 0; i < 3; ++i) hint(522 + 90 * i, 86, 42, 8);
+#ifdef TAB5_CARD_WARP
+            // Baked once. Keep the columns visible without inventing a date.
+            for (int row = 0; row < 5; ++row) {
+                for (int i = 0; i < 7; ++i) hint(52 + 60 * i, 189 + 57 * row, 20);
+                for (int i = 0; i < 3; ++i) hint(531 + 90 * i, 138 + 52 * row, 24);
+            }
+#endif
             break;
         case Skeleton::List:
             hint(198, 26, 170);
@@ -77,6 +84,10 @@ bool Popup::drawSkeleton(Canvas& canvas, uint32_t id, Rect box, bool secondary, 
             block(24, 52, target.width - 48, 1, 0, 0x434343);
             for (int i = 0; i < rows; ++i) {
                 const int y = 52 + i * step + step / 2;
+#ifdef TAB5_CARD_WARP
+                hint(24, y, 42);
+                if (secondary) hint(280, y, 42);
+#endif
                 if (secondary) block(120, y - 22, 120, 44, 12, 0x363638);
                 block(target.width - 144, y - 22, 120, 44, 12, 0x363638);
             }

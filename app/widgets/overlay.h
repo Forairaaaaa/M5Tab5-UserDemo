@@ -96,22 +96,16 @@ public:
 
 private:
     // A rectangle inset by one third of the radius clears the arc and its antialiased border.
-    static constexpr int contentInset = (cardRadius + 2) / 3;
+    static constexpr int contentInset     = (cardRadius + 2) / 3;
+    static constexpr int skeletonCapacity = 80;
     enum Target { None, Consume, Dot, Background };
-
-#ifdef TAB5_CARD_WARP
-    bool directional() const
-    {
-        return CardWarp::enabled;
-    }
-#endif
 
     bool openingSkeleton() const
     {
         if (_state != Opening) return false;
 #ifdef TAB5_NATIVE_CARD_WARP
         // Reveal controls when the native warp hands off to the ordinary card.
-        if (directional()) return _motion.value / 1000.f < CardWarp::settle;
+        if (CardWarp::enabled) return _motion.value / 1000.f < CardWarp::settle;
 #endif
         return (_style.skeleton == Skeleton::Calendar || _style.skeleton == Skeleton::Pins) && opacity() < 255;
     }

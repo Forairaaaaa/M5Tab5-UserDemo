@@ -23,7 +23,11 @@ struct CardWarp {
         return axis.size > 0;
     }
 
-    static bool sideways(Rect source, Rect target);
+    struct Travel {
+        bool horizontal;
+        float distance;
+    };
+    static Travel travel(Rect source, Rect target);
 
     Span span(float t) const
     {

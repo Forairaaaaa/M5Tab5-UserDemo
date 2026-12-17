@@ -188,7 +188,7 @@ bool Popup::draw(Canvas& canvas, uint32_t id, const Snapshot::Paint& content, Re
     // card. During the fade, avoid blending an entire RGB565 preview.
     if (opacity < 16 && openingSkeleton()) {
 #ifdef TAB5_NATIVE_CARD_WARP
-        if (content && directional() && deferPreview(canvas, content, !secondary.Empty())) return true;
+        if (content && CardWarp::enabled && deferPreview(canvas, content, !secondary.Empty())) return true;
 #endif
         if (content) _previews[secondary.Empty() ? 0 : 1].freeze(canvas, target, _style.fill, content);
         return true;

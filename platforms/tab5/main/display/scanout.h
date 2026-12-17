@@ -197,6 +197,7 @@ protected:
         _accelerated = first && second;
 #ifdef TAB5_NATIVE_CARD_WARP
         _warp.lines.reset(new (std::nothrow) WarpRows::Row[screen.height]);
+        _warp.rightLines.reset(new (std::nothrow) WarpRows::Row[screen.height]);
         _warp.columns.reset(new (std::nothrow) WarpRows::Column[screen.width]);
 #endif
     }
@@ -236,6 +237,7 @@ private:
             for (size_t i = 0; i + 1 < list.Count(); ++i)
                 if (list.Data()[i].z_layer > layer) _warp.fused = false;
         }
+        if (!_warp.fused && !_warp.rightCard.Empty()) _warp.resolveRight();
 #endif
         _occlusion.prepare(list);
         return _software.PrepareFrame(list, viewport);
