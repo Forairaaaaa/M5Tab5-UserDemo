@@ -49,7 +49,7 @@ struct CardWarp {
             uint16_t color, end;
         };
         std::unique_ptr<Run[]> runs;
-        bool skeleton    = false;
+        bool classified  = false;
         uint16_t* pixels = nullptr;
         uint32_t version = 0;
     };

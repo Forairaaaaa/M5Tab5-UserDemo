@@ -44,6 +44,7 @@ constexpr int tile = 8;
 std::unique_ptr<Run[]> classify(const uint16_t* source, Rect target, bool horizontal)
 {
     const int w = target.width, h = target.height;
+    if (w % 2) return {};
     const int cols = (w + tile - 1) / tile, rows = (h + tile - 1) / tile;
     std::unique_ptr<Run[]> runs(new (std::nothrow) Run[cols * rows]{});
     if (!runs) return {};
@@ -55,7 +56,7 @@ std::unique_ptr<Run[]> classify(const uint16_t* source, Rect target, bool horizo
             int v               = 0;
             for (; v <= tile; ++v, p += w) {
                 uint32_t a[4];
-                std::memcpy(a, p, sizeof(a));
+                std::memcpy(a, __builtin_assume_aligned(p, 4), sizeof(a));
                 if (a[0] != pair || a[1] != pair || a[2] != pair || a[3] != pair || p[8] != c) break;
             }
             if (v <= tile) continue;
@@ -67,8 +68,57 @@ std::unique_ptr<Run[]> classify(const uint16_t* source, Rect target, bool horizo
     return runs;
 }
 
+// Keep only mixed tiles of the three immutable placeholders. A solid tile
+// needs just its run entry. An edge tile includes the bilinear sampling halo.
+constexpr int side = tile + 1;
+struct SkeletonMap {
+    std::unique_ptr<Run[]> runs;
+    std::unique_ptr<uint16_t[]> patches;
+    Rect target{};
+    uint32_t fill   = 0;
+    uint16_t center = 0;
+    bool horizontal = false;
+
+    void pack(const uint16_t* source, Rect box, uint32_t color, bool sideways)
+    {
+        auto index = classify(source, box, sideways);
+        if (!index) return;
+        const int w = box.width, h = box.height;
+        const int cols = (w + tile - 1) / tile, rows = (h + tile - 1) / tile;
+        int count = 0;
+        for (int i = 0; i < rows * cols; ++i) count += !index[i].end;
+        std::unique_ptr<uint16_t[]> data(new (std::nothrow) uint16_t[count * side * side]);
+        if (!data) return;
+        int id = 0;
+        for (int y = 0; y < rows; ++y) {
+            for (int x = 0; x < cols; ++x) {
+                auto& run = index[sideways ? x * rows + y : y * cols + x];
+                if (run.end) continue;
+                auto* patch = data.get() + id * side * side;
+                run.color   = id++;
+                const int n = std::min(side, w - x * tile);
+                for (int k = 0; k < side && y * tile + k < h; ++k)
+                    std::memcpy(patch + k * side, source + (y * tile + k) * w + x * tile, n * 2);
+            }
+        }
+        runs       = std::move(index);
+        patches    = std::move(data);
+        target     = box;
+        fill       = color;
+        center     = source[h / 3 * w + w / 2];
+        horizontal = sideways;
+    }
+};
+
+SkeletonMap& placeholder(Skeleton kind)
+{
+    static SkeletonMap calendar, list, camera;
+    return kind == Skeleton::Calendar ? calendar : kind == Skeleton::List ? list : camera;
+}
+
 template <bool Horizontal>
-void paint(const CardWarp& shape, uint16_t* pixels, const uint16_t* source, const PopupStyle& style, int opacity)
+void paint(const CardWarp& shape, uint16_t* pixels, const uint16_t* source, const Run* index, const SkeletonMap* map,
+           const PopupStyle& style, int opacity)
 {
     const Rect dst = shape.extent();
     const int w = style.target.width, h = style.target.height;
@@ -91,7 +141,7 @@ void paint(const CardWarp& shape, uint16_t* pixels, const uint16_t* source, cons
         flat.width -= 4 * cardRadius;
         flat.y += inset + 2;
         flat.height -= 2 * (inset + 2);
-        flatColor = source[h / 3 * w + w / 2];
+        flatColor = map ? map->center : source[h / 3 * w + w / 2];
         if (!flat.Empty()) {
             for (int y = flat.y; y < flat.Bottom(); ++y)
                 fillSpan(pixels + y * screen.width + flat.x, flat.width, flatColor);
@@ -106,8 +156,10 @@ void paint(const CardWarp& shape, uint16_t* pixels, const uint16_t* source, cons
         const float a         = std::clamp(t * along - .5f, 0.f, along - 1.f);
         const int base        = std::min(along - 2, int(a));
         const unsigned weight = unsigned((a - base) * 32);
-        const auto* line      = source + (Horizontal ? base : base * w);
-        auto* out             = pixels + (Horizontal ? i : i * screen.width);
+        const auto* line      = source ? source + (Horizontal ? base : base * w) : nullptr;
+        const Run* runs       = index;
+        if (runs) runs += (base / tile) * ((across + tile - 1) / tile);
+        auto* out = pixels + (Horizontal ? i : i * screen.width);
 
         // Only the perimeter needs distance, border and opacity arithmetic.
         const int margin = inset + 1;
@@ -121,13 +173,25 @@ void paint(const CardWarp& shape, uint16_t* pixels, const uint16_t* source, cons
         const int step    = int(scale * 65536.f + .5f);
         int u             = int(((first + .5f - edge.start) * scale - .5f) * 65536.f);
         auto sample       = [&](int coord) {
-            const auto* p = line + (coord >> 16) * (Horizontal ? w : 1);
-            const auto c  = p[0];
-            if (c == p[1] && c == p[w] && c == p[w + 1]) return c;
+            int pitch = w;
+            const uint16_t* p;
+            const int cross = coord >> 16;
+            if (map) {
+                const Run run = runs[cross / tile];
+                if (run.end) return run.color;
+                const int x = (Horizontal ? base : cross) % tile;
+                const int y = (Horizontal ? cross : base) % tile;
+                p           = map->patches.get() + run.color * side * side + y * side + x;
+                pitch       = side;
+            } else {
+                p = line + cross * (Horizontal ? w : 1);
+            }
+            const auto c = p[0];
+            if (c == p[1] && c == p[pitch] && c == p[pitch + 1]) return c;
             const unsigned fraction = (coord >> 11) & 31;
             const unsigned x        = Horizontal ? weight : fraction;
             const unsigned y        = Horizontal ? fraction : weight;
-            return mix(mix(c, p[1], x), mix(p[w], p[w + 1], x), y);
+            return mix(mix(c, p[1], x), mix(p[pitch], p[pitch + 1], x), y);
         };
         auto rim = [&](int begin, int stop) {
             for (int j = begin; j < stop; ++j, u += step) {
@@ -158,9 +222,15 @@ void paint(const CardWarp& shape, uint16_t* pixels, const uint16_t* source, cons
                 fillSpan(out + j, n, color);
             }
         };
-        rim(first, lo);
-        const Run* runs = shape.output->runs.get();
-        if (runs) runs += (base / tile) * ((across + tile - 1) / tile);
+        // On straight sides only the two antialiased edges need sampling.
+        if (solid && row.depth >= row.a.contact) {
+            rim(first, first + 2);
+            solidSpan(first + 2, inset - 3, fill);
+            u += (inset - 3) * step;
+            rim(first + inset - 1, lo);
+        } else {
+            rim(first, lo);
+        }
         if (row.depth <= inset - .5f) {
             solidSpan(lo, hi - lo, fill);
             u += (hi - lo) * step;
@@ -181,30 +251,56 @@ void paint(const CardWarp& shape, uint16_t* pixels, const uint16_t* source, cons
                 }
             }
         }
-        rim(hi, last);
+        if (solid && row.depth >= row.b.contact) {
+            rim(hi, last - inset + 1);
+            solidSpan(last - inset + 1, inset - 3, fill);
+            u += (inset - 3) * step;
+            rim(last - 2, last);
+        } else {
+            rim(hi, last);
+        }
     }
 }
 }  // namespace
 
 bool Popup::drawWarped(Canvas& canvas, uint32_t id, const Snapshot::Paint& content, CardWarp shape) const
 {
-    const bool skeleton = _state == Closing || openingSkeleton();
-    const Rect target   = _style.target;
-    const bool rebuild  = !_previews[skeleton ? 1 : 0].ready() || skeleton != _layer.skeleton;
-    const auto* source =
-        skeleton ? _previews[1].freeze(canvas, target, _style.fill,
-                                       [&](Canvas& body, Rect box) { return drawSkeleton(body, id, box, false, 255); })
-                 : _previews[0].freeze(canvas, target, _style.fill, content);
-    if (!source) return false;
-    if (rebuild) {
-        _layer.runs     = classify(source, target, shape.horizontal);
-        _layer.skeleton = skeleton;
+    const bool skeleton    = _state == Closing || openingSkeleton();
+    const Rect target      = _style.target;
+    const uint16_t* source = nullptr;
+    const Run* index       = nullptr;
+    SkeletonMap* map       = nullptr;
+    if (skeleton) {
+        auto& entry = placeholder(_style.skeleton);
+        auto r      = entry.target;
+        if (!entry.runs || r.width != target.width || r.height != target.height || entry.fill != _style.fill ||
+            entry.horizontal != shape.horizontal) {
+            Snapshot image;
+            const auto* pixels = image.freeze(canvas, target, _style.fill, [&](Canvas& body, Rect box) {
+                return drawSkeleton(body, id, box, false, 255);
+            });
+            if (!pixels) return false;
+            entry = {};
+            entry.pack(pixels, target, _style.fill, shape.horizontal);
+            if (!entry.runs) return false;
+        }
+        map   = &entry;
+        index = entry.runs.get();
+    } else {
+        const bool rebuild = !_previews[0].ready() || !_layer.classified;
+        source             = _previews[0].freeze(canvas, target, _style.fill, content);
+        if (!source) return false;
+        if (rebuild) {
+            _layer.runs       = classify(source, target, shape.horizontal);
+            _layer.classified = true;
+        }
+        index = _layer.runs.get();
     }
     const int alpha = (opacity() * 32 + 127) / 255;
     if (shape.horizontal)
-        paint<true>(shape, _layer.pixels, source, _style, alpha);
+        paint<true>(shape, _layer.pixels, source, index, map, _style, alpha);
     else
-        paint<false>(shape, _layer.pixels, source, _style, alpha);
+        paint<false>(shape, _layer.pixels, source, index, map, _style, alpha);
     const auto box = shape.extent();
     const auto view =
         SurfaceView::FromRgb565(_layer.pixels + box.y * screen.width + box.x, box.width, box.height, screen.width);
