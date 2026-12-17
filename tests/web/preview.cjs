@@ -156,9 +156,57 @@ async function exercise(browser, board, viewport) {
   await page.close();
 }
 
+// Compare the interleaved blur with a jump to rest before its first passes
+// finish. The strips cross the left corners and avoid the simulated meters.
+async function checkShadows(browser) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, reducedMotion: "no-preference" });
+  await page.addInitScript(() => {
+    let now = 0, callbacks = [];
+    performance.now = () => now;
+    window.requestAnimationFrame = callback => callbacks.push(callback);
+    window.hasFrame = () => callbacks.length > 0;
+    window.advance = delta => {
+      now += delta;
+      for (const callback of callbacks.splice(0)) callback(now);
+    };
+  });
+  await page.goto(base);
+  await page.waitForFunction(() => window.hasFrame(), null, { polling: 20 });
+  const advance = steps => page.evaluate(deltas => deltas.forEach(window.advance), steps);
+  await advance([0, 600, 600, 1400, 600, 600, 600]);
+  const edges = [
+    ["RTC", 1062, 132, 454],
+    ["SD", 594, 660, 317],
+    ["Camera", 1238, 360, 381],
+  ];
+  for (const [name, x, y, left] of edges) {
+    const read = () => page.evaluate(left => {
+      const ctx = document.querySelector("canvas").getContext("2d");
+      return Array.from(ctx.getImageData(left - 24, 90, 32, 620).data);
+    }, left).then(data => Buffer.from(data));
+    const home = await read();
+    const open = async steps => {
+      await page.mouse.click(x, y);
+      await advance(steps);
+      const edge = await read();
+      await page.mouse.click(35, 35);
+      await advance([100, 800, 32]);
+      assert.ok(home.equals(await read()), name + " left a shadow on the home screen");
+      return edge;
+    };
+    const direct = await open([0, 92, 800, 32]);
+    const cached = await open([0, ...Array(22).fill(16), 540, 32]);
+    assert.ok(!direct.equals(home), name + " did not open");
+    assert.ok(cached.equals(direct), name + " cached shadow differs at rest");
+  }
+  await page.close();
+  console.log("Tab5X settled shadows passed");
+}
+
 (async () => {
   const browser = await chromium.launch();
   try {
+    await checkShadows(browser);
     await exercise(browser, "tab5x", { width: 1060, height: 510 });
     await exercise(browser, "tab5", { width: 430, height: 800 });
   } finally {
