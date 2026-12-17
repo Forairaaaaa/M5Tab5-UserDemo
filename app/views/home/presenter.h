@@ -3,6 +3,7 @@
 #include "view.h"
 #include <graphics/backdrop.h>
 #include <views/panels/panel.h>
+#include <optional>
 
 namespace tab5 {
 
@@ -24,11 +25,12 @@ private:
     hal::HalBase& _devices;
     HomeView _view;
     HomeState _state;
+    std::optional<HomeState> _frozen;
+    Popup _wifi;
     Notices _notices;
     PanelPtr _panel;
     mutable Backdrop _backdrop;
     mcui::core::SpringState _depth;
-    bool _frozen = false;
     mcui::render::Point _activation_point{};
     Control _panel_control       = Control::None;
     Control _pressed_control     = Control::None;

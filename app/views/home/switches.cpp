@@ -14,7 +14,7 @@ void HomePresenter::read_switches(uint32_t now)
     const bool antenna   = _devices.getExtAntennaEnable();
     if (antenna != _state.externalAntenna) {
         _state.externalAntenna = antenna;
-        _state.wifi.invalidatePreview();
+        _wifi.invalidatePreview();
     }
     _state.extPort1   = TAB5_BOARD_TAB5X && _devices.getExtPort1PowerEnable();
     _state.usbC       = _devices.usbCDetect();
@@ -65,7 +65,7 @@ void HomePresenter::toggle(Control control, uint32_t now)
                 _devices.getExtAntennaEnable() ? "Switched to external antenna" : "Switched to internal antenna", now);
             [[fallthrough]];
         case Wifi:
-            _state.wifi.open(HomeView::wifiStyle, now);
+            _wifi.open(HomeView::wifiStyle, now);
             break;
         default:
             return;

@@ -114,8 +114,9 @@ struct Artwork {
         ready.store(true);
     }
 
-    bool freeze(Canvas& canvas, const Snapshot::Paint& paint, Regions& regions, uint16_t* scratch)
+    bool freeze(Canvas& canvas, const Snapshot::Paint& paint, uint16_t* scratch)
     {
+        Regions regions{};
         auto commands = std::unique_ptr<StaticDisplayList<_controls>>(new (std::nothrow) StaticDisplayList<_controls>);
         if (!commands) return false;
         auto& list = commands->List();
@@ -184,7 +185,6 @@ void prepare_backdrop()
 }
 
 struct Backdrop::Cache {
-    Regions regions{};
     CardShadow shadow;
     bool prefetch  = true;
     Pixels scratch = allocate();
@@ -194,21 +194,6 @@ struct Backdrop::Cache {
     {
         _art.stop();
         _art.rest = {};
-    }
-
-    // Reuse the same artwork command as the live home. Only the readout
-    // rectangles change command type at entry/exit, never the entire screen.
-    bool drawHome(Canvas& canvas) const
-    {
-        if (!canvas.BlitSurface(1, assets::launcher_bg, {})) return false;
-        const auto* home = _art.planes[0].get();
-        for (size_t i = 2; i < regions.size(); ++i) {
-            const auto r = regions[i];
-            if (r.Empty()) continue;
-            const auto view = SurfaceView::FromRgb565(home + r.y * _width + r.x, r.width, r.height, _width);
-            if (!canvas.BlitSurface(i, view, {r.x, r.y})) return false;
-        }
-        return true;
     }
 };
 
@@ -226,11 +211,13 @@ void Backdrop::switchCard()
 
 bool Backdrop::draw(Canvas& canvas, float depth, Focus focus, const Snapshot::Paint& paint)
 {
-    if (!_cache && !_home.ready() && depth < 0.002f && focus.progress < 0.002f) return paint(canvas, screen);
+    if (!_cache && !_home.ready() && !focus.opaque && !focus.closing) return paint(canvas, screen);
     if (!_home.ready() && !_cache) {
-        if (_art.ready.load()) _cache.reset(new (std::nothrow) Cache);
-        if (_cache && (!_cache->scratch || !_art.freeze(canvas, paint, _cache->regions, _cache->scratch.get())))
-            _cache.reset();
+        // The presenter has already frozen the readouts. Keep replaying them
+        // until the worker publishes the planes instead of copying a full frame.
+        if (!_art.ready.load()) return paint(canvas, screen);
+        _cache.reset(new (std::nothrow) Cache);
+        if (_cache && (!_cache->scratch || !_art.freeze(canvas, paint, _cache->scratch.get()))) _cache.reset();
     }
     if (!_cache) return _home.draw(canvas, 1, screen, {}, 255, 0xffffff, paint);
     if (_cache->prefetch) {
@@ -258,8 +245,10 @@ bool Backdrop::draw(Canvas& canvas, float depth, Focus focus, const Snapshot::Pa
     }
     _cache->lastVelocity = focus.velocity;
     _cache->quality      = quality;
-    return _cache->drawHome(canvas) && _cache->shadow.draw(canvas, *_art.blur, _cache->scratch.get(), depth, focus,
-                                                           quality, quality ? &_art.rest : nullptr);
+    // Preserve the home command IDs and types. Replacing each readout with
+    // an equivalent blit would dirty every control at the start of the spring.
+    return paint(canvas, screen) && _cache->shadow.draw(canvas, *_art.blur, _cache->scratch.get(), depth, focus,
+                                                        quality, quality ? &_art.rest : nullptr);
 }
 
 }  // namespace tab5

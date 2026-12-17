@@ -9,8 +9,8 @@ using namespace mcui::render;
 int main(int, char** argv)
 {
     TestScreen display;
-    unsigned captures = 0;
-    bool marker       = true;
+    unsigned paints = 0, frames = 0;
+    bool marker = true;
     tab5::Backdrop layer;
     auto green = [&](int x, int y) { return (display.pixels[y * 1280 + x] >> 5) & 63; };
     auto draw  = [&](float depth, Rect primary = {}, Rect secondary = {}, float progress = -1, float velocity = 0,
@@ -18,17 +18,22 @@ int main(int, char** argv)
         const tab5::Backdrop::Focus focus{primary,     secondary, tab5::cardRadius, progress < 0 ? depth : progress,
                                           true,        velocity,  closing,          destination,
                                           secondTarget};
+        ++frames;
         return display.renderer->frame([&](Canvas& canvas) {
             return layer.draw(canvas, depth, focus, [&](Canvas& c, Rect) {
-                ++captures;
+                ++paints;
                 return c.BlitSurface(1, assets::launcher_bg, {}) &&
                        (!marker || (c.FillRect(2, {576, 296, 128, 150}, Color::FromHex(0)) &&
                                     c.FillRect(3, {640, 296, 64, 150}, Color::FromHex(0xffffff))));
             });
         });
     };
-    // A press before the warm-up task publishes its planes still freezes the home.
-    if (!draw(0.2f) || !draw(1) || captures != 1) return 1;
+    // During warm-up replay the presenter's frozen commands, keeping the same
+    // artwork on screen without replacing it with a full-screen snapshot.
+    if (!draw(0) || !draw(0.2f) || display.renderer->stats().dirty_pixels || !draw(1) ||
+        display.renderer->stats().dirty_pixels)
+        return 1;
+    if (paints != frames) return 35;
     layer = {};
     tab5::prepare_backdrop();
     if (!draw(0.01f)) return 2;
@@ -85,13 +90,14 @@ int main(int, char** argv)
     layer.switchCard();
     if (!draw(1, {880, 100, 200, 400}, {}, 0) || green(675, 300) >= 45) return 18;
     layer.switchCard();
-    marker = false;
     for (int i = 6; i >= 0; --i) {
         if (!draw(i / 6.f, box) || display.pixels != levels[i]) return 7;
     }
-    if (captures != 2) return 8;
+    // Only one extra paint to prepare the shadow source, even across switches.
+    if (paints != frames + 1) return 8;
     // Erase both the original marker and its entire filter footprint.
-    layer = {};
+    layer  = {};
+    marker = false;
     if (!draw(1, box)) return 9;
     auto restored = display.pixels;
     tab5::prepare_backdrop();
@@ -121,7 +127,17 @@ int main(int, char** argv)
         display.renderer->stats().dirty_pixels)
         return 14;
     layer = {};
-    PanelBoard board;
+    struct Board : PanelBoard {
+        uint8_t brightness = 100;
+        void setDisplayBrightness(uint8_t value) override
+        {
+            brightness = value;
+        }
+        uint8_t getDisplayBrightness() override
+        {
+            return brightness;
+        }
+    } board;
     Replay r(board, argv);
     auto home = r.pixels;
     r.tap(331, 173);
@@ -169,4 +185,26 @@ int main(int, char** argv)
         tap(18, 680, 520);
         if (fresh.pixels != r.pixels) return 34;
     }
+
+    // The setting changes immediately on a second tap. Its readout stays
+    // frozen until dismissal, even when another card interrupts the close.
+    auto readout = [&] {
+        TestScreen::Pixels result;
+        for (int y = 430; y < 500; ++y) {
+            auto end = fresh.pixels.begin() + (y + 1) * 1280;
+            result.insert(result.end(), end - 92, end);
+        }
+        return result;
+    };
+    const auto original = readout();
+    fresh.open(331, 173);
+    fresh.tap(18, 680);
+    fresh.advance(50);
+    fresh.tap(1239, 536);
+    if (board.brightness != 80 || readout() != original) return 36;
+    fresh.tap(1053, 245);
+    fresh.advance(1000);
+    if (readout() != original) return 37;
+    fresh.dismiss();
+    if (readout() == original) return 38;
 }

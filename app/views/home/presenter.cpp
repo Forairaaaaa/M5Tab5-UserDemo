@@ -28,7 +28,7 @@ bool HomePresenter::input(const hal::Input& event)
     const auto wifi_hit = hit == Antenna          ? Popup::Hit::ExtraContent
                           : hit == Wifi && repeat ? Popup::Hit::Trigger
                                                   : Popup::Hit::Bounds;
-    if (_notices.intercept(event) || _state.wifi.intercept(event, wifi_hit)) {
+    if (_notices.intercept(event) || _wifi.intercept(event, wifi_hit)) {
         _pressed_control = None;
         return true;
     }
@@ -37,7 +37,7 @@ bool HomePresenter::input(const hal::Input& event)
         _pressed_control = None;
         return true;
     }
-    if (_state.wifi.active() && hit != Antenna) {
+    if (_wifi.active() && hit != Antenna) {
         _pressed_control = None;
         return false;
     }
@@ -127,11 +127,11 @@ void HomePresenter::activate(Control control, uint32_t now)
         case ControlCount:
             return;
     }
-    if (_panel_control != control || _state.wifi.state() == Popup::Closing) {
+    if (_panel_control != control || _wifi.state() == Popup::Closing) {
         _backdrop.switchCard();
     }
-    if (_state.wifi.state() == Popup::Closing) {
-        _state.wifi = {};
+    if (_wifi.state() == Popup::Closing) {
+        _wifi = {};
     }
     _panel_control = control;
     if (motion.active) {
@@ -203,12 +203,12 @@ bool HomePresenter::Motion::step(uint32_t now, int& value) const
 bool HomePresenter::update(uint32_t now, std::time_t wallTime)
 {
     // Keep the backdrop's momentum when a different card takes over.
-    const auto& popup = _panel ? _panel->popup() : _state.wifi;
+    const auto& popup = _panel ? _panel->popup() : _wifi;
     if (popup.state() != Popup::Closed) {
         popup.follow(_depth, now);
     }
-    bool changed = _state.wifi.update(now);
-    if (changed && _state.wifi.state() == Popup::Open && !_ap_requested) {
+    bool changed = _wifi.update(now);
+    if (changed && _wifi.state() == Popup::Open && !_ap_requested) {
         _ap_requested = _devices.startWifiAp();
         if (!_ap_requested) _notices.show("Failed to start Wi-Fi AP", now);
     }
@@ -219,12 +219,14 @@ bool HomePresenter::update(uint32_t now, std::time_t wallTime)
         }
     }
     changed |= _notices.update(now);
-    if (_panel || _state.wifi.state() != Popup::Closed) {
-        _frozen = true;
+    if (_panel || _wifi.state() != Popup::Closed) {
+        // A second tap during dismissal may already change a readout.
+        // Keep the background and its shadow source on the same sample.
+        if (!_frozen) _frozen = _state;
         return changed;
     }
     if (_frozen) {
-        _frozen             = false;
+        _frozen.reset();
         _backdrop           = {};
         _depth              = {};
         _last_sensor_update = now - 100;
@@ -276,7 +278,7 @@ bool HomePresenter::update(uint32_t now, std::time_t wallTime)
 
 bool HomePresenter::draw(mcui::render::Canvas& canvas) const
 {
-    const auto& popup    = _panel ? _panel->popup() : _state.wifi;
+    const auto& popup    = _panel ? _panel->popup() : _wifi;
     const auto secondary = _panel ? _panel->secondaryDestination() : mcui::render::Rect{};
     const auto motion    = popup.motion();
     const Backdrop::Focus focus{popup.bounds(),
@@ -289,9 +291,10 @@ bool HomePresenter::draw(mcui::render::Canvas& canvas) const
                                 popup.destination(),
                                 secondary};
     const bool home = _frozen ? _backdrop.draw(canvas, _depth.value / 1000.f, focus,
-                                               [&](auto& body, auto) { return _view.draw(body, _state); })
+                                               [&](auto& body, auto) { return _view.draw(body, *_frozen); })
                               : _view.draw(canvas, _state);
-    return home && _view.drawWifi(canvas, _state) && (!_panel || _panel->draw(canvas)) && _notices.draw(canvas);
+    return home && _view.drawWifi(canvas, _wifi, _state.externalAntenna) && (!_panel || _panel->draw(canvas)) &&
+           _notices.draw(canvas);
 }
 
 }  // namespace tab5

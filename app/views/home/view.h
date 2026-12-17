@@ -37,8 +37,6 @@ struct HomeState {
     bool usbC            = false;
     bool usbA            = false;
     bool headphone       = false;
-
-    Popup wifi;
 };
 
 class HomeView {
@@ -77,7 +75,7 @@ public:
     HomeView& operator=(const HomeView&) = delete;
     Control hit(mcui::render::Point point) const;
     bool draw(mcui::render::Canvas& canvas, const HomeState& state) const;
-    bool drawWifi(mcui::render::Canvas& canvas, const HomeState& state) const;
+    bool drawWifi(mcui::render::Canvas& canvas, const Popup& wifi, bool externalAntenna) const;
 
     static constexpr PopupStyle wifiStyle{
         .source        = centered(-309, -187, 60, 60),
