@@ -100,6 +100,14 @@ The gallery follows the system appearance by default. Use the moon or sun in
 the top right to switch themes. Choosing the system's current theme restores
 automatic switching. The GitHub icon opens the project in a new tab.
 
+### Deploy to GitHub Pages
+
+Once the [workflow](.github/workflows/pages.yml) is on the default branch,
+set **Settings → Pages → Build and deployment → Source** to **GitHub Actions**.
+Open **Actions → Deploy gallery to GitHub Pages → Run workflow**, select the
+branch to publish and confirm. Each manual run publishes `build/web/site/pages/`
+at the site root. Pushes and pull requests do not trigger deployment.
+
 ### Browser tests
 
 The optional [browser smoke test](tests/web/preview.cjs) exercises both
