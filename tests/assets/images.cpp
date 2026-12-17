@@ -77,4 +77,13 @@ int main()
     CHECK_IMAGE(sw_s_on, 54, 31);
     CHECK_IMAGE(sw_s_off, 54, 31);
 #endif
+    // The launcher and its opaque overlays expose the same background at the lower right.
+    for (const auto& image : {launcher_bg, arrow_state_on, chg_arrow_down, chg_arrow_up, sw_chg_off, sw_chg_on, sw_off,
+                              sw_on, sw_qc_off, sw_qc_on, sw_rf_h, sw_rf_l}) {
+        const auto* pixels = static_cast<const uint16_t*>(image.data);
+        if (pixels[image.width * image.height - 1] != Color::FromHex(0xe7e7e7).ToRgb565()) {
+            std::fprintf(stderr, "Unexpected launcher background in %dx%d layer\n", image.width, image.height);
+            return 1;
+        }
+    }
 }

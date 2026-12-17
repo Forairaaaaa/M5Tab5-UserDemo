@@ -10,8 +10,12 @@ little-endian words, starting at the top left. Rows have no padding.
 - RGB565 uses bits 15–11 for red, 10–5 for green and 4–0 for blue.
 - ARGB8888 words use premultiplied channels, with alpha in bits 31–24.
 
-The original color arrays from `3f1e630` were copied byte for byte for the
-31 opaque images. The two model suffixes and the pointer used a separate
+The 31 opaque images were originally copied byte for byte from `3f1e630`.
+The Tab5 launcher, switches and arrows now use the Tab5X background
+(`0xE73C`, or `#E7E7E7`). In those layers, RGB565 values with red and blue
+in 28–29 and green in 57–58 map to that single gray. Other values are unchanged.
+
+The two model suffixes and the pointer used a separate
 alpha plane following the RGB565 words. For each pixel, expand 5-bit channels
 with `(v << 3) | (v >> 2)` and 6-bit channels with `(v << 2) | (v >> 4)`.
 Store each expanded channel as `(channel * alpha + 127) / 255` with integer
