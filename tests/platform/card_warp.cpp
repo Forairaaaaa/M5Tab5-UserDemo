@@ -20,8 +20,38 @@ struct Board : PanelBoard {
     }
 };
 
+static bool checkTiming(tab5::PopupStyle style)
+{
+    tab5::Popup card;
+    auto taper = [&] {
+        const auto shape = card.warp();
+        return shape.farEdge.size - shape.nearEdge.size;
+    };
+    card.open(style, 0);
+    card.update(60);
+    if (taper() < 80) return false;
+    card.update(120);
+    if (taper() <= 0 || taper() > 15) return false;
+    card.update(160);
+    if (!card.warp() || taper() != 0) return false;
+
+    // Closing from rest still has a pronounced taper. Switching targets
+    // mid-flight must preserve the current shape in both directions.
+    card.update(1000);
+    card.close(1000);
+    card.update(1100);
+    const float closing = taper();
+    if (closing < 80 || !card.open(style, 1100) || taper() != closing) return false;
+    card.update(1180);
+    const float opening = taper();
+    return card.close(1180) && taper() == opening;
+}
+
 int main(int, char** argv)
 {
+    using tab5::centered;
+    if (!checkTiming({centered(-46, 300, 75, 75), centered(-40, 43, 566, 411), tab5::Skeleton::List})) return 4;
+    if (!checkTiming({centered(598, 0, 74, 74), centered(141, 0, 800, 480), tab5::Skeleton::Preview})) return 5;
     tab5::prepare_backdrop();
     tab5::FramePool::prepare();
     struct Entry {

@@ -1,3 +1,7 @@
+// Thanks to Raphael Salaja for the iOS 27 app launch motion reference.
+// The Apple Doesn't Fall Far From the Tree
+// https://www.raphaelsalaja.com/work/apple
+
 #include "card_warp.h"
 #include <widgets/overlay.h>
 #include "card_contour.h"
@@ -7,6 +11,14 @@
 namespace tab5 {
 
 using namespace mcui::render;
+
+namespace {
+float smoothStep(float low, float high, float value)
+{
+    const float t = std::clamp((value - low) / (high - low), 0.f, 1.f);
+    return t * t * (3.f - 2.f * t);
+}
+}  // namespace
 
 CardWarp Popup::warp() const
 {
@@ -22,10 +34,17 @@ CardWarp Popup::warp() const
     const bool horizontal = std::abs(dx) > std::abs(dy);
     const float travel    = horizontal ? dx : dy;
     const float strength  = std::min(1.f, std::abs(travel)) * (!horizontal && dy > 0 ? .75f : 1.f);
-    // Shape is a function of position, including on an interrupted spring.
-    // Both edge offsets vanish with zero slope before the spring overshoots.
-    const float gap  = strength * p * (1.f - p) * (1.f - p);
-    const float near = p - .85f * gap, far = p + 1.6f * gap;
+    const float gap       = strength * p * (1.f - p) * (1.f - p);
+    const float far       = p + 1.6f * gap;
+
+    // Preserve the leading edge. On launch the trailing edge catches up
+    // early enough for the whole card to finish expanding together.
+    // Velocity survives a retarget. Blend only around a reversal, narrowing
+    // the speed range at either end where the spring is naturally slower.
+    const float speedBand = 16.f * p * (1.f - p);
+    const float opening   = smoothStep(-speedBand, speedBand, _motion.velocity / 1000.f);
+    const float catchUp   = smoothStep(.15f, .78f, p) * opening;
+    const float near      = std::lerp(p - .85f * gap, far, catchUp);
     const float first = travel < 0 ? far : near, last = travel < 0 ? near : far;
     const float start = horizontal ? a.x + (b.x - a.x) * first : a.y + (b.y - a.y) * first;
     const float end =
