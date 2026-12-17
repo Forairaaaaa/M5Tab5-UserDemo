@@ -53,8 +53,10 @@ public:
         return _warp.begin();
     }
 
-    bool presentScaled(const render::DrawCmd& cmd) final
+    bool presentDirect(const render::DisplayList& list) final
     {
+        if (list.Count() != 1) return false;
+        const auto& cmd = list.Data()[0];
         if (!_accelerated || cmd.type != render::CmdType::kBlitSurface || !cmd.clip.Contains(screen) ||
             cmd.alpha_mask || cmd.dither || cmd.blend_mode != render::BlendMode::kSrcOver)
             return false;

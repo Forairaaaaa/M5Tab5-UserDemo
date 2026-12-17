@@ -29,8 +29,8 @@ public:
         return fallback;
     }
 
-    // A backend may consume a single full-screen blit without rasterizing strips.
-    virtual bool presentScaled(const render::DrawCmd&)
+    // A backend may consume the entire list directly, bypassing software composition.
+    virtual bool presentDirect(const render::DisplayList&)
     {
         return false;
     }
@@ -99,10 +99,13 @@ public:
             _stats = {.status = render::RenderStatus::kScratchExhausted};
             return false;
         }
-        if (_current.Count() == 1 && _display.presentScaled(_current.Data()[0])) {
+        if (_display.presentDirect(_current)) {
             // The compositor still remembers the last ordinary frame.
             invalidate();
-            _stats = {.cmd_count = 1, .dirty_rect_count = 1, .dirty_pixels = screen.Area(), .full_frame = true};
+            _stats = {.cmd_count        = uint32_t(_current.Count()),
+                      .dirty_rect_count = 1,
+                      .dirty_pixels     = screen.Area(),
+                      .full_frame       = true};
             return _display.presented();
         }
         _stats = _compositor.RenderFrameSwap(_current);
