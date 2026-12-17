@@ -30,6 +30,7 @@ private:
     uint32_t _started        = 0;
     uint32_t _enter_at       = 0;
     uint32_t _logo_elapsed   = 0;
+    int16_t _suffix_left     = 0;
     uint8_t _version_opacity = 0;
     bool _running            = false;
     bool _prepared           = false;

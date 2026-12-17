@@ -56,11 +56,11 @@ int main()
     if (partial.baked() || partial.advance(200) || !partial.advance(430) || !partial.draw(canvas, home)) return 11;
     if (list.Count() != 1 || list.Data()[0].payload.blit_surface.src.width != screen.width) return 12;
 
-    // The small wordmark and the live home should reach the same fraction of
+    // TAB and the live home should reach the same fraction of
     // their final bounds at every pose after the left edge enters the screen.
     HomeEntrance live(false);
     tab5::LogoTurn turn;
-    constexpr Rect mark{504, 308, 248, 81};
+    constexpr Rect mark{504, 309, 180, 80};
     list.Clear();
     captures = 0;
     if (!live.draw(canvas, home)) return 13;

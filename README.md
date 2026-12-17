@@ -8,10 +8,11 @@ The [desktop entry](platforms/desktop/main.cpp),
 [browser entry](platforms/web/main.cpp) and
 [device entry](platforms/tab5/main/app_main.cpp) prepare the hardware,
 input and renderer. All three drive [App](app/app.h) through the same
-[update loop](app/app.cpp). The complete TAB5 or TAB5X wordmark opens in
-perspective using the same 450 ms motion as the home screen. The version
-fades in at its final position. The startup sound plays once when the wordmark
-starts to appear.
+[update loop](app/app.cpp). The TAB letters open in perspective over 450 ms
+as the version fades in. The 5 or 5X then slides in from the right and
+settles with a small rebound. On the boards, the startup sound plays once
+when the suffix first comes within eight pixels of its final position.
+
 The first time the Wi-Fi card fully opens, the device starts its access
 point and HTTP server in the background. They stay active when the card closes.
 
@@ -71,7 +72,8 @@ python3 -m http.server 8125 --bind 127.0.0.1 --directory build/web/site
 
 Open [Tab5X](http://127.0.0.1:8125/) or [Tab5](http://127.0.0.1:8125/tab5/).
 The app runs locally in the browser. Click, tap or drag on the canvas.
-The silent startup animation takes about 1.2 seconds after loading.
+The silent startup takes about 1.6 seconds after loading, or 0.75 seconds
+with reduced motion enabled.
 The preview uses simulated peripherals and does not access the host camera,
 microphone or filesystem.
 

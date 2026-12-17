@@ -175,9 +175,20 @@ async function checkShadows(browser, url, reference) {
   await page.goto(url);
   await page.waitForFunction(() => window.hasFrame(), null, { polling: 20 });
   const advance = steps => page.evaluate(deltas => deltas.forEach(window.advance), steps);
-  // The silent preview holds the logo for 300 ms between two 450 ms turns.
-  // With reduced motion the home screen is ready at the end of the hold.
-  await advance([0, 450, 300]);
+  // Only the full-motion preview adds the 400 ms suffix flight.
+  await advance([0, 450]);
+  const hasBlue = () => page.evaluate(() => {
+    const ctx = document.querySelector("canvas").getContext("2d");
+    const pixels = ctx.getImageData(680, 300, 600, 110).data;
+    return pixels.some((v, i) => i % 4 === 2 && v > pixels[i - 2] + 50);
+  });
+  assert.equal(await hasBlue(), !reference, "the suffix should wait for TAB unless motion is reduced");
+  if (reference) {
+    await advance([100]);
+    assert.ok(await hasBlue(), "the suffix did not fly in");
+    await advance([300]);
+  }
+  await advance([300]);
   if (reference) await advance([450]);
   assert.ok(await page.evaluate(() => {
     const [r, g] = document.querySelector("canvas").getContext("2d").getImageData(1180, 11, 1, 1).data;

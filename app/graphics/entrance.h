@@ -4,7 +4,7 @@
 
 namespace tab5 {
 
-// A single rotating plane for the complete model name.
+// Project the TAB lettering independently of the sliding model suffix.
 class LogoTurn {
 public:
     bool draw(mcui::render::Canvas& canvas, mcui::render::Rect bounds, uint32_t ms, const Snapshot::Paint& paint);
