@@ -56,6 +56,26 @@ async function exercise(browser, board, viewport) {
   const corner = await pixels(1100, 5, 170, 85);
   const original = await pixels(385, 150, 24, 12);
 
+  // Each chip opens the same panel. Only the live readouts should change.
+  let identity;
+  for (const [x, y] of [[640, 523], [810, 520], [810, 567]]) {
+    await tap(x, y);
+    await page.waitForTimeout(delay);
+    const [r, g, b] = await pixels(644, 132);
+    assert.ok(g > 190 && g > b && b > r, "missing free PSRAM bar");
+    const title = await pixels(386, 222, 176, 72);
+    if (identity) assert.deepEqual(title, identity);
+    identity = title;
+    if (x === 640) {
+      const uptime = () => pixels(748, 361, 148, 34);
+      const start = await uptime();
+      await page.waitForTimeout(1150);
+      assert.notDeepEqual(await uptime(), start, "uptime should advance");
+    }
+    await tap(x, y);
+    await home();
+  }
+
   // Cancellation must not activate a control or strand the next touch.
   await page.mouse.move(...xy(331, 173));
   await page.mouse.down();
@@ -224,6 +244,21 @@ async function checkShadows(browser, url, reference) {
     const [r, g] = document.querySelector("canvas").getContext("2d").getImageData(1180, 11, 1, 1).data;
     return r > 140 && g < 115;
   }), "home did not appear on time");
+  // The moving preview should already contain the free-memory bars.
+  await page.mouse.click(640, 523);
+  await advance([0, ...Array(12).fill(16)]);
+  assert.ok(await page.evaluate(() => {
+    const ctx = document.querySelector("canvas").getContext("2d");
+    const pixels = ctx.getImageData(560, 80, 360, 280).data;
+    let mint = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
+      if (g > 190 && g > b + 20 && b > r + 50) ++mint;
+    }
+    return mint > 100;
+  }), "P4 preview has no memory readings during opening");
+  await page.mouse.click(35, 35);
+  await advance([100, 800, 32]);
   const edges = [
     ["RTC", 1062, 132, 454],
     ["SD", 594, 660, 317],

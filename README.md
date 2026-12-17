@@ -16,6 +16,16 @@ when the suffix first comes within eight pixels of its final position.
 The first time the Wi-Fi card fully opens, the device starts its access
 point and HTTP server in the background. They stay active when the card closes.
 
+Tap the P4, PSRAM or Flash symbol to open the same [system overview](app/views/panels/system/chip.cpp).
+It opens above the three symbols. Tap the same symbol again or anywhere
+outside the panel to dismiss it. The left column groups the board's P4 icon,
+chip revision, core count, CPU clock and the firmware version shown at
+startup. The right column shows the PSRAM clock and Flash capacity. Each
+memory bar shows how much of the PSRAM or internal byte-addressable heap
+is free, both in bytes and as a percentage. The opening preview includes
+the first readings. Memory, uptime and CPU temperature refresh once a
+second while the card is open. Web and desktop use simulated readings.
+
 | Directory | What to change here |
 | --- | --- |
 | [views](app/views) | Boot animation, home screen and peripheral windows |
@@ -30,7 +40,12 @@ The [presenter](app/views/home/presenter.cpp) handles gestures and reads
 the HAL directly. Its [switch handlers](app/views/home/switches.cpp)
 manage device commands and connection notices.
 
-To add a peripheral window, implement it alongside related panels, declare
+When adding a panel, check how similar panels prepare their opening preview.
+[RTC](app/views/panels/system/rtc.cpp) and [P4](app/views/panels/system/chip.cpp)
+populate readouts on the first update. [SD](app/views/panels/media/sd_card.cpp)
+waits until the panel opens before mounting the card and scanning files.
+
+Implement the window alongside related panels, declare
 its factory in [panel.h](app/views/panels/panel.h) and list its source in
 [sources.cmake](app/sources.cmake). Connect the touch target in the home
 view to the factory in `HomePresenter::activate`. Add a replay under
@@ -312,7 +327,7 @@ home screen takes over. Once the wordmark has settled and the frames are
 ready, the firmware can start the entrance early. The original timing remains
 the fallback for a slow or incomplete bake.
 
-All 14 cards expand from their launcher buttons. The far edge moves first,
+All 15 cards expand from their launcher buttons. The far edge moves first,
 and the near edge catches up before the spring settles. Taps can reverse
 the motion at any point. The launcher stays frozen at its original size
 and brightness until the last card closes. Only the area under the card

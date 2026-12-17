@@ -25,6 +25,8 @@ public:
     void delay(uint32_t ms) override;
     uint32_t millis() override;
     int getCpuTemp() override;
+    ChipInfo getChipInfo() override;
+    SystemStatus getSystemStatus() override;
 
     INA226 ina226;
     RX8130_Class rx8130;
@@ -104,6 +106,7 @@ private:
     void imu_init();
     void update_system_time();
 
+    ChipInfo _chip_info{};
     bsp_lcd_handles_t _lcd{};
     bool _nvs_ready                 = false;
     uint8_t _current_lcd_brightness = 100;

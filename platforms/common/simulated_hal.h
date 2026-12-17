@@ -9,7 +9,10 @@
 
 class SimulatedHal : public hal::HalBase {
 public:
+    void init() override;
     int getCpuTemp() override;
+    ChipInfo getChipInfo() override;
+    SystemStatus getSystemStatus() override;
 
     void setDisplayBrightness(uint8_t brightness) override;
     uint8_t getDisplayBrightness() override;
@@ -53,6 +56,7 @@ public:
     void uartMonitorSend(std::string msg, bool newLine = true) override;
 
 private:
+    uint32_t _boot_ms       = 0;
     std::time_t _rtc_offset = 0;
     std::optional<uint32_t> _record_started;
     std::optional<uint32_t> _music_started;

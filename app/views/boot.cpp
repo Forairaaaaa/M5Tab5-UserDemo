@@ -2,6 +2,7 @@
 #include <graphics/renderer.h>
 #include <graphics/text.h>
 #include <graphics/theme.h>
+#include <hal/board_variant.h>
 #include <views/home/presenter.h>
 #include <assets/images.h>
 #include <algorithm>
@@ -165,7 +166,7 @@ bool BootView::draw(render::Canvas& canvas, const HomePresenter* preview)
         }
     }
     const auto gray = 255 - (255 - 0xcc) * alpha / 255;
-    return label(canvas, 104, 1220, 680, "V1.0", Montserrat24, gray * 0x010101);
+    return label(canvas, 104, 1220, 680, TAB5_FIRMWARE_VERSION, Montserrat24, gray * 0x010101);
 }
 
 }  // namespace tab5

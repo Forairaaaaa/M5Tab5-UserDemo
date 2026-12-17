@@ -12,6 +12,9 @@ extern "C" {
 #include <esp_log.h>
 #include <esp_timer.h>
 #include <esp_chip_info.h>
+#include <esp_flash.h>
+#include <esp_heap_caps.h>
+#include <esp_psram.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
 #include <freertos/task.h>
@@ -35,6 +38,16 @@ void HalEsp32::init()
     if (chip_is_v3 != (TAB5_BOARD_TAB5X == 1)) {
         ESP_LOGW(_tag, "board variant does not match the chip revision");
     }
+
+    // Keep the fixed board properties with the revision we already read at boot.
+    _chip_info.revision = chip_info.revision;
+    _chip_info.cores    = chip_info.cores;
+    _chip_info.cpuMHz   = CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ;
+#if CONFIG_SPIRAM
+    _chip_info.psramMHz   = CONFIG_SPIRAM_SPEED;
+    _chip_info.psramBytes = esp_psram_get_size();
+#endif
+    if (esp_flash_get_physical_size(nullptr, &_chip_info.flashBytes) != ESP_OK) _chip_info.flashBytes = 0;
 
     ESP_LOGI(_tag, "camera init");
     bsp_cam_osc_init();
@@ -169,6 +182,22 @@ void HalEsp32::delay(uint32_t ms)
 uint32_t HalEsp32::millis()
 {
     return esp_timer_get_time() / 1000;
+}
+
+hal::HalBase::ChipInfo HalEsp32::getChipInfo()
+{
+    return _chip_info;
+}
+
+hal::HalBase::SystemStatus HalEsp32::getSystemStatus()
+{
+    constexpr auto internal = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
+    SystemStatus status;
+    status.uptimeSeconds = esp_timer_get_time() / 1000000;
+    status.psramFree     = heap_caps_get_free_size(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    status.internalTotal = heap_caps_get_total_size(internal);
+    status.internalFree  = heap_caps_get_free_size(internal);
+    return status;
 }
 
 int HalEsp32::getCpuTemp()

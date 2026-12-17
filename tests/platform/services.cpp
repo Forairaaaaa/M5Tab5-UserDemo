@@ -42,16 +42,19 @@ static int exercise(int iteration)
 {
     SdlDisplay display;
     if (!display.open()) return 1;
-    auto renderer = std::make_unique<tab5::Renderer>(display, display.surface());
-    auto host     = std::make_unique<ClockedDesktop>();
-    auto& board   = *host;
+    auto renderer   = std::make_unique<tab5::Renderer>(display, display.surface());
+    auto host       = std::make_unique<ClockedDesktop>();
+    auto& board     = *host;
+    const auto boot = board.tick;
     hal::Inject(std::move(host));
+    if (board.getSystemStatus().uptimeSeconds != 0) return 31;
     tab5::App app(board, display, *renderer);
     for (int step = 0; step < 150 && !app.runningHome(); ++step) {
         if (!app.update()) return 2;
         board.tick += 40;
     }
     if (!app.runningHome() || board.getSpeakerVolume() != 60) return 3;
+    if (board.getSystemStatus().uptimeSeconds != (board.tick - boot) / 1000) return 32;
     const auto original = std::time(nullptr);
     const auto tomorrow = original + 86400;
     board.setRtcTime(*std::localtime(&tomorrow));

@@ -126,5 +126,6 @@ PanelPtr serialPanel(hal::HalBase& devices, Notices& notices, uint32_t now);
 PanelPtr micPanel(hal::HalBase& devices, Notices& notices, uint32_t now, bool headphone);
 PanelPtr musicPanel(hal::HalBase& devices, Notices& notices, uint32_t now);
 PanelPtr cameraPanel(hal::HalBase& devices, Notices& notices, uint32_t now);
+PanelPtr chipPanel(hal::HalBase& devices, Notices& notices, uint32_t now, PopupStyle style);
 
 }  // namespace tab5

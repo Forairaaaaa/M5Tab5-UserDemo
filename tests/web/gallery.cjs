@@ -155,6 +155,22 @@ async function exercise(browser, software) {
     assert.equal([...assets.keys()].some(path => path.startsWith(new URL("tab5x/", base).pathname)), false);
   };
   await unstarted();
+  // The bar is already visible in flight. Check it together with the red
+  // surround and the white P4 mark at their final positions in one frame.
+  const chip = open => page.waitForFunction(open => {
+    const c = document.querySelector(".current canvas");
+    const [r, g, b] = window.pixel(c, 644, 132);
+    if (!open) return Math.min(r, g, b) > 175;
+    if (!(g > 190 && g > b && b > r)) return false;
+    const [red, green, blue] = window.pixel(c, 432, 188);
+    const [wr, wg, wb] = window.pixel(c, 480, 150);
+    return red > 170 && green < 100 && blue < 60 && Math.min(wr, wg, wb) > 190;
+  }, open, { timeout: 5000 });
+  await tap(640, 523);
+  await chip(true);
+  await tap(640, 523);
+  await chip(false);
+  await page.waitForTimeout(500);
   const body = await page.locator(".current").boundingBox();
   const lcd = await active.boundingBox();
   assert.ok(Math.abs(body.width * 80 / 128 - body.height) < 1);

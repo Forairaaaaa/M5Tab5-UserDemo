@@ -19,6 +19,7 @@ set(TAB5_APP_SRCS
     views/panels/ports/gpio.cpp
     views/panels/ports/i2c.cpp
     views/panels/ports/rs485.cpp
+    views/panels/system/chip.cpp
     views/panels/system/power.cpp
     views/panels/system/rtc.cpp
 )

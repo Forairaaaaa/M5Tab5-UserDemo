@@ -37,6 +37,10 @@ HomeView::HomeView()
     _hits.Register({Headphone, centered(-310, 301, 100, 100)});
     _hits.Register({Music, centered(225, 279, 100, 100)});
     _hits.Register({Camera, centered(598, 10, 83, 97)});
+    // Include the P4 caption, and split the two small memory chips at their midpoint.
+    _hits.Register({P4, centered(0, 175 + newer, 140, 148)});
+    _hits.Register({Flash, centered(170, 160 + newer, 80, 47)});
+    _hits.Register({Psram, centered(170, 207 + newer, 80, 47)});
 }
 
 HomeView::Control HomeView::hit(Point point) const

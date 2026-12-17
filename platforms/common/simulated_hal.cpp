@@ -11,6 +11,31 @@
 
 static constexpr char _tag[] = "hal";
 
+void SimulatedHal::init()
+{
+    // The gallery can start the second board long after the page loaded.
+    _boot_ms = millis();
+}
+
+hal::HalBase::ChipInfo SimulatedHal::getChipInfo()
+{
+    return {.revision   = TAB5_BOARD_TAB5X ? 302 : 103,
+            .cores      = 2,
+            .cpuMHz     = TAB5_BOARD_TAB5X ? 400 : 360,
+            .psramMHz   = TAB5_BOARD_TAB5X ? 250 : 200,
+            .psramBytes = 32 * 1024 * 1024,
+            .flashBytes = 16 * 1024 * 1024};
+}
+
+hal::HalBase::SystemStatus SimulatedHal::getSystemStatus()
+{
+    // Model an idle board. Host or Wasm heap sizes have no relation to the P4.
+    return {.uptimeSeconds = (millis() - _boot_ms) / 1000,
+            .psramFree     = 11264 * 1024,
+            .internalTotal = 416 * 1024,
+            .internalFree  = (TAB5_BOARD_TAB5X ? 136u : 104u) * 1024};
+}
+
 int SimulatedHal::getCpuTemp()
 {
     static std::random_device rd;

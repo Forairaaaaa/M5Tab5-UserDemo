@@ -16,7 +16,7 @@ constexpr mcui::render::Rect centered(int x, int y, int width, int height)
     return {int16_t(640 + x - width / 2), int16_t(360 + y - height / 2), int16_t(width), int16_t(height)};
 }
 
-enum class Skeleton { Dialog, Fields, Calendar, List, Grid, Pins, Console, Audio, Music, Stereo, Preview };
+enum class Skeleton { Dialog, Fields, Calendar, List, Grid, Pins, Console, Audio, Music, Stereo, Preview, Chip };
 
 struct PopupStyle {
     mcui::render::Rect source;

@@ -35,6 +35,26 @@ bool Popup::drawSkeleton(Canvas& canvas, uint32_t id, Rect box, bool secondary, 
     };
 
     switch (_style.skeleton) {
+        case Skeleton::Chip:
+            block(60, 28, 108, 108, 22, TAB5_BOARD_TAB5X ? 0xc83000 : 0xd03400);
+            hint(46, 172, 136, 16);
+            hint(36, 205, 156, 8);
+            hint(30, 266, 168);
+            hint(54, 300, 120, 8);
+            block(228, 28, 1, 288, 0, 0x48484a);
+            for (int y : {38, 128}) {
+                hint(252, y, 148);
+                hint(460, y, 76);
+                block(252, y + 21, 284, 10, 5, 0x49494b);
+                hint(252, y + 51, 92, 8);
+                hint(500, y + 51, 36, 8);
+            }
+            block(252, 208, 284, 1, 0, 0x48484a);
+            for (int y : {238, 274, 310}) {
+                hint(252, y, 70, 8);
+                hint(456, y, 80);
+            }
+            break;
         case Skeleton::Dialog:
             hint(50, 59, 458, 20);
             hint(50, 116, 415, 12);

@@ -66,7 +66,7 @@ foreach(board IN ITEMS tab5 tab5x)
             panels/opening panels/interrupt panels/audio/mic panels/audio/music
             panels/media/preview panels/media/sd
             panels/ports/gpio panels/ports/i2c panels/ports/serial
-            panels/system/power panels/system/rtc)
+            panels/system/chip panels/system/power panels/system/rtc)
         get_filename_component(name "${replay}" NAME)
         set(target "${name}_${board}")
         add_executable(${target} "views/${replay}.cpp")
@@ -75,6 +75,7 @@ foreach(board IN ITEMS tab5 tab5x)
         add_test(NAME ${target} COMMAND ${target})
         set_tests_properties(${target} PROPERTIES ENVIRONMENT "TZ=Asia/Shanghai")
     endforeach()
+    target_sources(chip_${board} PRIVATE "${root}/platforms/common/simulated_hal.cpp")
     add_test(NAME reduced_motion_${board} COMMAND opening_${board} --reduced-motion)
     set_tests_properties(reduced_motion_${board} PROPERTIES ENVIRONMENT "TZ=Asia/Shanghai")
     set_tests_properties(home_${board} runtime_${board} PROPERTIES ENVIRONMENT "TZ=Asia/Shanghai;SDL_VIDEODRIVER=dummy")
