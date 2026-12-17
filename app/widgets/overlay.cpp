@@ -122,7 +122,7 @@ Popup::Target Popup::target(const hal::Input& event, Hit hit) const
     }
 #ifdef TAB5_WEB_CARD_WARP
     if (const auto shape = warp()) {
-        if (!shape.contains(event.x, event.y, _style.target)) return Background;
+        if (!shape.contains(event.x, event.y)) return Background;
         return openingSkeleton() ? Consume : None;
     }
 #endif

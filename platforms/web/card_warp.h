@@ -45,11 +45,13 @@ struct CardWarp {
         std::vector<uint32_t> source, frame;
         uint32_t version = 0;
         bool skeleton    = false;
+        uint32_t fill = 0, border = 0;
+        int inset = 0;
     };
 
     Rect extent() const;
     mcui::render::Point contentPoint(int x, int y, Rect target) const;
-    bool contains(int x, int y, Rect target) const;
+    bool contains(int x, int y) const;
     bool draw(mcui::render::Canvas& canvas, uint32_t id, Layer& layer, Rect target, uint8_t opacity) const;
 };
 

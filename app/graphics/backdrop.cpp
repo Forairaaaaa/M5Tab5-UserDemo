@@ -184,7 +184,10 @@ struct Backdrop::Cache {
         const float now      = std::min(depth, focus.progress);
         const float previous = outgoing.primary.Empty() ? 0.f : depth - now;
         Rect area            = screen;
+        int opaqueRadius     = focus.radius;
 #ifdef TAB5_WEB_CARD_WARP
+        // A circular fillet on an acute bend can extend past the nominal corner square.
+        if (focus.warp) opaqueRadius = 2 * focus.radius;
         if (focus.warp && previous <= 0) {
             const auto card      = focus.warp.extent();
             constexpr int margin = 4 * _shadow_sigma + _offset;
@@ -200,7 +203,7 @@ struct Backdrop::Cache {
             std::copy_n(source + y * _width, _width, row);
             if (y < area.y || y >= area.Bottom()) continue;
             for (int x = area.x; x < area.Right(); ++x) {
-                if (focus.opaque && (covered(footprint(focus, x, y), focus.radius, x, y) ||
+                if (focus.opaque && (covered(footprint(focus, x, y), opaqueRadius, x, y) ||
                                      covered(focus.secondary, focus.radius, x, y))) {
                     continue;
                 }

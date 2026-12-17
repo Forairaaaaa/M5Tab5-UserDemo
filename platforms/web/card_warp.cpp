@@ -55,15 +55,76 @@ Point CardWarp::contentPoint(int x, int y, Rect target) const
             int16_t(target.y + (horizontal ? u : t) * target.height)};
 }
 
-bool CardWarp::contains(int x, int y, Rect target) const
+namespace {
+// Fit circular ends in display pixels, after warping. A corner's centre is one
+// radius from the end and one normal radius from the curved side.
+struct Contour {
+    struct Arc {
+        float center, contact;
+    };
+    struct Row {
+        float left, right, depth;
+        Arc a, b;
+
+        float inside(float x) const
+        {
+            // Distance to a circular corner also gives the concentric inner frame.
+            const float dx = std::max(a.center - x, x - b.center);
+            const float dy = cardRadius - depth;
+            if (dx > 0 && depth < (x < a.center ? a : b).contact) {
+                return cardRadius - std::sqrt(dx * dx + dy * dy);
+            }
+            return std::min({depth, x - left, right - x});
+        }
+    };
+
+    const CardWarp& warp;
+    Arc left[2], right[2];
+
+    explicit Contour(const CardWarp& shape) : warp(shape)
+    {
+        for (int i = 0; i < 2; ++i) {
+            left[i]  = corner(i, 1);
+            right[i] = corner(i, -1);
+        }
+    }
+
+    Arc corner(bool last, int side) const
+    {
+        const float length = warp.axis.size;
+        const bool fromFar = last != warp.reverse;
+        const auto x       = [&](CardWarp::Span span) { return side > 0 ? span.start : span.start + span.size; };
+        const float delta  = x(warp.farEdge) - x(warp.nearEdge);
+        // Solve for the tangent using the derivative of t²(2−t). Done once per corner.
+        float low = 0, high = 2 * cardRadius;
+        float contact = 0;
+        for (int i = 0; i < 12; ++i) {
+            contact           = (low + high) * .5f;
+            const float t     = fromFar ? 1.f - contact / length : contact / length;
+            const float slope = side * delta * (fromFar ? -1.f : 1.f) * t * (4.f - 3.f * t) / length;
+            if (contact - cardRadius * slope / std::sqrt(1.f + slope * slope) < cardRadius)
+                low = contact;
+            else
+                high = contact;
+        }
+        const float t      = last ? 1.f - contact / length : contact / length;
+        const float offset = contact - cardRadius;
+        return {x(warp.span(t)) + side * std::sqrt(cardRadius * cardRadius - offset * offset), contact};
+    }
+
+    Row row(float pos, CardWarp::Span edge) const
+    {
+        const bool last = pos > warp.axis.size * .5f;
+        const float d   = last ? warp.axis.size - pos : pos;
+        return {edge.start, edge.start + edge.size, d, left[last], right[last]};
+    }
+};
+
+unsigned coverage(float distance)
 {
-    const auto p = contentPoint(x, y, target);
-    const int dx = std::max(0, cardRadius - std::min(p.x - target.x, target.Right() - 1 - p.x));
-    const int dy = std::max(0, cardRadius - std::min(p.y - target.y, target.Bottom() - 1 - p.y));
-    return dx * dx + dy * dy <= cardRadius * cardRadius;
+    return unsigned(std::clamp(distance + .5f, 0.f, 1.f) * 256);
 }
 
-namespace {
 // Interpolate the two pairs of premultiplied channels in parallel.
 uint32_t mix(uint32_t a, uint32_t b, unsigned weight)
 {
@@ -75,28 +136,46 @@ uint32_t mix(uint32_t a, uint32_t b, unsigned weight)
 }
 }  // namespace
 
+bool CardWarp::contains(int x, int y) const
+{
+    const float pos = (horizontal ? x : y) + .5f - axis.start;
+    if (pos < 0 || pos >= axis.size) return false;
+    const auto row = Contour(*this).row(pos, span(pos / axis.size));
+    return row.inside((horizontal ? y : x) + .5f) >= 0;
+}
+
 bool CardWarp::draw(Canvas& canvas, uint32_t id, Layer& layer, Rect target, uint8_t opacity) const
 {
     const Rect dst = extent();
     const int w = target.width, h = target.height;
+    const Contour outer(*this);
+    const int origin = horizontal ? dst.y : dst.x;
     layer.frame.assign(dst.Area(), 0);
     for (int i = 0; i < (horizontal ? dst.width : dst.height); ++i) {
-        const float t     = ((horizontal ? dst.x : dst.y) + i + .5f - axis.start) / axis.size;
+        const float pos   = (horizontal ? dst.x : dst.y) + i + .5f - axis.start;
+        const float t     = pos / axis.size;
         const auto edge   = span(std::clamp(t, 0.f, 1.f));
         const int length  = horizontal ? dst.height : dst.width;
-        const float start = edge.start - (horizontal ? dst.y : dst.x);
-        const int first = std::max(0, int(start)), last = std::min(length, int(std::ceil(start + edge.size)));
+        const auto frame  = outer.row(pos, edge);
+        const int first   = std::max(0, int(frame.left) - origin);
+        const int last    = std::min(length, int(std::ceil(frame.right)) - origin);
         const float scale = (horizontal ? h : w) / edge.size;
         const float along = t * (horizontal ? w : h);
         for (int j = first; j < last; ++j) {
-            const float across = (j + .5f - start) * scale;
-            // The cached surface has a transparent one-pixel gutter.
-            const float x = std::clamp((horizontal ? along : across) + .5f, 0.f, w + 1.f);
-            const float y = std::clamp((horizontal ? across : along) + .5f, 0.f, h + 1.f);
-            const int ix = std::min(w, int(x)), iy = std::min(h, int(y));
-            const auto* p     = layer.source.data() + iy * (w + 2) + ix;
+            const float cross  = origin + j + .5f;
+            const float across = (cross - edge.start) * scale;
+            const float x      = std::clamp((horizontal ? along : across) - .5f, 0.f, w - 1.f);
+            const float y      = std::clamp((horizontal ? across : along) - .5f, 0.f, h - 1.f);
+            const int ix = std::min(w - 2, int(x)), iy = std::min(h - 2, int(y));
+            const auto* p     = layer.source.data() + iy * w + ix;
             const unsigned fx = (x - ix) * 256, fy = (y - iy) * 256;
-            auto color = mix(mix(p[0], p[1], fx), mix(p[w + 2], p[w + 3], fx), fy);
+            auto color        = mix(mix(p[0], p[1], fx), mix(p[w], p[w + 1], fx), fy);
+            const float depth = frame.inside(cross);
+            if (depth < layer.inset + .5f) color = mix(layer.fill, color, coverage(depth - layer.inset));
+            if (depth < 1.5f) {
+                color = mix(layer.border, color, coverage(depth - 1.f));
+                color = mix(0, color, coverage(depth));
+            }
             if (opacity < 255) color = mix(0, color, opacity);
             layer.frame[horizontal ? j * dst.width + i : i * dst.width + j] = color;
         }
@@ -113,8 +192,10 @@ bool Popup::drawWarped(Canvas& canvas, uint32_t id, const Snapshot::Paint& conte
         StaticDisplayList<32> commands;
         auto& list = commands.List();
         Canvas local(list, target, canvas.GetFrameArena());
-        if (!local.RoundRect(id, target, cardRadius, Color::FromHex(_style.fill), 1, Color::FromHex(_style.border)))
-            return false;
+        _layer.fill   = Color::FromHex(_style.fill).ToPremulArgb8888();
+        _layer.border = Color::FromHex(_style.border).ToPremulArgb8888();
+        _layer.inset  = _style.skeleton == Skeleton::Preview ? 20 : 4;
+        if (!local.FillRect(id, target, Color::FromHex(_style.fill))) return false;
         if (skeleton) {
             if (!drawSkeleton(local, id, target, false, 255)) return false;
         } else {
@@ -125,14 +206,14 @@ bool Popup::drawWarped(Canvas& canvas, uint32_t id, const Snapshot::Paint& conte
             local.PopClip();
             if (!ok) return false;
         }
-        const int w = target.width + 2, h = target.height + 2;
+        const int w = target.width, h = target.height;
         _layer.source.assign(w * h, 0);
         _layer.skeleton = skeleton;
         auto surface    = Surface::FromArgb8888(_layer.source.data(), w, h, w);
         SoftwareRasterizer raster;
         for (size_t i = 0; i < list.Count(); ++i) {
             const auto& cmd = list.Data()[i];
-            raster.Draw(surface, {int16_t(target.x - 1), int16_t(target.y - 1)}, cmd.clip, cmd, nullptr);
+            raster.Draw(surface, {target.x, target.y}, cmd.clip, cmd, nullptr);
         }
         raster.FinishSurface(surface);
     }

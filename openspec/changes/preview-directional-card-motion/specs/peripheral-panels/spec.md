@@ -8,6 +8,7 @@ Tab5X Web SHALL 在 RTC、SD Card 和 Camera 的快速展开阶段，根据入�
 
 - **WHEN** 分别从主页打开 RTC、SD Card 和 Camera
 - **THEN** RTC 向左下方舒展，SD Card 上沿先展开，Camera 左沿先展开，内容和阴影跟随轮廓，停稳后恢复原始布局
+- **AND** 开合及反向过程中，外圆角在屏幕坐标中保持 36 像素，Camera 内框保持 20 像素留白和 16 像素圆角
 
 #### Scenario: 打断和减弱动态效果
 
