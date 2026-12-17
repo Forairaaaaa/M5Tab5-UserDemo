@@ -28,6 +28,7 @@ public:
 private:
     Transition _transition;
     uint32_t _started        = 0;
+    uint32_t _enter_at       = 3010;
     uint32_t _logo_elapsed   = 0;
     uint8_t _version_opacity = 0;
     bool _running            = false;

@@ -278,7 +278,7 @@ void HomeEntrance::prepareLogo(Canvas& canvas, Rect bounds, const Snapshot::Pain
     }
 }
 
-void HomeEntrance::prepareNext()
+void HomeEntrance::prepareNext(int rows)
 {
     if (!_cache || !_bake || _elapsed) return;
     auto& c = *_cache;
@@ -297,13 +297,18 @@ void HomeEntrance::prepareNext()
     // Work in strips between logo updates, without extending the animation.
     auto strip = frame.box;
     strip.y += c.row;
-    strip.height = std::min(24, frame.box.height - c.row);
+    strip.height = std::min(rows, frame.box.height - c.row);
     c.projection.paint(c.src, c.levels.get(), strip, frame.pixels.get() + c.row * strip.width);
     c.row += strip.height;
     if (c.row == frame.box.height) {
         c.row = 0;
         ++c.ready;
     }
+}
+
+bool HomeEntrance::baked() const
+{
+    return _cache && _cache->ready == std::size(_samples);
 }
 
 bool HomeEntrance::advance(uint32_t ms)

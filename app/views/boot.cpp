@@ -15,9 +15,9 @@ constexpr int _tab_y    = TAB5_BOARD_TAB5X ? 321 : 309;
 constexpr int _suffix_x = TAB5_BOARD_TAB5X ? 667 : 692;
 constexpr int _suffix_y = TAB5_BOARD_TAB5X ? 321 : 308;
 
-constexpr uint32_t _logo_start = 550;
-constexpr uint32_t _logo_end   = _logo_start + HomeEntrance::duration;
-constexpr uint32_t _enter_at   = 3010;
+constexpr uint32_t _logo_start     = 550;
+constexpr uint32_t _logo_end       = _logo_start + HomeEntrance::duration;
+constexpr uint32_t _earliest_entry = _logo_end + 600;
 
 uint8_t opacity(uint32_t ms, uint32_t start, uint32_t duration)
 {
@@ -81,7 +81,14 @@ BootView::Step BootView::update(uint32_t now)
     if (!_prepared && (_transition == BakedWindow || (_transition == Window && elapsed >= _enter_at - 80))) {
         _prepared = step.prepare = step.redraw = true;
     }
-    _entrance.prepareNext();
+    if (_transition == BakedWindow && elapsed < _enter_at) {
+        // Start on a fresh tick so the last strip cannot consume the first animation frame.
+        if (_entrance.baked()) {
+            _enter_at = std::max(elapsed, _earliest_entry);
+        } else {
+            _entrance.prepareNext(elapsed < _logo_end ? 24 : 96);
+        }
+    }
     if (elapsed > _enter_at) step.redraw |= _entrance.advance(elapsed - _enter_at);
     return step;
 }

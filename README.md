@@ -235,8 +235,14 @@ if they do not match, the build stops and names the menuconfig settings to chang
 
 Build separate firmware for the two revision families. ESP-IDF selects the
 MIPI DSI PHY reference clock from this revision configuration automatically.
-The configuration is saved in the project's `sdkconfig`. The defaults use Size
-(`-Os`) optimization.
+The configuration is saved in the project's `sdkconfig`. The defaults use
+`-Os` with `-O3` for the entrance and card compositor. The demo skips the
+boot-time PSRAM memory test. Enable `CONFIG_SPIRAM_MEMTEST` for board
+diagnostics. Existing configurations keep their previous setting.
+
+The firmware remembers brightness and volume in NVS. With no saved settings,
+brightness starts at 100, the startup sound plays at 80 and home volume is 60.
+Once set, the saved volume also applies to the startup sound, including mute.
 
 The [shared theme](app/graphics/theme.h) provides dark surfaces and Montserrat 22.
 Images and bitmap fonts are compiled into the application. The display
@@ -250,7 +256,9 @@ screen entrance. The browser renders the perspective transform live. With
 reduced motion enabled, the browser fades the wordmark in place and cuts to
 the home screen. The boards prepare RGB565 frames in PSRAM during startup,
 reduce resolution during fast motion and release the frames when the live
-home screen takes over.
+home screen takes over. Once the wordmark has settled and the frames are
+ready, the firmware can start the entrance early. The original timing remains
+the fallback for a slow or incomplete bake.
 
 Cards open with a static preview and close with a skeleton that follows the
 card's outline. Taps can interrupt either direction. The launcher stays

@@ -13,12 +13,13 @@ extern "C" {
 #include <esp_timer.h>
 #include <esp_chip_info.h>
 #include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
 #include <freertos/task.h>
 #include <bsp/m5stack_tab5.h>
 #include <input/device.h>
 
 static constexpr char _tag[] = "hal";
-namespace settings = tab5::settings;
+namespace settings           = tab5::settings;
 
 void HalEsp32::init()
 {
@@ -35,12 +36,6 @@ void HalEsp32::init()
         ESP_LOGW(_tag, "board variant does not match the chip revision");
     }
 
-    _nvs_ready = settings::init();
-    if (_nvs_ready) {
-        _current_lcd_brightness = settings::read(settings::brightness, 20).value_or(100);
-        initSpeakerVolume();
-    }
-
     ESP_LOGI(_tag, "camera init");
     bsp_cam_osc_init();
 
@@ -54,13 +49,32 @@ void HalEsp32::init()
     setChargeQcEnable(true);
     delay(50);
     setChargeEnable(true);
-    // setChargeEnable(false);
 
-    ESP_LOGI(_tag, "i2c scan");
-    bsp_i2c_scan();
+    // The two 100 ms reset phases also cover the codec power-up delay. Finish
+    // panel detection on the shared I2C bus before starting the DSI commands.
+    bsp_reset_tp();
+    bsp_display_get_panel_ic();
+
+    StaticSemaphore_t ready;
+    struct DisplayInit {
+        bsp_lcd_handles_t* lcd;
+        SemaphoreHandle_t done;
+    } display{&_lcd, xSemaphoreCreateBinaryStatic(&ready)};
+    auto start_display = [](void* arg) {
+        auto& job = *static_cast<DisplayInit*>(arg);
+        ESP_ERROR_CHECK(bsp_display_new_with_handles(nullptr, job.lcd));
+        xSemaphoreGive(job.done);
+        vTaskDelete(nullptr);
+    };
+    const bool parallel = xTaskCreatePinnedToCore(start_display, "lcd_init", 8192, &display, 2, nullptr, 0) == pdPASS;
+
+    _nvs_ready = settings::init();
+    if (_nvs_ready) {
+        _current_lcd_brightness = settings::read(settings::brightness, 20).value_or(100);
+        initSpeakerVolume();
+    }
 
     ESP_LOGI(_tag, "codec init");
-    delay(200);
     bsp_codec_init();
 
     ESP_LOGI(_tag, "imu init");
@@ -79,13 +93,16 @@ void HalEsp32::init()
     clearRtcIrq();
     update_system_time();
 
-    ESP_LOGI(_tag, "display init");
-    bsp_reset_tp();
-    ESP_ERROR_CHECK(bsp_display_new_with_handles(nullptr, &_lcd));
-    ESP_ERROR_CHECK(tab5::input().open());
-
     ESP_LOGI(_tag, "usb host init");
     bsp_usb_host_start(BSP_USB_HOST_POWER_MODE_USB_DEV, true);
+
+    if (parallel) {
+        xSemaphoreTake(display.done, portMAX_DELAY);
+    } else {
+        ESP_ERROR_CHECK(bsp_display_new_with_handles(nullptr, &_lcd));
+    }
+    vSemaphoreDelete(display.done);
+    ESP_ERROR_CHECK(tab5::input().open());
 
     ESP_LOGI(_tag, "hid init");
     hid_init();
@@ -132,15 +149,9 @@ static const gpio_num_t _driver_gpios[] = {
 
 void HalEsp32::set_gpio_output_capability()
 {
-    // gpio_set_drive_capability((gpio_num_t)48, GPIO_DRIVE_CAP_0);
-    for (int i = 0; i < sizeof(_driver_gpios) / sizeof(_driver_gpios[0]); i++) {
-        gpio_num_t gpio = _driver_gpios[i];
-        esp_err_t ret   = gpio_set_drive_capability(gpio, GPIO_DRIVE_CAP_0);
-        if (ret == ESP_OK) {
-            printf("GPIO %d drive capability set to GPIO_DRIVE_CAP_0\n", gpio);
-        } else {
-            printf("Failed to set GPIO %d drive capability: %s\n", gpio, esp_err_to_name(ret));
-        }
+    for (auto gpio : _driver_gpios) {
+        const auto ret = gpio_set_drive_capability(gpio, GPIO_DRIVE_CAP_0);
+        if (ret != ESP_OK) ESP_LOGW(_tag, "GPIO %d drive capability: %s", gpio, esp_err_to_name(ret));
     }
 }
 

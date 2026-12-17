@@ -28,7 +28,8 @@ public:
     };
     static constexpr uint32_t logoDuration = 105;
     void prepareLogo(mcui::render::Canvas& canvas, mcui::render::Rect bounds, const Snapshot::Paint& paint);
-    void prepareNext();
+    void prepareNext(int rows = 24);
+    bool baked() const;
     bool advance(uint32_t elapsed);
     bool draw(mcui::render::Canvas& canvas, const Snapshot::Paint& paint);
     void release();

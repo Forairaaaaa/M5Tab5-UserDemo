@@ -139,7 +139,7 @@ static int exercise(bool preview, const char* output, tab5::BootView::Transition
     } replay(display);
     tab5::App app(board, replay, *renderer, transition);
     std::vector<uint16_t> landing;
-    constexpr uint32_t enter = 3010;
+    const uint32_t enter = transition == tab5::BootView::BakedWindow ? 1600 : 3010;
     std::vector<uint16_t> settled;
     for (uint32_t ms = 0; ms < 6000; ms += 10) {
         board.now = 0xffffff00u + ms;
@@ -183,7 +183,7 @@ static int exercise(bool preview, const char* output, tab5::BootView::Transition
         if (ms == 1000) {
             settled.assign(surface.pixels, surface.pixels + tab5::screen.Area());
         }
-        if (ms == 1800) {
+        if (ms == 1400) {
             if (!colored(697, 300, 85, 115) || colored(790, 300, 490, 115)) return 33;
             if (!std::equal(settled.begin(), settled.end(), surface.pixels)) return 34;
             if (output) {

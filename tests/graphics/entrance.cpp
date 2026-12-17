@@ -18,8 +18,9 @@ int main()
     };
 
     HomeEntrance entrance(true);
-    if (!entrance.draw(canvas, home)) return 1;
+    if (!entrance.draw(canvas, home) || entrance.baked()) return 1;
     for (int i = 0; i < 300; ++i) entrance.prepareNext();
+    if (!entrance.baked()) return 20;
     int frames = 0, previousWidth = 0;
     for (uint32_t ms = 0; ms < HomeEntrance::duration; ++ms) {
         if (!entrance.advance(ms)) continue;
@@ -45,14 +46,14 @@ int main()
     }
     if (captures != 1 || frames <= 12 || previousWidth != screen.width) return 8;
     entrance.release();
-    if (entrance.advance(440)) return 9;
+    if (entrance.baked() || entrance.advance(440)) return 9;
 
     // A stalled boot can leave a partly painted strip. Only the original is eligible.
     HomeEntrance partial(true);
     list.Clear();
     if (!partial.draw(canvas, home)) return 10;
     partial.prepareNext();
-    if (partial.advance(200) || !partial.advance(430) || !partial.draw(canvas, home)) return 11;
+    if (partial.baked() || partial.advance(200) || !partial.advance(430) || !partial.draw(canvas, home)) return 11;
     if (list.Count() != 1 || list.Data()[0].payload.blit_surface.src.width != screen.width) return 12;
 
     // The small wordmark and the live home should reach the same fraction of
