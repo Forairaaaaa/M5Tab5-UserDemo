@@ -290,7 +290,7 @@ bool HomePresenter::draw(mcui::render::Canvas& canvas) const
                           popup.state() == Popup::Closing,
                           popup.destination(),
                           secondary};
-#ifdef TAB5_WEB_CARD_WARP
+#ifdef TAB5_CARD_WARP
     focus.warp = popup.warp();
 #endif
     const bool home = _frozen ? _backdrop.draw(canvas, _depth.value / 1000.f, focus,

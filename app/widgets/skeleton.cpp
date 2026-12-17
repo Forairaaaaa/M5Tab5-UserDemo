@@ -94,7 +94,7 @@ bool Popup::drawSkeleton(Canvas& canvas, uint32_t id, Rect box, bool secondary, 
             break;
         }
         case Skeleton::Preview:
-#ifdef TAB5_WEB_CARD_WARP
+#ifdef TAB5_CARD_WARP
             // The preview opens on a dark viewfinder. Keep its well when the caption drops away.
             if (CardWarp::enabled) {
                 const int16_t inset = std::max(1, box.height / 24);

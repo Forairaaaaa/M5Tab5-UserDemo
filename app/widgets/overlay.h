@@ -7,8 +7,8 @@
 #include <mooncake_ui/render/canvas.h>
 #include <array>
 #include <string>
-#ifdef TAB5_WEB_CARD_WARP
-#include <web/card_warp.h>
+#ifdef TAB5_CARD_WARP
+#include <graphics/card_warp.h>
 #endif
 
 namespace tab5 {
@@ -64,7 +64,7 @@ public:
     mcui::render::Rect bounds(mcui::render::Rect target = {}) const;
     mcui::render::Point offset(mcui::render::Rect target = {}) const;
     mcui::render::Point pressOffset(const hal::Input& event) const;
-#ifdef TAB5_WEB_CARD_WARP
+#ifdef TAB5_CARD_WARP
     CardWarp warp() const;
 #endif
     bool draw(mcui::render::Canvas& canvas, uint32_t id, const Snapshot::Paint& content = {},
@@ -97,7 +97,7 @@ private:
 
     bool drawSkeleton(mcui::render::Canvas& canvas, uint32_t id, mcui::render::Rect box, bool secondary,
                       int alpha) const;
-#ifdef TAB5_WEB_CARD_WARP
+#ifdef TAB5_CARD_WARP
     bool drawWarped(mcui::render::Canvas& canvas, uint32_t id, const Snapshot::Paint& content, CardWarp shape) const;
     mutable CardWarp::Layer _layer;
 #endif

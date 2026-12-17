@@ -102,7 +102,7 @@ Point Popup::offset(Rect target) const
 
 Point Popup::pressOffset(const hal::Input& event) const
 {
-#ifdef TAB5_WEB_CARD_WARP
+#ifdef TAB5_CARD_WARP
     if (const auto shape = warp()) {
         const auto point = shape.contentPoint(event.x, event.y, _style.target);
         return {int16_t(event.x - point.x), int16_t(event.y - point.y)};
@@ -120,7 +120,7 @@ Popup::Target Popup::target(const hal::Input& event, Hit hit) const
     if (_state == Opening && hit == Hit::Trigger) {
         return Background;
     }
-#ifdef TAB5_WEB_CARD_WARP
+#ifdef TAB5_CARD_WARP
     if (const auto shape = warp()) {
         if (!shape.contains(event.x, event.y)) return Background;
         return openingSkeleton() ? Consume : None;
@@ -176,7 +176,7 @@ bool Popup::draw(Canvas& canvas, uint32_t id, const Snapshot::Paint& content, Re
         if (content) _previews[secondary.Empty() ? 0 : 1].freeze(canvas, target, _style.fill, content);
         return true;
     }
-#ifdef TAB5_WEB_CARD_WARP
+#ifdef TAB5_CARD_WARP
     if (const auto shape = warp()) return drawWarped(canvas, id, content, shape);
     if (!_layer.source.empty()) _layer = {};
 #endif

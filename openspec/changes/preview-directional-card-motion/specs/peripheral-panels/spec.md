@@ -1,8 +1,8 @@
 ## ADDED Requirements
 
-### Requirement: Tab5X Web 卡片方向预览
+### Requirement: Tab5X 卡片方向形变
 
-Tab5X Web SHALL 在 RTC、SD Card 和 Camera 的快速展开阶段，根据入口与落点的相对位置让远侧先展开，逐渐恢复原始轮廓。
+Tab5X Web 和 Tab5X 固件 SHALL 在 RTC、SD Card 和 Camera 的快速展开阶段，根据入口与落点的相对位置让远侧先展开，逐渐恢复原始轮廓。
 
 #### Scenario: 不同方向的开卡
 
@@ -21,3 +21,9 @@ Tab5X Web SHALL 在 RTC、SD Card 和 Camera 的快速展开阶段，根据入�
 - **WHEN** 展开中重复点击、点击外部或在收起时重新打开
 - **THEN** 卡片从当前形状连续反向，收起仍使用骨架
 - **AND** 浏览器偏好减少动态效果时保留原有展开，跳过新增形变
+
+#### Scenario: Tab5X 实机
+
+- **WHEN** 在实机上打开、关闭或打断这三张卡片
+- **THEN** 形变与 Web 使用相同的几何和命中规则，沿用实机的高斯阴影和局部模糊，停稳后恢复原有卡片
+- **AND** 实时相机画面保持原来的同步显示路径，旧 Tab5 保持原有开合

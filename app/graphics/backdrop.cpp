@@ -20,7 +20,7 @@ constexpr int _radius         = int(4 * _blur_sigma) + 1;
 
 Rect footprint(const Focus& focus, int x, int y)
 {
-#ifdef TAB5_WEB_CARD_WARP
+#ifdef TAB5_CARD_WARP
     if (focus.warp) return focus.warp.slice(focus.warp.horizontal ? x : y);
 #endif
     return focus.primary;
@@ -178,7 +178,7 @@ struct Backdrop::Cache {
         return composite(sample(source, x, y, kernels[index]), 1 - _shadow_alpha * amount, x, y);
     }
 
-#ifdef TAB5_WEB_CARD_WARP
+#ifdef TAB5_CARD_WARP
     // Walk one row (or column) of the curved silhouette at a time. The
     // Gaussian and its falloff are identical to those of a regular card.
     void warpedShadow(const uint16_t* source, const Focus& focus, float strength)
@@ -237,7 +237,7 @@ struct Backdrop::Cache {
         const float now      = std::min(depth, focus.progress);
         const float previous = outgoing.primary.Empty() ? 0.f : depth - now;
         int opaqueRadius     = focus.radius;
-#ifdef TAB5_WEB_CARD_WARP
+#ifdef TAB5_CARD_WARP
         if (focus.warp && previous <= 0) {
             warpedShadow(source, focus, now);
             return true;

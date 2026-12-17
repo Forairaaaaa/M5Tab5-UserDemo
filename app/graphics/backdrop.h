@@ -1,8 +1,8 @@
 #pragma once
 
 #include "snapshot.h"
-#ifdef TAB5_WEB_CARD_WARP
-#include <web/card_warp.h>
+#ifdef TAB5_CARD_WARP
+#include <graphics/card_warp.h>
 #endif
 
 namespace tab5 {
@@ -19,7 +19,7 @@ public:
         float velocity = 0;  // Card travel per second.
         bool closing   = false;
         mcui::render::Rect destination{}, secondaryDestination{};
-#ifdef TAB5_WEB_CARD_WARP
+#ifdef TAB5_CARD_WARP
         CardWarp warp{};
 #endif
     };

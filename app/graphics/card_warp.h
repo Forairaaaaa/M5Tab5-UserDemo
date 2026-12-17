@@ -13,7 +13,7 @@ struct CardWarp {
         float start, size;
     };
 
-    static inline bool enabled = false;
+    static inline bool enabled = true;
     bool horizontal            = false;
     bool reverse               = false;
     Span axis{}, nearEdge{}, farEdge{};
