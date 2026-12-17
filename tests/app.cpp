@@ -128,7 +128,7 @@ static int exercise(bool preview, const char* output, tab5::BootView::Transition
     tab5::App app(board, replay, *renderer, transition);
     std::vector<uint16_t> landing;
     constexpr uint32_t enter = 3010;
-    std::vector<uint16_t> half;
+    std::vector<uint16_t> settled;
     for (uint32_t ms = 0; ms < 6000; ms += 10) {
         board.now = 0xffffff00u + ms;
         if (ms == 120 || ms == 700 || ms == 1200 || ms == enter - 50 || ms == enter + 270) {
@@ -151,31 +151,28 @@ static int exercise(bool preview, const char* output, tab5::BootView::Transition
             return false;
         };
         if (ms == 200 && colored(0, 0, 1280, 720)) return 27;
-        if (ms == 600) {
-            if (!colored(500, 300, 160, 115) || colored(697, 300, 85, 115) || !colored(1160, 650, 120, 70)) return 28;
-            if (colored(490, 420, 300, 300) || colored(790, 300, 490, 115)) return 29;
-            half.assign(surface.pixels, surface.pixels + tab5::screen.Area());
-        }
-        if (ms == 850) {
-            // Combine the two fade midpoints for comparison with the settled wordmark.
-            constexpr int left = TAB5_BOARD_TAB5X ? 667 : 692;
-            if (!colored(697, 300, 85, 115) || colored(790, 300, 490, 115)) return 31;
+        if (ms == 550 && colored(430, 290, 410, 130)) return 28;
+        if (ms == 600 && !colored(1160, 650, 120, 70)) return 29;
+        // Track the blue 5 / 5X as part of the same plane as TAB. It must
+        // already be present in the small pose and never enter from the right.
+        if (ms == 610 || ms == 700 || ms == 850) {
+            int blue = -1;
             for (int y = 300; y < 415; ++y) {
-                const int offset = y * surface.stride_px + left;
-                std::copy_n(surface.pixels + offset, tab5::screen.width - left, half.begin() + offset);
+                for (int x = 430; x < 1280; ++x) {
+                    const auto pixel = surface.pixels[y * surface.stride_px + x];
+                    if ((pixel & 31) - (pixel >> 11) > 4) blue = std::max(blue, x);
+                }
             }
+            if (ms == 610 && (blue < 510 || blue > 560)) return 30;
+            if (ms == 700 && (blue < 640 || blue > 700 || colored(430, 300, 65, 115))) return 31;
+            if (ms == 850 && (blue < 730 || blue > 775)) return 32;
+        }
+        if (ms == 1000) {
+            settled.assign(surface.pixels, surface.pixels + tab5::screen.Area());
         }
         if (ms == 1800) {
             if (!colored(697, 300, 85, 115) || colored(790, 300, 490, 115)) return 33;
-            // A stationary fade blends each final pixel with white at the same location.
-            for (size_t i = 0; i < half.size(); ++i) {
-                const auto full = surface.pixels[i];
-                for (int shift : {0, 5, 11}) {
-                    const int mask     = shift == 5 ? 63 : 31;
-                    const int expected = (mask + ((full >> shift) & mask)) / 2;
-                    if (std::abs(((half[i] >> shift) & mask) - expected) > 1) return 30;
-                }
-            }
+            if (!std::equal(settled.begin(), settled.end(), surface.pixels)) return 34;
             if (output) {
                 auto* file = std::fopen(output, "wb");
                 if (!file) return 7;

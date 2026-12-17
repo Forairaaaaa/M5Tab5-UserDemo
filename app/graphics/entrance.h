@@ -4,6 +4,16 @@
 
 namespace tab5 {
 
+// A single rotating plane for the complete model name.
+class LogoTurn {
+public:
+    bool draw(mcui::render::Canvas& canvas, mcui::render::Rect bounds, uint32_t ms, const Snapshot::Paint& paint);
+
+private:
+    Snapshot _source;
+    std::unique_ptr<uint16_t[]> _pixels;
+};
+
 // Render one frozen home view throughout the entrance, including its last frame.
 class HomeEntrance {
 public:

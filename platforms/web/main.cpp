@@ -108,7 +108,9 @@ int main()
 {
     hal::Inject(std::make_unique<WebHal>());
     static tab5::Renderer renderer(display, display.surface());
-    static tab5::App app(*GetHAL(), display, renderer, tab5::BootView::Window);
+    const bool reduced = EM_ASM_INT({ return window.matchMedia('(prefers-reduced-motion: reduce)').matches; });
+    static tab5::App app(*GetHAL(), display, renderer,
+                         reduced ? tab5::BootView::ReducedMotion : tab5::BootView::Window);
     EM_ASM(
         { Module['bindPointer'](Module['_web_input'], $0, $1, $2, $3); }, Input::Down, Input::Move, Input::Up,
         Input::Cancel);

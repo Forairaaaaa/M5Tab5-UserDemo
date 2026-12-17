@@ -47,12 +47,12 @@ inline uint16_t mix(uint16_t a, uint16_t b, uint32_t weight)
     return pack(interpolate(spread(a), spread(b), weight));
 }
 
-// Prefilter the fine traces and small labels before shrinking the home artwork.
+// Prefilter fine traces and glyphs. Odd-sized artwork ends in white padding.
 void downsample(const uint16_t* src, int w, int h, uint16_t* out)
 {
-    for (int y = 0; y < h; y += 2) {
+    for (int y = 0; y + 1 < h; y += 2) {
         const auto* row = src + y * w;
-        for (int x = 0; x < w; x += 2) {
+        for (int x = 0; x + 1 < w; x += 2) {
             *out++ = mix(mix(row[x], row[x + 1], 16), mix(row[x + w], row[x + w + 1], 16), 16);
         }
     }
@@ -94,43 +94,63 @@ struct Frame : Image {
     Image logo;
 };
 
-struct Projection {
+// Both entrances use the same plane, in coordinates local to the artwork.
+struct Plane {
     struct Column {
         int u, v, step;
         int top, bottom, coverage;  // In 1/32 pixel units for antialiasing.
     };
-    std::array<Column, _width> columns;
-    int mip;
+    float left, right, near, far, cy;
 
-    Rect setup(uint32_t ms, float scale = 1.f)
+    Plane(uint32_t ms, int w, int h)
     {
         const auto& a = _poses[ms / 30];
         const auto& b = _poses[ms / 30 + 1];
         const float t = (ms % 30) / 30.f;
+        left          = std::lerp(a.left, b.left, t) * w;
+        right         = std::lerp(a.right, b.right, t) * w;
+        near          = std::lerp(a.nearHeight, b.nearHeight, t) * h;
+        far           = std::lerp(a.farHeight, b.farHeight, t) * h;
+        cy            = h * .5f + (h - near) * .04f;
+    }
+
+    int mipLevel(int sourceWidth) const
+    {
+        return std::clamp(int(32 * std::log2(.80f * sourceWidth / (right - left))), 0, 64);
+    }
+
+    Column column(int x, int srcWidth, int srcHeight) const
+    {
+        // Vertical sides give a single reciprocal depth and vertical step per column.
+        const float s      = std::clamp((x + .5f - left) / (right - left), 0.f, 1.f);
+        const float height = std::lerp(near, far, s);
+        const float top    = cy - height * .5f;
+        const float step   = srcHeight * 65536.f / height;
+        return {int(s * far / height * srcWidth * 32 + .5f),
+                int((.5f - top) * step),
+                int(step + .5f),
+                int(top * 32 + .5f),
+                int((top + height) * 32 + .5f),
+                int(std::min({1.f, x + 1 - left, right - x}) * 32 + .5f)};
+    }
+};
+
+struct Projection {
+    std::array<Plane::Column, _width> columns;
+    int mip;
+
+    Rect setup(uint32_t ms, float scale = 1.f)
+    {
         const int w = int(_width / scale), h = int(_height / scale);
-        const float left  = std::lerp(a.left, b.left, t) * w;
-        const float right = std::lerp(a.right, b.right, t) * w;
-        const float near  = std::lerp(a.nearHeight, b.nearHeight, t) * h;
-        const float far   = std::lerp(a.farHeight, b.farHeight, t) * h;
-        const float cy    = h * .5f + (h - near) * .04f;
+        const Plane plane(ms, w, h);
         // Blend neighbouring levels so there is no resolution step as the window opens.
-        mip          = std::clamp(int(32 * std::log2(.80f * _width / (right - left))), 0, 64);
-        const int x0 = scale > 1 ? 0 : std::max(0, int(left));
-        const int x1 = scale > 1 ? w : std::min(w, int(std::ceil(right)));
-        const int y0 = scale > 1 ? 0 : std::max(0, int(cy - near * .5f));
-        const int y1 = scale > 1 ? h : std::min(h, int(std::ceil(cy + near * .5f)));
+        mip          = plane.mipLevel(_width);
+        const int x0 = scale > 1 ? 0 : std::max(0, int(plane.left));
+        const int x1 = scale > 1 ? w : std::min(w, int(std::ceil(plane.right)));
+        const int y0 = scale > 1 ? 0 : std::max(0, int(plane.cy - plane.near * .5f));
+        const int y1 = scale > 1 ? h : std::min(h, int(std::ceil(plane.cy + plane.near * .5f)));
         for (int x = x0; x < x1; ++x) {
-            // Vertical sides give a single reciprocal depth and vertical step per column.
-            const float s      = std::clamp((x + .5f - left) / (right - left), 0.f, 1.f);
-            const float height = std::lerp(near, far, s);
-            const float top    = cy - height * .5f;
-            const float step   = _height * 65536.f / height;
-            columns[x]         = {int(s * far / height * _width * 32 + .5f),
-                                  int((.5f - top) * step),
-                                  int(step + .5f),
-                                  int(top * 32 + .5f),
-                                  int((top + height) * 32 + .5f),
-                                  int(std::min({1.f, x + 1 - left, right - x}) * 32 + .5f)};
+            columns[x] = plane.column(x, _width, _height);
         }
         return {int16_t(x0), int16_t(y0), int16_t(x1 - x0), int16_t(y1 - y0)};
     }
@@ -161,6 +181,43 @@ struct Projection {
     }
 };
 }  // namespace
+
+bool LogoTurn::draw(Canvas& canvas, Rect bounds, uint32_t ms, const Snapshot::Paint& paint)
+{
+    if (ms >= _land) return paint(canvas, bounds);
+    const auto* src = _source.freeze(canvas, bounds, 0xffffff, paint);
+    const int w = bounds.width, h = bounds.height;
+    if (!_pixels && src) {
+        _pixels.reset(new (std::nothrow) uint16_t[bounds.Area() + (w / 2) * (h / 2)]);
+        if (_pixels) downsample(src, w, h, _pixels.get() + bounds.Area());
+    }
+    if (!_pixels) return paint(canvas, bounds);
+
+    const Plane plane(ms, w, h);
+    const auto* half = _pixels.get() + bounds.Area();
+    const int mip    = std::min(32, plane.mipLevel(w));
+    const int left   = int(std::floor(plane.left));
+    const int width  = int(std::ceil(plane.right)) - left;
+    const int top    = int(plane.cy - plane.near * .5f);
+    const int height = int(std::ceil(plane.cy + plane.near * .5f)) - top;
+    // Keep the whole wordmark in view even when its leading edge starts
+    // outside the final bounds. The source already has a white margin.
+    for (int x = 0; x < width; ++x) {
+        const auto c = plane.column(left + x, w, h);
+        for (int y = 0; y < height; ++y) {
+            const int v = c.v + (top + y) * c.step;
+            auto pixel  = sample<0>(src, c.u, v, w, h);
+            if (mip) pixel = mix(pixel, sample<1>(half, c.u, v, w / 2, h / 2), mip);
+            _pixels[y * width + x] = pixel;
+        }
+    }
+    const auto view = SurfaceView::FromRgb565(_pixels.get(), width, height, width);
+    const Point origin{int16_t(bounds.x + left), int16_t(bounds.y + top)};
+    if (!canvas.BlitSurface(100, view, origin, ms)) return false;
+    if (ms >= HomeEntrance::logoDuration) return true;
+    const Rect box{origin.x, origin.y, view.width, view.height};
+    return canvas.FillRect(101, box, Color::FromHex(0xffffff, HomeEntrance::Logo(ms).alpha));
+}
 
 struct HomeEntrance::Cache {
     Snapshot home;

@@ -4,6 +4,7 @@
 #include <graphics/theme.h>
 #include <views/home/presenter.h>
 #include <assets/images.h>
+#include <algorithm>
 #include <cmath>
 
 namespace tab5 {
@@ -14,11 +15,9 @@ constexpr int _tab_y    = TAB5_BOARD_TAB5X ? 321 : 309;
 constexpr int _suffix_x = TAB5_BOARD_TAB5X ? 667 : 692;
 constexpr int _suffix_y = TAB5_BOARD_TAB5X ? 321 : 308;
 
-constexpr uint32_t _tab_start       = 200;
-constexpr uint32_t _tab_duration    = 800;
-constexpr uint32_t _suffix_start    = _tab_start + _tab_duration / 2;
-constexpr uint32_t _suffix_duration = 500;
-constexpr uint32_t _enter_at        = 3010;
+constexpr uint32_t _sound_at   = 1000;
+constexpr uint32_t _logo_start = _sound_at - HomeEntrance::duration;
+constexpr uint32_t _enter_at   = 3010;
 
 uint8_t opacity(uint32_t ms, uint32_t start, uint32_t duration)
 {
@@ -26,15 +25,6 @@ uint8_t opacity(uint32_t ms, uint32_t start, uint32_t duration)
     if (ms >= start + duration) return 255;
     const float t = float(ms - start) / duration;
     return std::lround(255 * t * t * (3.f - 2.f * t));
-}
-
-bool draw_part(render::Canvas& canvas, uint32_t id, const render::SurfaceView& image, int16_t x, int16_t y,
-               uint8_t alpha)
-{
-    if (!alpha) return true;
-    if (!canvas.BlitSurface(id, image, {x, y})) return false;
-    return alpha == 255 ||
-           canvas.FillRect(id + 1, {x, y, image.width, image.height}, render::Color::FromHex(0xffffff, 255 - alpha));
 }
 
 render::Rect logo_bounds()
@@ -71,7 +61,8 @@ BootView::Step BootView::update(uint32_t now)
     }
     const auto elapsed = now - _started;
     Step step;
-    if (!_sound_played && elapsed >= _tab_start + _tab_duration) {
+    if (!_sound_played && elapsed >= _sound_at) {
+        _turn         = {};
         _sound_played = step.playSound = true;
     }
     if (elapsed >= _enter_at + HomeEntrance::duration) {
@@ -80,11 +71,11 @@ BootView::Step BootView::update(uint32_t now)
         return step;
     }
 
-    const auto tab    = opacity(elapsed, _tab_start, _tab_duration);
-    const auto suffix = opacity(elapsed, _suffix_start, _suffix_duration);
-    step.redraw       = tab != _tab_opacity || suffix != _suffix_opacity;
-    _tab_opacity      = tab;
-    _suffix_opacity   = suffix;
+    const auto logo    = elapsed > _logo_start ? std::min(elapsed - _logo_start, HomeEntrance::duration) : 0;
+    const auto version = opacity(elapsed, 200, _sound_at - 200);
+    step.redraw        = logo != _logo_elapsed || version != _version_opacity;
+    _logo_elapsed      = logo;
+    _version_opacity   = version;
     // The first frame enabled the backlight. On device, use the entire logo
     // sequence to bake the entrance, including ticks without a redraw.
     if (!_prepared && (_transition == BakedWindow || (_transition == Window && elapsed >= _enter_at - 80))) {
@@ -106,14 +97,19 @@ bool BootView::draw(render::Canvas& canvas, const HomePresenter* preview)
 
     const auto elapsed = _entrance.elapsed();
     if (elapsed >= HomeEntrance::logoDuration) return true;
-    auto alpha = _tab_opacity;
+    auto alpha = _version_opacity;
     if (elapsed) {
         const HomeEntrance::Logo pose(elapsed);
         if (_transition == Window && !draw_retreat(canvas, pose)) return false;
         alpha = pose.alpha;
-    } else {
-        if (!draw_part(canvas, 100, assets::logo_tab, _tab_x, _tab_y, alpha) ||
-            !draw_part(canvas, 102, assets::logo_suffix, _suffix_x, _suffix_y, _suffix_opacity))
+    } else if (_logo_elapsed) {
+        const auto bounds = logo_bounds();
+        if (_transition == ReducedMotion) {
+            const auto fade = opacity(_logo_elapsed, 0, HomeEntrance::duration);
+            if (!draw_logo(canvas, bounds) ||
+                (fade < 255 && !canvas.FillRect(103, bounds, render::Color::FromHex(0xffffff, 255 - fade))))
+                return false;
+        } else if (!_turn.draw(canvas, bounds, _logo_elapsed, draw_logo))
             return false;
     }
     const auto gray = 255 - (255 - 0xcc) * alpha / 255;

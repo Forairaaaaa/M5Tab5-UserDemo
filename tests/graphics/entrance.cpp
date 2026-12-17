@@ -1,5 +1,6 @@
 #include <graphics/entrance.h>
 #include <graphics/renderer.h>
+#include <cmath>
 
 using namespace mcui::render;
 using tab5::HomeEntrance;
@@ -53,5 +54,28 @@ int main()
     partial.prepareNext();
     if (partial.advance(200) || !partial.advance(430) || !partial.draw(canvas, home)) return 11;
     if (list.Count() != 1 || list.Data()[0].payload.blit_surface.src.width != screen.width) return 12;
+
+    // The small wordmark and the live home should reach the same fraction of
+    // their final bounds at every pose after the left edge enters the screen.
+    HomeEntrance live(false);
+    tab5::LogoTurn turn;
+    constexpr Rect mark{504, 308, 248, 81};
+    list.Clear();
+    captures = 0;
+    if (!live.draw(canvas, home)) return 13;
+    for (uint32_t ms = 90; ms < 420; ms += 15) {
+        list.Clear();
+        if (!live.advance(ms) || !live.draw(canvas, home) || list.Count() != 1) return 14;
+        const auto page = list.Data()[0].bounds;
+        list.Clear();
+        if (!turn.draw(canvas, mark, ms, home) || !list.Count()) return 15;
+        const auto logo = list.Data()[0].bounds;
+        const float sx = float(mark.width) / screen.width, sy = float(mark.height) / screen.height;
+        if (std::abs(logo.x - mark.x - page.x * sx) > 1 || std::abs(logo.y - mark.y - page.y * sy) > 1 ||
+            std::abs(logo.Right() - mark.x - page.Right() * sx) > 1 ||
+            std::abs(logo.Bottom() - mark.y - page.Bottom() * sy) > 1)
+            return 16;
+    }
+    if (captures != 2) return 17;
     return 0;
 }

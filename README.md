@@ -8,10 +8,10 @@ The [desktop entry](platforms/desktop/main.cpp),
 [browser entry](platforms/web/main.cpp) and
 [device entry](platforms/tab5/main/app_main.cpp) prepare the hardware,
 input and renderer. All three drive [App](app/app.h) through the same
-[update loop](app/app.cpp). The TAB mark and version fade in first. Halfway
-through their fade, the 5 or 5X suffix starts fading in beside TAB. The
-whole wordmark stays in place. The startup sound plays once as TAB reaches
-full opacity.
+[update loop](app/app.cpp). The complete TAB5 or TAB5X wordmark opens in
+perspective using the same 450 ms motion as the home screen. The version
+fades in at its final position. The startup sound plays once as the wordmark
+settles.
 The first time the Wi-Fi card fully opens, the device starts its access
 point and HTTP server in the background. They stay active when the card closes.
 
@@ -245,10 +245,12 @@ internal SRAM (80 KiB total). If internal memory is tight, the display uses
 32-row strips in PSRAM. Both boards commit complete frames to the DSI back
 buffer and wait for scanout before reusing the old page.
 
-The browser and both boards use the final 450 ms of the logo hold for the
-home screen entrance. The browser renders the perspective transform live.
-The boards prepare cropped RGB565 frames in PSRAM during the logo animation
-and release them when the live home screen takes over.
+The browser and both boards use the last 450 ms of startup for the home
+screen entrance. The browser renders the perspective transform live. With
+reduced motion enabled, the browser fades the wordmark in place and cuts to
+the home screen. The boards prepare RGB565 frames in PSRAM during startup,
+reduce resolution during fast motion and release the frames when the live
+home screen takes over.
 
 Cards open with a static preview and close with a skeleton that follows the
 card's outline. Taps can interrupt either direction. The launcher stays

@@ -10,7 +10,7 @@ class HomePresenter;
 
 class BootView {
 public:
-    enum Transition { Cut, Window, BakedWindow };
+    enum Transition { Cut, Window, BakedWindow, ReducedMotion };
     explicit BootView(Transition transition = Cut) : _transition(transition), _entrance(transition == BakedWindow)
     {
     }
@@ -27,12 +27,13 @@ public:
 
 private:
     Transition _transition;
-    uint32_t _started       = 0;
-    uint8_t _tab_opacity    = 0;
-    uint8_t _suffix_opacity = 0;
-    bool _running           = false;
-    bool _prepared          = false;
-    bool _sound_played      = false;
+    uint32_t _started        = 0;
+    uint32_t _logo_elapsed   = 0;
+    uint8_t _version_opacity = 0;
+    bool _running            = false;
+    bool _prepared           = false;
+    bool _sound_played       = false;
+    LogoTurn _turn;
     HomeEntrance _entrance;
 };
 
