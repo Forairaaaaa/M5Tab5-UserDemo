@@ -1,5 +1,6 @@
 #pragma once
 
+#include <graphics/card_warp.h>
 #include <graphics/corners.h>
 #include <graphics/snapshot.h>
 #include <hal/input.h>
@@ -7,9 +8,6 @@
 #include <mooncake_ui/render/canvas.h>
 #include <array>
 #include <string>
-#ifdef TAB5_CARD_WARP
-#include <graphics/card_warp.h>
-#endif
 
 namespace tab5 {
 
@@ -71,14 +69,12 @@ public:
     mcui::render::Rect bounds(mcui::render::Rect target = {}) const;
     mcui::render::Point offset(mcui::render::Rect target = {}) const;
     mcui::render::Point pressOffset(const hal::Input& event) const;
-#ifdef TAB5_CARD_WARP
     CardWarp warp(bool secondary = false) const;
-#endif
-#ifdef TAB5_NATIVE_CARD_WARP
+#ifdef TAB5_DEVICE_DISPLAY
     static void prepareSkeletons();
 #endif
     bool draw(mcui::render::Canvas& canvas, uint32_t id, const Snapshot::Paint& content = {},
-              mcui::render::Rect secondary = {}) const;
+              bool secondary = false) const;
 
     // A drag started in flight can keep scrolling after the spring stops.
     void beginInteraction()
@@ -103,23 +99,22 @@ private:
     bool openingSkeleton() const
     {
         if (_state != Opening) return false;
-#ifdef TAB5_NATIVE_CARD_WARP
+#ifdef TAB5_DEVICE_DISPLAY
         // Reveal controls when the native warp hands off to the ordinary card.
-        if (CardWarp::enabled) return _motion.value / 1000.f < CardWarp::settle;
-#endif
+        return _motion.value / 1000.f < CardWarp::settle;
+#else
         return (_style.skeleton == Skeleton::Calendar || _style.skeleton == Skeleton::Pins) && opacity() < 255;
+#endif
     }
 
-#ifdef TAB5_NATIVE_CARD_WARP
+#ifdef TAB5_DEVICE_DISPLAY
     bool deferPreview(mcui::render::Canvas& canvas, const Snapshot::Paint& content, bool secondary) const;
 #endif
     bool drawSkeleton(mcui::render::Canvas& canvas, uint32_t id, mcui::render::Rect box, bool secondary,
                       int alpha) const;
-#ifdef TAB5_CARD_WARP
     bool drawWarped(mcui::render::Canvas& canvas, uint32_t id, const Snapshot::Paint& content, CardWarp shape,
                     bool secondary) const;
     mutable std::array<CardWarp::Layer, 2> _layers;
-#endif
     Target target(const hal::Input& event, Hit hit) const;
     Target _capture = None;
     mcui::render::Point _down{};

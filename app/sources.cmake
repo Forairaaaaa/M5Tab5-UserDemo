@@ -1,6 +1,7 @@
 set(TAB5_APP_SRCS
     app.cpp
     graphics/backdrop.cpp
+    graphics/card_warp.cpp
     graphics/entrance.cpp
     graphics/snapshot.cpp
     widgets/overlay.cpp

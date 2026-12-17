@@ -66,11 +66,15 @@ int main()
     if (passed != 2 || !advance(500) || popup.state() != Popup::Closed || display.pixels != empty) return 8;
     auto wifi     = normal;
     wifi.closeDot = true;
-    if (!popup.open(wifi, now) || !advance(40)) return 10;
-    const auto moving = popup.bounds();
-    send(Input::Down, moving.Right() - 30, moving.y + 26);
+    if (!popup.open(wifi, now) || !advance(120)) return 10;
+    // Press the displayed red close dot, which travels with the curved edge.
+    const auto dot = std::find_if(display.pixels.begin(), display.pixels.end(),
+                                  [](uint16_t pixel) { return (pixel >> 11) > 26 && (pixel & 31) < 15; });
+    if (dot == display.pixels.end()) return 31;
+    const auto index = dot - display.pixels.begin();
+    send(Input::Down, index % screen.width, index / screen.width);
     if (!advance(400) || popup.state() != Popup::Opening) return 11;
-    send(Input::Up, moving.Right() - 30, moving.y + 26);
+    send(Input::Up, index % screen.width, index / screen.width);
     if (popup.state() != Popup::Closing || !advance(500) || !popup.open(wifi, now) || !advance(1000)) return 23;
     const auto behind = display.pixels;
     for (int i = 0; i < 4; ++i) {

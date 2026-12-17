@@ -40,7 +40,6 @@ public:
     template <typename Draw>
     void draw(const render::DrawCmd& cmd, render::Rect clip, Draw paint) const
     {
-#ifdef TAB5_NATIVE_CARD_WARP
         // Cut the home and rounded fill at the edges of an overlapping
         // preview, even when the cover starts in the middle of this strip.
         if (cmd.bounds.Contains(screen) || cmd.type == render::CmdType::kRoundRect) {
@@ -59,7 +58,6 @@ public:
             }
             return;
         }
-#endif
         row(cmd, clip, paint);
     }
 

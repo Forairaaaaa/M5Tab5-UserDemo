@@ -30,7 +30,7 @@ CardWarp::Travel CardWarp::travel(Rect a, Rect b)
 CardWarp Popup::warp(bool secondary) const
 {
     const float p = _motion.value / 1000.f;
-    if (!CardWarp::enabled || p <= 0 || p >= 1) return {};
+    if (!CardWarp::enabled || p <= 0 || p >= CardWarp::settle) return {};
 
     const auto a = _style.source, b = secondary ? _style.secondary : _style.target;
     if (b.Empty()) return {};
@@ -56,10 +56,7 @@ CardWarp Popup::warp(bool secondary) const
         return {a.x + (b.x - a.x) * t, a.width + (b.width - a.width) * t};
     };
     CardWarp shape{horizontal, travel < 0, {start, end - start}, edge(near), edge(far)};
-#ifdef TAB5_NATIVE_CARD_WARP
-    // The native shadow anchors to the destination during the last few
-    // pixels of travel. The bend has already fallen below one pixel here.
-    if (p >= CardWarp::settle) return {};
+#ifdef TAB5_DEVICE_DISPLAY
     shape.output = &_layers[secondary];
 #endif
     return shape;

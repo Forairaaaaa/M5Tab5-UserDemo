@@ -127,7 +127,7 @@ static bool checkScanout(Replay& view, int x, int y)
     using namespace mcui::render;
     scanout_test::Panel panel;
     const auto strip = [&](int slot) {
-        constexpr int width = tab5::stripPixels / (2 * tab5::fastRows);
+        constexpr int width = tab5::fastWidth;
         return Surface::FromBytes(panel.staging[slot].data(), width, tab5::fastRows, width * 2, PixelFormat::kRgb565);
     };
     auto display = std::make_unique<tab5::Renderer>(panel, strip(0), strip(1));
@@ -189,9 +189,13 @@ int main(int, char** argv)
         const char* name;
     };
     constexpr Entry entries[] = {
-        {1062, 132, "rtc"},   {594, 660, "sd"},     {1238, 360, "camera"},   {1053, 245, "gpio"},  {331, 173, "wifi"},
-        {1202, 41, "off"},    {1202, 115, "touch"}, {1202, 188, "shake"},    {1202, 262, "alarm"}, {42, 540, "i2c"},
-        {1137, 365, "rs485"}, {486, 49, "mic"},     {330, 661, "headphone"}, {865, 639, "music"},
+        {1062, 132, "rtc"},      {594, 660, "sd"},
+        {1238, 360, "camera"},   {1053, 245, "gpio"},
+        {331, 173, "wifi"},      {1202, 41, "off"},
+        {1202, 115, "touch"},    {1202, 188, "shake"},
+        {1202, 262, "alarm"},    {TAB5_BOARD_TAB5X ? 42 : 135, TAB5_BOARD_TAB5X ? 540 : 589, "i2c"},
+        {1137, 365, "rs485"},    {486, 49, "mic"},
+        {330, 661, "headphone"}, {865, 639, "music"},
     };
     for (auto [x, y, name] : entries) {
         Board board;

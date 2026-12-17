@@ -158,7 +158,7 @@ async function exercise(browser, board, viewport) {
 
 // The spring still crosses its target after the card edges stop moving.
 // Sample outside the left edge to exclude the card content and simulated meters.
-async function checkShadows(browser, reference) {
+async function checkShadows(browser, url, reference) {
   // Reduced motion uses the original rectangular card on the same board.
   const reducedMotion = reference ? "no-preference" : "reduce";
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, reducedMotion });
@@ -172,7 +172,7 @@ async function checkShadows(browser, reference) {
       for (const callback of callbacks.splice(0)) callback(now);
     };
   });
-  await page.goto(base);
+  await page.goto(url);
   await page.waitForFunction(() => window.hasFrame(), null, { polling: 20 });
   const advance = steps => page.evaluate(deltas => deltas.forEach(window.advance), steps);
   await advance([0, 600, 600, 1400, 600, 600, 600]);
@@ -211,9 +211,12 @@ async function checkShadows(browser, reference) {
 (async () => {
   const browser = await chromium.launch();
   try {
-    const original = await checkShadows(browser);
-    await checkShadows(browser, original);
-    console.log("Tab5X original and directional shadows match");
+    for (const path of ["./", "tab5/"]) {
+      const url = new URL(path, base).href;
+      const original = await checkShadows(browser, url);
+      await checkShadows(browser, url, original);
+      console.log(url, "original and directional shadows match");
+    }
     await exercise(browser, "tab5x", { width: 1060, height: 510 });
     await exercise(browser, "tab5", { width: 430, height: 800 });
   } finally {

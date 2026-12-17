@@ -9,7 +9,7 @@ include(app/sources.cmake)
 include(app/assets/images.cmake)
 
 function(tab5_add_simulator target)
-    add_executable(${target} ${ARGN} platforms/common/simulated_hal.cpp ${APP_LAYER_SRCS})
+    add_executable(${target} ${ARGN} platforms/common/card_warp.cpp platforms/common/simulated_hal.cpp ${APP_LAYER_SRCS})
     tab5_embed_images(${target} "${TAB5_BOARD_TAB5X}")
     target_compile_features(${target} PRIVATE cxx_std_20)
     target_compile_definitions(${target} PRIVATE TAB5_BOARD_TAB5X=$<BOOL:${TAB5_BOARD_TAB5X}>)

@@ -102,48 +102,42 @@ Point Popup::offset(Rect target) const
 
 Point Popup::pressOffset(const hal::Input& event) const
 {
-#ifdef TAB5_CARD_WARP
     if (auto shape = warp()) {
         const bool second = !_style.secondary.Empty() && !shape.contains(event.x, event.y);
         if (second) shape = warp(true);
         const auto point = shape.contentPoint(event.x, event.y, second ? _style.secondary : _style.target);
         return {int16_t(event.x - point.x), int16_t(event.y - point.y)};
     }
-#endif
     if (!_style.secondary.Empty() && !contains(bounds(), event)) return offset(_style.secondary);
     return offset();
 }
 
 Popup::Target Popup::target(const hal::Input& event, Hit hit) const
 {
-    if (!active()) {
+    if (!active() || hit == Hit::ExtraContent) {
         return None;
     }
     // The expanding surface can still cover the tap that launched it.
     if (_state == Opening && hit == Hit::Trigger) {
         return Background;
     }
-#ifdef TAB5_CARD_WARP
     if (const auto shape = warp()) {
         if (_style.closeDot) {
             const auto p = shape.contentPoint(event.x, event.y, _style.target);
             if (std::abs(p.x - (_style.target.Right() - 30)) < 40 && std::abs(p.y - (_style.target.y + 26)) < 40)
                 return Dot;
         }
-        if (hit == Hit::ExtraContent) return None;
         if (!shape.contains(event.x, event.y)) {
             const auto second = warp(true);
             if (!second || !second.contains(event.x, event.y)) return Background;
         }
         return openingSkeleton() ? Consume : None;
     }
-#endif
     auto box = bounds();
     if (_style.closeDot && contains({int16_t(box.Right() - 70), int16_t(box.y - 14), 80, 80}, event)) {
         return Dot;
     }
-    if (!contains(box, event) && hit != Hit::ExtraContent &&
-        (_style.secondary.Empty() || !contains(bounds(_style.secondary), event)))
+    if (!contains(box, event) && (_style.secondary.Empty() || !contains(bounds(_style.secondary), event)))
         return Background;
     return openingSkeleton() ? Consume : None;
 }
@@ -175,48 +169,43 @@ uint8_t Popup::opacity() const
     return uint8_t(255 * std::clamp(_motion.value / 120.f, 0.f, 1.f));
 }
 
-bool Popup::draw(Canvas& canvas, uint32_t id, const Snapshot::Paint& content, Rect secondary) const
+bool Popup::draw(Canvas& canvas, uint32_t id, const Snapshot::Paint& content, bool secondary) const
 {
-    if (_state == Closed) {
-        return true;
-    }
+    if (_state == Closed) return true;
 
-    const auto target  = secondary.Empty() ? _style.target : secondary;
-    const auto box     = bounds(target);
+    const auto target  = secondary ? _style.secondary : _style.target;
+    auto& preview      = _previews[secondary];
     const auto opacity = this->opacity();
     // Bake on the near-invisible launch sample without submitting an empty
     // card. During the fade, avoid blending an entire RGB565 preview.
     if (opacity < 16 && openingSkeleton()) {
-#ifdef TAB5_NATIVE_CARD_WARP
-        if (content && CardWarp::enabled && deferPreview(canvas, content, !secondary.Empty())) return true;
+#ifdef TAB5_DEVICE_DISPLAY
+        if (content && deferPreview(canvas, content, secondary)) return true;
 #endif
-        if (content) _previews[secondary.Empty() ? 0 : 1].freeze(canvas, target, _style.fill, content);
+        if (content) preview.freeze(canvas, target, _style.fill, content);
         return true;
     }
-#ifdef TAB5_CARD_WARP
-    const bool second = !secondary.Empty();
-    auto& layer       = _layers[second];
-    const auto shape  = warp(second);
-#ifdef TAB5_NATIVE_CARD_WARP
-    if (shape && layer.pixels && drawWarped(canvas, id, content, shape, second)) return true;
+    auto& layer      = _layers[secondary];
+    const auto shape = warp(secondary);
+#ifdef TAB5_DEVICE_DISPLAY
+    if (shape && layer.pixels && drawWarped(canvas, id, content, shape, secondary)) return true;
 #else
-    if (shape) return drawWarped(canvas, id, content, shape, second);
+    if (shape) return drawWarped(canvas, id, content, shape, secondary);
     if (!layer.source.empty()) layer = {};
 #endif
-#endif
-    auto fill   = Color::FromHex(_style.fill);
-    auto border = Color::FromHex(_style.border);
+    const auto box = bounds(target);
+    auto fill      = Color::FromHex(_style.fill);
+    auto border    = Color::FromHex(_style.border);
     fill.a = border.a = opacity;
     if (!canvas.RoundRect(id, box, cardRadius, fill, 1, border)) {
         return false;
     }
 
     if (_state == Closing || openingSkeleton()) {
-        return !content || drawSkeleton(canvas, id, box, !secondary.Empty(), opacity);
+        return !content || drawSkeleton(canvas, id, box, secondary, opacity);
     }
 
     if (content) {
-        auto& preview = _previews[secondary.Empty() ? 0 : 1];
         if (_state == Open && !preview.ready()) {
             if (!content(canvas, target)) {
                 return false;

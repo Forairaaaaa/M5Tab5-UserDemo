@@ -145,7 +145,7 @@ private:
     bool draw(Canvas& canvas) const override
     {
         bool ok = _popup.draw(
-                      canvas, 205, [this](Canvas& body, Rect) { return draw_group(body, 1); }, _panel_bounds[1]) &&
+                      canvas, 205, [this](Canvas& body, Rect) { return draw_group(body, 1); }, true) &&
                   Panel::draw(canvas);
         // The scrollbars sit outside the rounded preview clip.
         if (_popup.state() == Popup::Open) {

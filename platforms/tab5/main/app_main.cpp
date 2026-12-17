@@ -9,9 +9,7 @@
 #include <hal/hal_esp32.h>
 #include <input/device.h>
 #include <app.h>
-#ifdef TAB5_NATIVE_CARD_WARP
 #include <frame_pool.h>
-#endif
 #include <esp_heap_caps.h>
 #include <esp_system.h>
 #include <freertos/FreeRTOS.h>
@@ -37,22 +35,18 @@ extern "C" void app_main(void)
     tab5::prepare_backdrop();
     tab5::App app(*hardware, tab5::input(), *renderer, tab5::BootView::BakedWindow);
     bool backlight_enabled = false;
-#ifdef TAB5_NATIVE_CARD_WARP
-    bool pool_ready = false;
-#endif
+    bool pool_ready        = false;
     while (app.update()) {
         if (!backlight_enabled && display.presented()) {
             hardware->setBacklightEnabled(true);
             backlight_enabled = true;
         }
-#ifdef TAB5_NATIVE_CARD_WARP
         // Let the entrance release its pre-rendered frames before reserving
         // the two shared DMA slots, ahead of the first home interaction.
         if (!pool_ready && app.runningHome()) {
             tab5::FramePool::prepare();
             pool_ready = true;
         }
-#endif
         vTaskDelay(1);
     }
     esp_restart();

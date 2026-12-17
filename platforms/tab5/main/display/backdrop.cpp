@@ -2,9 +2,7 @@
 #include "gaussian.h"
 #include "shadow.h"
 #include <assets/images.h>
-#ifdef TAB5_NATIVE_CARD_WARP
 #include <widgets/overlay.h>
-#endif
 #include <graphics/backdrop.h>
 #include <graphics/renderer.h>
 #include <algorithm>
@@ -89,9 +87,7 @@ struct Artwork {
 #endif
     }
 
-#ifdef TAB5_NATIVE_CARD_WARP
     std::atomic<bool> warming{false};
-#endif
     void prepare()
     {
         Gaussian::Planes data{};
@@ -111,23 +107,17 @@ struct Artwork {
         std::memcpy(data[0], artwork(), screen.Area() * 2);
         blur->invalidate(screen);
         CardShadow::prepare();
-#ifdef TAB5_NATIVE_CARD_WARP
         // Publish the compressed placeholders with the Gaussian planes.
         // Until ready, early taps use the regular unwarped skeleton.
         Popup::prepareSkeletons();
         // The Gaussian cache also supports lazy refresh. A first tap can
         // take ownership after the current strip rather than miss the warp.
         warming.store(true);
-#endif
         for (int y = 0; y < _height; y += 16) {
-#ifdef TAB5_NATIVE_CARD_WARP
             // Hand off on the next group of four Gaussian tiles. A full
             // 1280-pixel strip can otherwise stall a tap just after boot.
             for (int x = 0; x < _width && warming.load(); x += 128) blur->refresh({int16_t(x), int16_t(y), 128, 16});
             if (!warming.load()) break;
-#else
-            blur->refresh({0, int16_t(y), _width, 16});
-#endif
 #ifdef ESP_PLATFORM
             vTaskDelay(1);
 #endif
@@ -234,7 +224,6 @@ void Backdrop::switchCard()
 bool Backdrop::draw(Canvas& canvas, float depth, Focus focus, const Snapshot::Paint& paint)
 {
     bool defer = !focus.opaque && !focus.closing;
-#ifdef TAB5_NATIVE_CARD_WARP
     if (focus.warp) {
         focus.warp.output->pixels = nullptr;
         if (focus.secondaryWarp) focus.secondaryWarp.output->pixels = nullptr;
@@ -245,7 +234,6 @@ bool Backdrop::draw(Canvas& canvas, float depth, Focus focus, const Snapshot::Pa
 #endif
         defer = false;
     }
-#endif
     if (!_cache && !_home.ready() && defer) return paint(canvas, screen);
     if (!_home.ready() && !_cache) {
         // The presenter has already frozen the readouts. Keep replaying them

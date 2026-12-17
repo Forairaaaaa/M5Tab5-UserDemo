@@ -289,11 +289,9 @@ bool HomePresenter::draw(mcui::render::Canvas& canvas) const
                           motion.velocity / 1000.f,
                           popup.state() == Popup::Closing,
                           popup.destination(),
-                          secondary};
-#ifdef TAB5_CARD_WARP
-    focus.warp = popup.warp();
-    if (!secondary.Empty()) focus.secondaryWarp = popup.warp(true);
-#endif
+                          secondary,
+                          popup.warp(),
+                          secondary.Empty() ? CardWarp{} : popup.warp(true)};
     const bool home = _frozen ? _backdrop.draw(canvas, _depth.value / 1000.f, focus,
                                                [&](auto& body, auto) { return _view.draw(body, *_frozen); })
                               : _view.draw(canvas, _state);

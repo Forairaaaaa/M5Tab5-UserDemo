@@ -20,10 +20,8 @@ constexpr int _radius         = int(4 * _blur_sigma) + 1;
 
 Rect footprint(const Focus& focus, int x, int y, bool secondary = false)
 {
-#ifdef TAB5_CARD_WARP
     const auto& warp = secondary ? focus.secondaryWarp : focus.warp;
     if (warp) return warp.slice(warp.horizontal ? x : y);
-#endif
     return secondary ? focus.secondary : focus.primary;
 }
 
@@ -179,7 +177,6 @@ struct Backdrop::Cache {
         return composite(sample(source, x, y, kernels[index]), 1 - _shadow_alpha * amount, x, y);
     }
 
-#ifdef TAB5_CARD_WARP
     // Walk one row (or column) of the curved silhouette at a time. The
     // Gaussian and its falloff are identical to those of a regular card.
     void warpedShadow(const uint16_t* source, const Focus& focus, float strength)
@@ -224,7 +221,6 @@ struct Backdrop::Cache {
             }
         }
     }
-#endif
 
     bool compose(const uint16_t* source, float progress, Focus focus)
     {
@@ -238,14 +234,12 @@ struct Backdrop::Cache {
         const float now      = std::min(depth, focus.progress);
         const float previous = outgoing.primary.Empty() ? 0.f : depth - now;
         int opaqueRadius     = focus.radius;
-#ifdef TAB5_CARD_WARP
         if (focus.warp && !focus.secondaryWarp && previous <= 0) {
             warpedShadow(source, focus, now);
             return true;
         }
         // A circular fillet on an acute bend can extend past the nominal corner square.
         if (focus.warp) opaqueRadius = 2 * focus.radius;
-#endif
 #ifdef _OPENMP
 #pragma omp parallel for num_threads(8) schedule(static)
 #endif

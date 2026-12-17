@@ -38,6 +38,7 @@ find_package(SDL2 REQUIRED)
 foreach(board IN ITEMS tab5 tab5x)
     add_library(desktop_${board} STATIC
         ${TAB5_APP_SRCS}
+        "${root}/platforms/common/card_warp.cpp"
         "${root}/platforms/desktop/sdl_display.cpp")
     target_include_directories(desktop_${board} PUBLIC "${root}/platforms/desktop" "${root}/platforms")
     target_link_libraries(desktop_${board} PUBLIC assets_${board} mcui::core SDL2::SDL2)
@@ -69,6 +70,8 @@ foreach(board IN ITEMS tab5 tab5x)
         add_test(NAME ${target} COMMAND ${target})
         set_tests_properties(${target} PROPERTIES ENVIRONMENT "TZ=Asia/Shanghai")
     endforeach()
+    add_test(NAME reduced_motion_${board} COMMAND opening_${board} --reduced-motion)
+    set_tests_properties(reduced_motion_${board} PROPERTIES ENVIRONMENT "TZ=Asia/Shanghai")
     set_tests_properties(home_${board} runtime_${board} PROPERTIES ENVIRONMENT "TZ=Asia/Shanghai;SDL_VIDEODRIVER=dummy")
 endforeach()
 
@@ -86,7 +89,7 @@ set_tests_properties(camera PROPERTIES TIMEOUT 15)
 
 add_executable(scanout platform/scanout.cpp)
 target_include_directories(scanout PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${root}/platforms/tab5/main")
-target_link_libraries(scanout PRIVATE assets_tab5x)
+target_link_libraries(scanout PRIVATE device_tab5x)
 add_test(NAME scanout COMMAND scanout)
 
 add_executable(pointer platform/pointer.cpp)
@@ -109,32 +112,26 @@ add_custom_command(OUTPUT "${shadow_table}"
     DEPENDS "${shadow_script}"
     VERBATIM)
 add_custom_target(shadow_table DEPENDS "${shadow_table}")
+set(device_sources ${TAB5_APP_SRCS})
+list(FILTER device_sources EXCLUDE REGEX "/(graphics/backdrop|app|views/boot|graphics/entrance)[.]cpp$")
 foreach(board IN ITEMS tab5 tab5x)
-    set(target "backdrop_device_${board}")
-    add_executable(${target}
-        platform/backdrop.cpp
+    add_library(device_${board} STATIC
+        ${device_sources}
+        "${root}/platforms/tab5/main/display/card_warp.cpp"
         "${root}/platforms/tab5/main/display/backdrop.cpp"
         "${root}/platforms/tab5/main/display/gaussian.cpp"
-        "${root}/platforms/tab5/main/display/shadow.cpp")
-    add_dependencies(${target} shadow_table)
-    target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}" "${root}/platforms/tab5/main" views/panels graphics)
-    target_link_libraries(${target} PRIVATE desktop_${board})
-    add_test(NAME ${target} COMMAND ${target})
-    set_tests_properties(${target} PROPERTIES ENVIRONMENT "TZ=Asia/Shanghai")
+        "${root}/platforms/tab5/main/display/shadow.cpp"
+        "${root}/platforms/tab5/main/display/warp_rows.cpp")
+    add_dependencies(device_${board} shadow_table)
+    target_include_directories(device_${board} PUBLIC "${root}/platforms/tab5/main" PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+    target_compile_definitions(device_${board} PUBLIC TAB5_DEVICE_DISPLAY=1)
+    target_link_libraries(device_${board} PUBLIC assets_${board} mcui::core)
+    foreach(replay IN ITEMS backdrop card_warp)
+        set(target "${replay}_device_${board}")
+        add_executable(${target} "platform/${replay}.cpp")
+        target_include_directories(${target} PRIVATE views/panels graphics)
+        target_link_libraries(${target} PRIVATE device_${board})
+        add_test(NAME ${target} COMMAND ${target})
+        set_tests_properties(${target} PROPERTIES ENVIRONMENT "TZ=Asia/Shanghai")
+    endforeach()
 endforeach()
-
-# Compile the native Tab5X drawing path for RGB565 strip replay without an LCD.
-set(warp_sources ${TAB5_APP_SRCS})
-list(FILTER warp_sources EXCLUDE REGEX "/(graphics/backdrop|app|views/boot|graphics/entrance)[.]cpp$")
-add_executable(card_warp platform/card_warp.cpp ${warp_sources}
-    "${root}/app/graphics/card_warp.cpp"
-    "${root}/platforms/tab5/main/display/card_warp.cpp"
-    "${root}/platforms/tab5/main/display/backdrop.cpp"
-    "${root}/platforms/tab5/main/display/gaussian.cpp"
-    "${root}/platforms/tab5/main/display/shadow.cpp")
-add_dependencies(card_warp shadow_table)
-target_include_directories(card_warp PRIVATE "${CMAKE_CURRENT_BINARY_DIR}" "${root}/platforms/tab5/main" views/panels)
-target_compile_definitions(card_warp PRIVATE TAB5_CARD_WARP=1 TAB5_NATIVE_CARD_WARP=1)
-target_link_libraries(card_warp PRIVATE assets_tab5x mcui::core)
-add_test(NAME card_warp COMMAND card_warp)
-set_tests_properties(card_warp PROPERTIES ENVIRONMENT "TZ=Asia/Shanghai")

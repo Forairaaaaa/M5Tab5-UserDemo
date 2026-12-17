@@ -7,9 +7,7 @@
 #include <cstdio>
 #include <inttypes.h>
 #include <hal/camera_session.h>
-#ifdef TAB5_NATIVE_CARD_WARP
 #include <frame_pool.h>
-#endif
 #include <string.h>
 #include <fcntl.h>
 #include <unistd.h>
@@ -22,7 +20,6 @@
 #include "esp_err.h"
 #include "esp_check.h"
 #include "esp_log.h"
-#include "esp_heap_caps.h"
 #include "linux/videodev2.h"
 #include "esp_video_init.h"
 #include "esp_video_ioctl.h"
@@ -475,19 +472,9 @@ static void camera_capture(void* context)
             break;
         }
 
-#ifdef TAB5_NATIVE_CARD_WARP
         static_assert(hal::CameraFrame::bytes == tab5::FramePool::bytes);
         auto first  = tab5::FramePool::acquire();
         auto second = tab5::FramePool::acquire();
-#else
-        auto allocate = [] {
-            // Meet the stricter of the two P4 cache-line alignment requirements.
-            auto* data = heap_caps_aligned_alloc(128, hal::CameraFrame::bytes, MALLOC_CAP_DMA | MALLOC_CAP_SPIRAM);
-            return hal::CameraBuffer(static_cast<uint16_t*>(data), heap_caps_free);
-        };
-        auto first  = allocate();
-        auto second = allocate();
-#endif
         if (!first || !second) {
             ESP_LOGE(TAG, "Failed to allocate two %u-byte camera buffers", unsigned(expected_frame_size));
             result = ESP_ERR_NO_MEM;

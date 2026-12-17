@@ -56,17 +56,20 @@ int main(int, char** argv)
     // A press that started on a placeholder must not reach a button when
     // the preview replaces it. A new press at that position goes through.
     using tab5::Popup;
-    for (auto hit : {Popup::Hit::Bounds, Popup::Hit::ExtraContent}) {
-        Popup popup;
-        popup.open({{100, 100, 75, 75}, {0, 0, 400, 400}, tab5::Skeleton::Pins}, 0);
-        popup.update(23);
-        const int16_t x = hit == Popup::Hit::Bounds ? 130 : 600;
-        if (!popup.intercept({Input::Down, 23, x, 130}, hit)) return 14;
-        popup.update(120);
-        if (!popup.intercept({Input::Up, 120, x, 130}, hit) || popup.state() != Popup::Opening ||
-            popup.intercept({Input::Down, 121, x, 130}, hit))
-            return 15;
-    }
+    Popup popup;
+    popup.open({{100, 100, 75, 75}, {0, 0, 400, 400}, tab5::Skeleton::Pins}, 0);
+    popup.update(23);
+    if (!popup.intercept({Input::Down, 23, 130, 130})) return 14;
+    popup.update(120);
+    if (!popup.intercept({Input::Up, 120, 130, 130}) || popup.state() != Popup::Opening ||
+        popup.intercept({Input::Down, 121, 130, 130}))
+        return 15;
+
+    // The antenna is an independent control, even while the AP card is moving.
+    Popup ap;
+    ap.open(tab5::HomeView::wifiStyle, 0);
+    ap.update(23);
+    if (ap.intercept({Input::Down, 23, 257, 170}, Popup::Hit::ExtraContent)) return 16;
 
     Board b;
     Replay r(b, argv);
@@ -111,23 +114,23 @@ int main(int, char** argv)
     r.tap(1239, 536);
     if (b.dimmed != 1 || b.releases != 1 || !visible()) return 3;
 
-    // The RS485 button is still displaced to the right at 189 ms.
+    // The RS485 button is still displaced to the right at 155 ms.
     r.tap(1137, 365);
-    r.advance(188);
+    r.advance(154);
     const auto moving = r.pixels;
-    r.event(Input::Down, 1010, 535);
+    r.event(Input::Down, 1003, 505);
     r.advance(0);
     if (r.pixels != moving) return 8;
     r.advance(25);
-    r.event(Input::Up, 1010, 535);
-    r.event(Input::Up, 1010, 535);
+    r.event(Input::Up, 1003, 505);
+    r.event(Input::Up, 1003, 505);
     if (b.uartMonitorData.txQueue.size() != std::string("Hello M5Stack!\n").size()) return 4;
     r.tap(10, 10);
     r.advance(45);
     r.tap(1053, 245);
-    r.advance(188);
+    r.advance(154);
     // MBUS and Ext.Port1 share a clock but have different origins on this frame.
-    r.tap(1023, 146);
+    r.tap(1023, 177);
     if (b.pins != 24 || b.toggles != 1) return 5;
     r.advance(900);
     if (b.pins != 24 || b.toggles != 1) return 13;

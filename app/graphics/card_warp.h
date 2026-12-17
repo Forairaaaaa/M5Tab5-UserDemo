@@ -13,9 +13,8 @@ struct CardWarp {
         float start, size;
     };
 
-    static inline bool enabled = true;
-    bool horizontal            = false;
-    bool reverse               = false;
+    bool horizontal = false;
+    bool reverse    = false;
     Span axis{}, nearEdge{}, farEdge{};
 
     explicit operator bool() const
@@ -47,7 +46,9 @@ struct CardWarp {
         return {int16_t(u.start + .5f), int16_t(v.start + .5f), int16_t(u.size + .5f), int16_t(v.size + .5f)};
     }
 
-#ifdef TAB5_NATIVE_CARD_WARP
+#ifdef TAB5_DEVICE_DISPLAY
+    static constexpr bool enabled = true;
+    // Anchor the shadow to the destination once the bend is below one pixel.
     static constexpr float settle = .99f;
 
     bool straight() const
@@ -62,6 +63,9 @@ struct CardWarp {
     };
     Layer* output = nullptr;
 #else
+    static inline bool enabled    = true;
+    static constexpr float settle = 1.f;
+
     struct Layer {
         std::vector<uint32_t> source, frame;
         uint32_t version = 0;

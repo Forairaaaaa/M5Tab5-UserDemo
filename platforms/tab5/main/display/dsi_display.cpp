@@ -92,7 +92,7 @@ esp_err_t DsiDisplay::enable_ppa(const void* front, const void* back)
         return ESP_ERR_INVALID_SIZE;
     }
 
-    // Keep the same two 40 KiB SRAM slots. Taller tiles on Tab5X
+    // Keep the same two 40 KiB SRAM slots. Taller tiles
     // reduce repeated invalidation of portrait scan lines by the PPA.
     auto reserve = [&](int width, int rows, uint32_t caps) {
         for (auto& strip : _staging) {
@@ -109,7 +109,6 @@ esp_err_t DsiDisplay::enable_ppa(const void* front, const void* back)
         _rows  = rows;
         return true;
     };
-    constexpr int fastWidth       = stripPixels / (2 * fastRows);
     constexpr size_t reserveBytes = 128 * 1024;
     constexpr size_t stagingBytes = 2 * fastRows * fastWidth * sizeof(uint16_t);
     const bool internal =

@@ -12,9 +12,11 @@ set(MY_HAL_SRCS
     hal/hal_esp32.cpp
     hal/settings.cpp
     display/backdrop.cpp
+    display/card_warp.cpp
     display/dsi_display.cpp
     display/gaussian.cpp
     display/shadow.cpp
+    display/warp_rows.cpp
     input/device.cpp
     hal/utils/rx8130/rx8130.cpp
 )
@@ -34,15 +36,12 @@ target_compile_features(${COMPONENT_LIB} PRIVATE cxx_std_20)
 # rev >= 3.0 means Tab5X; the chip revision range in menuconfig is the single source of truth.
 include("${CMAKE_CURRENT_LIST_DIR}/../../../app/assets/images.cmake")
 if(CONFIG_ESP32P4_SELECTS_REV_LESS_V3)
-    tab5_embed_images(${COMPONENT_LIB} OFF)
-    target_compile_definitions(${COMPONENT_LIB} PRIVATE TAB5_BOARD_TAB5X=0)
+    set(tab5x 0)
 else()
-    tab5_embed_images(${COMPONENT_LIB} ON)
-    target_compile_definitions(${COMPONENT_LIB} PRIVATE TAB5_BOARD_TAB5X=1 TAB5_CARD_WARP=1 TAB5_NATIVE_CARD_WARP=1)
-    set(warp_source "${CMAKE_CURRENT_LIST_DIR}/../../../app/graphics/card_warp.cpp")
-    target_sources(${COMPONENT_LIB} PRIVATE "${warp_source}" display/card_warp.cpp)
-    set_source_files_properties("${warp_source}" display/card_warp.cpp PROPERTIES COMPILE_OPTIONS "-O3")
+    set(tab5x 1)
 endif()
+tab5_embed_images(${COMPONENT_LIB} "${tab5x}")
+target_compile_definitions(${COMPONENT_LIB} PRIVATE TAB5_BOARD_TAB5X=${tab5x} TAB5_DEVICE_DISPLAY=1)
 
 set(shadow_table "${CMAKE_CURRENT_BINARY_DIR}/shadow_table.inc")
 set(shadow_script "${CMAKE_CURRENT_LIST_DIR}/../../../tools/bake_shadow.py")
@@ -53,8 +52,9 @@ add_custom_command(OUTPUT "${shadow_table}"
 target_include_directories(${COMPONENT_LIB} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 set_source_files_properties(display/shadow.cpp PROPERTIES OBJECT_DEPENDS "${shadow_table}")
 set_source_files_properties(
+    "${CMAKE_CURRENT_LIST_DIR}/../../../app/graphics/card_warp.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/../../../app/graphics/entrance.cpp"
-    display/backdrop.cpp display/gaussian.cpp display/shadow.cpp
+    display/backdrop.cpp display/card_warp.cpp display/gaussian.cpp display/shadow.cpp display/warp_rows.cpp
     PROPERTIES COMPILE_OPTIONS "-O3")
 
 # ESP-Hosted buffer placement must match the board (see main/Kconfig.projbuild). An existing

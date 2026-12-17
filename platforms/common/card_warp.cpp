@@ -92,8 +92,8 @@ bool Popup::drawWarped(Canvas& canvas, uint32_t id, const Snapshot::Paint& conte
         const int w = target.width, h = target.height;
         layer.source.assign(w * h, layer.fill);
         layer.frame.reserve(w * h);
-        if (skeleton) {
-            if (!drawSkeleton(local, id, target, secondary, 255)) return false;
+        if (skeleton || !content) {
+            if (content && !drawSkeleton(local, id, target, secondary, 255)) return false;
         } else if (const auto* pixels = preview.freeze(canvas, target, _style.fill, content)) {
             for (int y = contentInset; y < h - contentInset; ++y) {
                 const int start = y * w + contentInset;

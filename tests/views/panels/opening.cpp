@@ -1,4 +1,5 @@
 #include "panel_test.h"
+#include <string_view>
 
 using namespace mcui::render;
 
@@ -25,6 +26,10 @@ struct Board : PanelBoard {
 
 int main(int, char** argv)
 {
+    if (argv[1] && std::string_view(argv[1]) == "--reduced-motion") {
+        tab5::CardWarp::enabled = false;
+        ++argv;
+    }
     struct Entry {
         int x, y;
         const char* name;
@@ -51,10 +56,29 @@ int main(int, char** argv)
             list.Clear();
             arena.Reset();
             Canvas canvas(list, tab5::screen, &arena);
-            return replay.home.draw(canvas) && list.Count() < 40;
+            return replay.home.draw(canvas) && list.Count() < (tab5::CardWarp::enabled ? 40 : 96);
+        };
+        // A moving card is a single transparent surface, including its rounded mask.
+        auto warped = [&] {
+            for (unsigned i = 0; i < (name == "gpio" ? 2u : 1u); ++i) {
+                const auto* cmd = list.FindById(name == "wifi" ? 100 : 200 + i * 5);
+                if (!cmd || cmd->type != CmdType::kBlitSurface) return false;
+                const auto& src = cmd->payload.blit_surface.src;
+                if (!src.Valid() || src.format != PixelFormat::kArgb8888 || src.width != cmd->bounds.width ||
+                    src.height != cmd->bounds.height)
+                    return false;
+                const auto* pixels = static_cast<const uint32_t*>(src.data);
+                const int stride   = src.stride_bytes / sizeof(uint32_t);
+                const int last     = (src.height - 1) * stride;
+                if (pixels[0] || pixels[src.width - 1] || pixels[last] || pixels[last + src.width - 1]) return false;
+                const auto center = pixels[src.height / 2 * stride + src.width / 2];
+                if (!(center >> 24)) return false;
+            }
+            return true;
         };
         auto preview = [&] {
             if (!record() || board.starts) return false;
+            if (tab5::CardWarp::enabled) return warped();
             // Each opening window emits one cropped image, even for the two live waveforms.
             for (unsigned i = 0; i < (name == "gpio" ? 2u : 1u); ++i) {
                 unsigned id       = name == "wifi" ? 100 : 200 + i * 5;
@@ -82,6 +106,7 @@ int main(int, char** argv)
         };
         auto skeleton = [&] {
             if (!record()) return false;
+            if (tab5::CardWarp::enabled) return warped();
             // Only the frozen home may still use a surface. Each card owns its following blocks.
             const DrawCmd* card = nullptr;
             unsigned cards = 0, blocks = 0;

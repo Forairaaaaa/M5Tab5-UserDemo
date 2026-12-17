@@ -12,7 +12,7 @@ namespace render = mcui::render;
 
 inline constexpr render::Rect screen{0, 0, 1280, 720};
 
-#ifdef TAB5_NATIVE_CARD_WARP
+#ifdef TAB5_DEVICE_DISPLAY
 struct WarpRows;
 #endif
 
@@ -35,7 +35,7 @@ public:
         return false;
     }
 
-#ifdef TAB5_NATIVE_CARD_WARP
+#ifdef TAB5_DEVICE_DISPLAY
     // Only the device strip rasterizer understands deferred color spans.
     // Full-frame renderers and snapshot captures keep ordinary RGB565.
     virtual WarpRows* beginWarpFrame()
@@ -86,12 +86,12 @@ public:
         slot.arena.Reset();
         _current.Clear();
         render::Canvas canvas(_current, screen, &slot.arena);
-#ifdef TAB5_NATIVE_CARD_WARP
+#ifdef TAB5_DEVICE_DISPLAY
         const auto previous = _activeRows;
         _activeRows         = _display.beginWarpFrame();
 #endif
         const bool drawn = draw(canvas);
-#ifdef TAB5_NATIVE_CARD_WARP
+#ifdef TAB5_DEVICE_DISPLAY
         _activeRows = previous;
 #endif
         if (!drawn || canvas.TruncatedTextCount() || canvas.IgnoredTransformCount()) {
@@ -116,7 +116,7 @@ public:
         return true;
     }
 
-#ifdef TAB5_NATIVE_CARD_WARP
+#ifdef TAB5_DEVICE_DISPLAY
     static WarpRows* warpRows()
     {
         return _activeRows;
@@ -129,7 +129,7 @@ public:
     }
 
 private:
-#ifdef TAB5_NATIVE_CARD_WARP
+#ifdef TAB5_DEVICE_DISPLAY
     static inline thread_local WarpRows* _activeRows = nullptr;
 #endif
     static constexpr size_t _command_capacity = 512;

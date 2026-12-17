@@ -96,7 +96,8 @@ int main()
     for (int y = 0; y < 720; ++y) {
         for (int x = 0; x < 1280; ++x) image[y * 1280 + x] = (y << 6) | (x & 63);
     }
-    if (!overlays(image, 640, 32) || !overlays(image, 1280, 32)) return 23;
+    if (!overlays(image, tab5::fastWidth, tab5::fastRows) || !overlays(image, tab5::screen.width, tab5::stripRows))
+        return 23;
     if (!scaled_frames()) return 24;
     image.front()     = 0xf800;
     image[1279]       = 0x07e0;
@@ -122,7 +123,8 @@ int main()
     // completion must leave both strips intact across retries.
     Panel direct;
     auto transfer = [&](int slot) {
-        return Surface::FromBytes(direct.staging[slot].data(), 640, tab5::stripRows, 1280, PixelFormat::kRgb565);
+        return Surface::FromBytes(direct.staging[slot].data(), tab5::fastWidth, tab5::fastRows, tab5::fastWidth * 2,
+                                  PixelFormat::kRgb565);
     };
     renderer       = std::make_unique<tab5::Renderer>(direct, transfer(0), transfer(1));
     direct.stalled = 0;
@@ -131,8 +133,9 @@ int main()
     const auto second = direct.staging[1];
     image[60] ^= 0xffff;
     if (renderer->frame(draw) || direct.staging[0] != first || direct.staging[1] != second || direct.bad) return 20;
-    direct.stalled      = -1;
-    constexpr int tiles = 2 * ((720 + tab5::stripRows - 1) / tab5::stripRows);
+    direct.stalled = -1;
+    constexpr int tiles =
+        (tab5::screen.width / tab5::fastWidth) * ((tab5::screen.height + tab5::fastRows - 1) / tab5::fastRows);
     if (!renderer->frame(draw) || !matches(direct, image) || direct.submissions != 2 + tiles) return 21;
     direct.reject = direct.submissions + 2;
     image[100] ^= 0xff;
