@@ -15,7 +15,7 @@ CardWarp Popup::warp() const
     if (_style.skeleton != Skeleton::Calendar && _style.skeleton != Skeleton::List &&
         _style.skeleton != Skeleton::Preview)
         return {};
-    if (p <= 0 || p >= 1) return {.moving = _motion.active};
+    if (p <= 0 || p >= 1) return {.directional = true};
 
     const auto a = _style.source, b = _style.target;
     const float dx        = (b.x + b.width * .5f - a.x - a.width * .5f) / 640.f;

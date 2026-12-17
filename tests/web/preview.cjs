@@ -156,8 +156,8 @@ async function exercise(browser, board, viewport) {
   await page.close();
 }
 
-// Compare the interleaved blur with a jump to rest before its first passes
-// finish. The strips cross the left corners and avoid the simulated meters.
+// The spring still crosses its target after the card edges stop moving.
+// Sample outside the left edge to exclude the card content and simulated meters.
 async function checkShadows(browser) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, reducedMotion: "no-preference" });
   await page.addInitScript(() => {
@@ -182,22 +182,20 @@ async function checkShadows(browser) {
   for (const [name, x, y, left] of edges) {
     const read = () => page.evaluate(left => {
       const ctx = document.querySelector("canvas").getContext("2d");
-      return Array.from(ctx.getImageData(left - 24, 90, 32, 620).data);
+      return Array.from(ctx.getImageData(left - 24, 90, 20, 620).data);
     }, left).then(data => Buffer.from(data));
     const home = await read();
-    const open = async steps => {
-      await page.mouse.click(x, y);
-      await advance(steps);
-      const edge = await read();
-      await page.mouse.click(35, 35);
-      await advance([100, 800, 32]);
-      assert.ok(home.equals(await read()), name + " left a shadow on the home screen");
-      return edge;
-    };
-    const direct = await open([0, 92, 800, 32]);
-    const cached = await open([0, ...Array(22).fill(16), 540, 32]);
-    assert.ok(!direct.equals(home), name + " did not open");
-    assert.ok(cached.equals(direct), name + " cached shadow differs at rest");
+    await page.mouse.click(x, y);
+    await advance([0, ...Array(40).fill(16)]);
+    const shadow = await read();
+    assert.ok(!shadow.equals(home), name + " did not cast a shadow");
+    for (const frames of [4, 6, 10]) {
+      await advance(Array(frames).fill(16));
+      assert.ok(shadow.equals(await read()), name + " shadow flashed as the spring settled");
+    }
+    await page.mouse.click(35, 35);
+    await advance([100, 800, 32]);
+    assert.ok(home.equals(await read()), name + " left a shadow on the home screen");
   }
   await page.close();
   console.log("Tab5X settled shadows passed");

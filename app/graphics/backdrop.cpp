@@ -173,9 +173,9 @@ struct Backdrop::Cache {
     }
 
 #ifdef TAB5_WEB_CARD_WARP
-    // Keep the Gaussian shadow, but skip filtering the frozen home during travel.
-    // The silhouette changes once per row (column for a sideways launch).
-    void movingShadow(const Focus& focus, float strength)
+    // The spring crosses its destination several times. Use one shadow and
+    // the same local blur throughout, including when the card is at rest.
+    void directionalShadow(const uint16_t* source, const Focus& focus, float strength)
     {
         if (strength <= 0) return;
 
@@ -198,8 +198,15 @@ struct Backdrop::Cache {
                     const float amount = strength * shadow.coverage(shape, x, y - _offset);
                     if (amount <= 0) continue;
                     const int index = y * _width + x;
+                    // A five-tap blur fades with the shadow. Read neighbours
+                    // from the frozen home so the scan direction cannot affect it.
+                    const float weight = amount * .2f;
                     Rgb color{};
-                    color.add(frame[index], 1.f);
+                    color.add(frame[index], 1 - 4 * weight);
+                    color.add(source[x > 0 ? index - 1 : index], weight);
+                    color.add(source[x + 1 < _width ? index + 1 : index], weight);
+                    color.add(source[y > 0 ? index - _width : index], weight);
+                    color.add(source[y + 1 < _height ? index + _width : index], weight);
                     frame[index] = composite(color, 1 - _shadow_alpha * amount, x, y);
                 }
             };
@@ -216,33 +223,12 @@ struct Backdrop::Cache {
             }
         }
     }
-
-    // Interleave rows of the full-quality shadow across the opening. Never
-    // publish a partial pass, even if the spring is interrupted or skips ahead.
-    static constexpr int passes = 16;
-    std::unique_ptr<uint16_t[]> settled;
-    Rect destination{};
-    int pass = 0;
-
-    void prepareRest(const uint16_t* source, const Focus& focus)
-    {
-        if (!same(destination, focus.destination)) {
-            destination = focus.destination;
-            pass        = 0;
-        }
-        if (pass == passes || destination.Empty()) return;
-        if (!settled) settled.reset(new (std::nothrow) uint16_t[screen.Area()]);
-        if (!settled) return;
-        render(settled.get(), source, {destination, {}, focus.radius, 1, true}, 1, 0, pass, passes);
-        ++pass;
-    }
 #endif
 
     bool compose(const uint16_t* source, float progress, Focus focus)
     {
 #ifdef TAB5_WEB_CARD_WARP
-        if (focus.warp.moving && !focus.closing) prepareRest(source, focus);
-        if (focus.warp.moving != current.warp.moving || bool(focus.warp) != bool(current.warp)) depth = -1;
+        if (focus.warp.directional != current.warp.directional) depth = -1;
 #endif
         if (progress == depth && focus.progress == current.progress && same(focus.primary, current.primary) &&
             same(focus.secondary, current.secondary) && focus.radius == current.radius &&
@@ -254,25 +240,13 @@ struct Backdrop::Cache {
         const float now      = std::min(depth, focus.progress);
         const float previous = outgoing.primary.Empty() ? 0.f : depth - now;
 #ifdef TAB5_WEB_CARD_WARP
-        if (pass == passes && now == 1 && !focus.warp && focus.opaque && focus.secondary.Empty() &&
-            same(destination, focus.primary)) {
-            std::copy_n(settled.get(), screen.Area(), frame.get());
-            return true;
-        }
-        if (focus.warp.moving && (previous <= 0 || outgoing.secondary.Empty())) {
+        if (focus.warp.directional && (previous <= 0 || outgoing.secondary.Empty())) {
             std::copy_n(source, screen.Area(), frame.get());
-            if (previous > 0) movingShadow(outgoing, previous);
-            movingShadow(focus, now);
+            if (previous > 0) directionalShadow(source, outgoing, previous);
+            directionalShadow(source, focus, now);
             return true;
         }
 #endif
-        render(frame.get(), source, focus, now, previous);
-        return true;
-    }
-
-    void render(uint16_t* output, const uint16_t* source, const Focus& focus, float now, float previous, int first = 0,
-                int stride = 1) const
-    {
         int opaqueRadius = focus.radius;
 #ifdef TAB5_WEB_CARD_WARP
         // A circular fillet on an acute bend can extend past the nominal corner square.
@@ -281,8 +255,8 @@ struct Backdrop::Cache {
 #ifdef _OPENMP
 #pragma omp parallel for num_threads(8) schedule(static)
 #endif
-        for (int y = first; y < _height; y += stride) {
-            auto* row = output + y * _width;
+        for (int y = 0; y < _height; ++y) {
+            auto* row = frame.get() + y * _width;
             std::copy_n(source + y * _width, _width, row);
             for (int x = 0; x < _width; ++x) {
                 if (focus.opaque && (covered(footprint(focus, x, y), opaqueRadius, x, y) ||
@@ -297,6 +271,7 @@ struct Backdrop::Cache {
                 row[x]           = composite(color, 1 - _shadow_alpha * amount, x, y);
             }
         }
+        return true;
     }
 };
 
