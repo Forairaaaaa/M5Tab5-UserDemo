@@ -37,58 +37,8 @@
     const canvas = document.querySelector("canvas");
     const status = document.querySelector("output");
     const asset = name => `./${name}?v=@revision@`;
-    const context = canvas.getContext("2d", { alpha: false });
-    let image;
-
-    function paint(buffer, address, x, y, width, height) {
-      if (image?.data.buffer !== buffer) {
-        const pixels = new Uint8ClampedArray(buffer, address, canvas.width * canvas.height * 4);
-        image = new ImageData(pixels, canvas.width, canvas.height);
-        status.hidden = true;
-      }
-      context.putImageData(image, 0, 0, x, y, width, height);
-    }
-
-    function bindPointer(send, down, move, up, cancel) {
-      let pointer = null;
-      function dispatch(kind, event) {
-        const rect = canvas.getBoundingClientRect();
-        const x = Math.floor((event.clientX - rect.left) * canvas.width / rect.width);
-        const y = Math.floor((event.clientY - rect.top) * canvas.height / rect.height);
-        send(kind, x, y);
-      }
-
-      function abort() {
-        if (pointer === null) return;
-        pointer = null;
-        send(cancel, 0, 0);
-      }
-
-      canvas.addEventListener("pointerdown", event => {
-        if (pointer !== null || event.button !== 0 || !event.isPrimary) return;
-        pointer = event.pointerId;
-        canvas.setPointerCapture(pointer);
-        dispatch(down, event);
-      });
-      canvas.addEventListener("pointermove", event => {
-        if (event.pointerId === pointer) dispatch(move, event);
-      });
-      canvas.addEventListener("pointerup", event => {
-        if (event.pointerId !== pointer) return;
-        pointer = null;
-        dispatch(up, event);
-      });
-      for (const kind of ["lostpointercapture", "pointercancel"]) {
-        canvas.addEventListener(kind, event => {
-          if (event.pointerId === pointer) abort();
-        });
-      }
-      canvas.addEventListener("contextmenu", event => event.preventDefault());
-      window.addEventListener("blur", abort);
-      document.addEventListener("visibilitychange", () => {
-        if (document.hidden) abort();
-      });
-    }
+    @screen@
+    const { paint, bindPointer } = bindScreen(canvas, canvas, () => { status.hidden = true; });
 
     function failed(error) {
       status.textContent = "Could not start @board_name@. Reload to retry.";

@@ -4,6 +4,9 @@
 #include <wasm_backend.h>
 #include <queue>
 #include <graphics/card_warp.h>
+#ifdef TAB5_WEB_PAGES
+#include "webgl.h"
+#endif
 
 namespace {
 using namespace mcui::render;
@@ -52,30 +55,40 @@ public:
         return Surface::FromBytes(_pixels.data(), screen.width, screen.height, screen.width * 2, PixelFormat::kRgb565);
     }
 
+#ifdef TAB5_WEB_PAGES
+    WebGL gpu;
+
+    bool presentDirect(const DisplayList& list) override
+    {
+        return gpu.present(list);
+    }
+#endif
+
     void BeginFrame(const Rect& dirty) override
     {
-        _backend.BeginFrame(dirty);
+        if (!_backend) _backend = std::make_unique<mcui::backend::WasmBackend>(Caps());
+        _backend->BeginFrame(dirty);
     }
 
     void Present(const Rect& area, const Surface& src) override
     {
-        _backend.Present(area, src);
+        _backend->Present(area, src);
     }
 
     void EndFrame() override
     {
-        _backend.EndFrame();
-        for (size_t i = 0; i < _backend.LastFrameDirtyRectCount(); ++i) {
-            const auto& r = _backend.LastFrameDirtyRects()[i];
+        _backend->EndFrame();
+        for (size_t i = 0; i < _backend->LastFrameDirtyRectCount(); ++i) {
+            const auto& r = _backend->LastFrameDirtyRects()[i];
             EM_ASM(
-                { Module['paint'](HEAPU8.buffer, $0, $1, $2, $3, $4); }, _backend.RgbaFramebuffer(), r.x, r.y, r.width,
+                { Module['paint'](HEAPU8.buffer, $0, $1, $2, $3, $4); }, _backend->RgbaFramebuffer(), r.x, r.y, r.width,
                 r.height);
         }
     }
 
     bool presented() const override
     {
-        return _backend.RgbaFramebuffer() != nullptr;
+        return !_backend || _backend->RgbaFramebuffer() != nullptr;
     }
 
     void push(Input event)
@@ -92,18 +105,30 @@ public:
     }
 
 private:
-    mcui::backend::WasmBackend _backend{Caps()};
+    std::unique_ptr<mcui::backend::WasmBackend> _backend;
     std::array<uint16_t, screen.Area()> _pixels{};
     std::queue<Input> _events;
 };
 
 WebDisplay display;
+#ifdef TAB5_WEB_PAGES
+tab5::App* session;
+#endif
 }  // namespace
 
 extern "C" EMSCRIPTEN_KEEPALIVE void web_input(int kind, int x, int y)
 {
     display.push({static_cast<Input::Kind>(kind), ticks(), int16_t(x), int16_t(y)});
 }
+
+#ifdef TAB5_WEB_PAGES
+// The page owns the clock so it can stop scheduling an offstage board.
+extern "C" EMSCRIPTEN_KEEPALIVE bool web_frame()
+{
+    session->update();
+    return session->runningHome();
+}
+#endif
 
 int main()
 {
@@ -116,10 +141,19 @@ int main()
     EM_ASM(
         { Module['bindPointer'](Module['_web_input'], $0, $1, $2, $3); }, Input::Down, Input::Move, Input::Up,
         Input::Cancel);
+#ifdef TAB5_WEB_PAGES
+    session = &app;
+    // An idle panel otherwise has no reason to redraw after the GL surface disappears.
+    EM_ASM(
+        { Module['canvas'].addEventListener('webglcontextlost', Module['_web_input'].bind(null, $0, 0, 0)); },
+        Input::Expose);
+    display.gpu.open(TAB5_BOARD_TAB5X ? "#lcd-tab5x" : "#lcd-tab5");
+#else
     emscripten_set_main_loop(
         [] {
             if (!app.update()) emscripten_cancel_main_loop();
         },
         0, false);
+#endif
     return 0;
 }
