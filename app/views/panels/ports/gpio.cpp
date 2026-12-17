@@ -14,6 +14,13 @@ constexpr Rect _panel_bounds[] = {centered(-438, 68, 273, 380), centered(183, -1
 constexpr std::array<uint8_t, 24> _gpio_pins = {49, 50, 0,  1,  54, 53, 18, 19, 5, 38, 7,  3,
                                                 2,  47, 16, 17, 45, 52, 37, 6,  4, 48, 35, 51};
 
+constexpr PopupStyle _gpio_style{
+    .source        = _origin,
+    .target        = _panel_bounds[0],
+    .skeleton      = Skeleton::Pins,
+    .retainPreview = true,
+};
+
 constexpr int _padding        = 24;
 constexpr int _header         = 52;
 constexpr int _gap            = 40;
@@ -39,7 +46,7 @@ constexpr int height(int group)
 class GpioTestWindow final : public Panel {
 public:
     GpioTestWindow(hal::HalBase& devices, Notices& notices, uint32_t now)
-        : Panel(devices, notices, {_origin, _panel_bounds[0], Skeleton::Pins}, now, nullptr)
+        : Panel(devices, notices, _gpio_style, now, nullptr)
     {
         for (int g = 0; g < 2; ++g) {
             _scroll[g].setRange(0, height(g) - list_area(g).height);
@@ -159,9 +166,16 @@ private:
 
     bool draw(Canvas& canvas) const override
     {
-        return _popup.draw(
-                   canvas, 205, [this](Canvas& body, Rect) { return draw_group(body, 1); }, _panel_bounds[1]) &&
-               Panel::draw(canvas);
+        bool ok = _popup.draw(
+                      canvas, 205, [this](Canvas& body, Rect) { return draw_group(body, 1); }, _panel_bounds[1]) &&
+                  Panel::draw(canvas);
+        // The scrollbars sit outside the rounded preview clip.
+        if (_popup.state() == Popup::Open) {
+            for (int g = 0; g < 2; ++g) {
+                ok &= scrollbar(canvas, 212 + g, list_area(g), height(g), _scroll[g].y(), cardRadius - _bottom);
+            }
+        }
+        return ok;
     }
 
     bool onDraw(Canvas& canvas) const override
@@ -208,7 +222,7 @@ private:
             if (r.Intersects(list)) ok &= draw_pin(canvas, i, r);
         }
         canvas.PopClip();
-        return ok && scrollbar(canvas, 212 + g, list, height(g), _scroll[g].y(), cardRadius - _bottom);
+        return ok;
     }
 };
 

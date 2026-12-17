@@ -63,6 +63,13 @@ public:
     bool draw(mcui::render::Canvas& canvas, uint32_t id, const Snapshot::Paint& content = {},
               mcui::render::Rect secondary = {}) const;
 
+    // A drag started in flight can keep scrolling after the spring stops.
+    void beginInteraction()
+    {
+        _style.retainPreview = false;
+        if (_state == Open) invalidatePreview();
+    }
+
     void invalidatePreview()
     {
         _previews = {};
@@ -74,6 +81,12 @@ private:
     // A rectangle inset by one third of the radius clears the arc and its antialiased border.
     static constexpr int contentInset = (cardRadius + 2) / 3;
     enum Target { None, Consume, Dot, Background };
+
+    bool openingSkeleton() const
+    {
+        return _state == Opening && (_style.skeleton == Skeleton::Calendar || _style.skeleton == Skeleton::Pins) &&
+               opacity() < 255;
+    }
 
     bool drawSkeleton(mcui::render::Canvas& canvas, uint32_t id, mcui::render::Rect box, bool secondary) const;
     Target target(const hal::Input& event, Hit hit) const;

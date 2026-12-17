@@ -113,7 +113,8 @@ Popup::Target Popup::target(const hal::Input& event, Hit hit) const
     if (_style.closeDot && contains({int16_t(box.Right() - 70), int16_t(box.y - 14), 80, 80}, event)) {
         return Dot;
     }
-    return contains(box, event) || hit == Hit::ExtraContent ? None : Background;
+    if (!contains(box, event) && hit != Hit::ExtraContent) return Background;
+    return openingSkeleton() ? Consume : None;
 }
 
 bool Popup::intercept(const hal::Input& event, Hit hit)
@@ -152,14 +153,20 @@ bool Popup::draw(Canvas& canvas, uint32_t id, const Snapshot::Paint& content, Re
     const auto target  = secondary.Empty() ? _style.target : secondary;
     const auto box     = bounds(target);
     const auto opacity = this->opacity();
-    auto fill          = Color::FromHex(_style.fill);
-    auto border        = Color::FromHex(_style.border);
+    // Bake on the near-invisible launch sample without submitting an empty
+    // card. During the fade, avoid blending an entire RGB565 preview.
+    if (opacity < 16 && openingSkeleton()) {
+        if (content) _previews[secondary.Empty() ? 0 : 1].freeze(canvas, target, _style.fill, content);
+        return true;
+    }
+    auto fill   = Color::FromHex(_style.fill);
+    auto border = Color::FromHex(_style.border);
     fill.a = border.a = opacity;
     if (!canvas.RoundRect(id, box, cardRadius, fill, 1, border)) {
         return false;
     }
 
-    if (_state == Closing) {
+    if (_state == Closing || openingSkeleton()) {
         return !content || drawSkeleton(canvas, id, box, !secondary.Empty());
     }
 

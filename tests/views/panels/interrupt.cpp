@@ -53,6 +53,21 @@ struct Board : PanelBoard {
 
 int main(int, char** argv)
 {
+    // A press that started on a placeholder must not reach a button when
+    // the preview replaces it. A new press at that position goes through.
+    using tab5::Popup;
+    for (auto hit : {Popup::Hit::Bounds, Popup::Hit::ExtraContent}) {
+        Popup popup;
+        popup.open({{100, 100, 75, 75}, {0, 0, 400, 400}, tab5::Skeleton::Pins}, 0);
+        popup.update(23);
+        const int16_t x = hit == Popup::Hit::Bounds ? 130 : 600;
+        if (!popup.intercept({Input::Down, 23, x, 130}, hit)) return 14;
+        popup.update(120);
+        if (!popup.intercept({Input::Up, 120, x, 130}, hit) || popup.state() != Popup::Opening ||
+            popup.intercept({Input::Down, 121, x, 130}, hit))
+            return 15;
+    }
+
     Board b;
     Replay r(b, argv);
     constexpr int x = TAB5_BOARD_TAB5X ? 42 : 135, y = TAB5_BOARD_TAB5X ? 540 : 589;

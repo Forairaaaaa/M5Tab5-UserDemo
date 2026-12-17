@@ -4,6 +4,10 @@ using namespace mcui::render;
 
 struct Board : PanelBoard {
     int starts = 0;
+    void setRtcTime(tm) override
+    {
+        ++starts;
+    }
     void startCameraCapture() override
     {
         ++starts;
@@ -113,6 +117,16 @@ int main(int, char** argv)
         if (!skeleton() || board.starts) return 4;
         replay.advance(600);
         if (replay.pixels != home || board.starts) return 5;
+
+        if (name == "rtc" || name == "gpio") {
+            replay.tap(entry.x, entry.y);
+            replay.advance(22);
+            replay.save("fade-" + name);
+            if (!skeleton() || board.starts) return 10;
+            replay.tap(entry.x, entry.y);
+            replay.advance(800);
+            if (replay.pixels != home || board.starts) return 11;
+        }
 
         // The expanding body can cover its own launcher on the second press.
         replay.tap(entry.x, entry.y);

@@ -143,8 +143,6 @@ private:
 
     void onPress(const hal::Input& event) override
     {
-        // Release the frozen opening image for immediate press feedback.
-        if (_popup.state() == Popup::Open) _popup.invalidatePreview();
         _drag_start_value = _year_row;
         for (int i = 0; i < 3; ++i) {
             if (inside(roller(i), event)) _drag_start_value = _time_values[i];

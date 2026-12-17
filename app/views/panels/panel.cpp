@@ -53,6 +53,7 @@ void Panel::input(const hal::Input& raw, bool repeat)
 
     if (raw.kind == hal::Input::Down) {
         // Pin the whole gesture to the content that was under the finger.
+        _popup.beginInteraction();
         _press_offset = contentOffset(raw);
     }
     auto event = raw;
