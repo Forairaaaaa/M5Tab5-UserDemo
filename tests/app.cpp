@@ -141,8 +141,8 @@ static int exercise(bool preview, const char* output, tab5::BootView::Transition
             replay.pointer.touch(board.now, false);
         }
         if (!app.update() || board.light != 100) return 4;
-        if (ms < 990 && (!board.events.empty() || app.runningHome())) return 5;
-        if (ms >= 1050 && ms < enter + 450 && board.events != "80 sfx ") return 6;
+        if (ms < 1000 && (!board.events.empty() || app.runningHome())) return 5;
+        if (ms >= 1000 && ms < enter + 450 && board.events != "80 sfx ") return 6;
         const auto surface = display.surface();
         auto colored       = [&](int x, int y, int w, int h) {
             for (int row = y; row < y + h; ++row)
@@ -156,22 +156,19 @@ static int exercise(bool preview, const char* output, tab5::BootView::Transition
             if (colored(490, 420, 300, 300) || colored(790, 300, 490, 115)) return 29;
             half.assign(surface.pixels, surface.pixels + tab5::screen.Area());
         }
-        if (ms == 890) {
-            // Halfway through its fade the suffix is still to the right of its resting position.
-            if (!colored(800, 300, 200, 115) || colored(697, 300, 85, 115)) return 31;
+        if (ms == 850) {
+            // Combine the two fade midpoints for comparison with the settled wordmark.
+            constexpr int left = TAB5_BOARD_TAB5X ? 667 : 692;
+            if (!colored(697, 300, 85, 115) || colored(790, 300, 490, 115)) return 31;
             for (int y = 300; y < 415; ++y) {
-                for (int x = 800; x < 1000; ++x) {
-                    const auto pixel = surface.pixels[y * surface.stride_px + x];
-                    if ((pixel >> 11) < 14 || ((pixel >> 5) & 63) < 30 || (pixel & 31) < 14) return 32;
-                }
+                const int offset = y * surface.stride_px + left;
+                std::copy_n(surface.pixels + offset, tab5::screen.width - left, half.begin() + offset);
             }
         }
         if (ms == 1800) {
             if (!colored(697, 300, 85, 115) || colored(790, 300, 490, 115)) return 33;
             // A stationary fade blends each final pixel with white at the same location.
             for (size_t i = 0; i < half.size(); ++i) {
-                // The suffix entered after the TAB fade started.
-                if (i % surface.stride_px >= 665 && i / surface.stride_px < 420) continue;
                 const auto full = surface.pixels[i];
                 for (int shift : {0, 5, 11}) {
                     const int mask     = shift == 5 ? 63 : 31;

@@ -1,7 +1,6 @@
 #pragma once
 
 #include <cstdint>
-#include <mooncake_ui/core/animator.h>
 #include <mooncake_ui/render/canvas.h>
 #include <graphics/entrance.h>
 
@@ -28,14 +27,12 @@ public:
 
 private:
     Transition _transition;
-    uint32_t _started  = 0;
-    uint8_t _opacity   = 0;
-    bool _running      = false;
-    bool _prepared     = false;
-    bool _sound_played = false;
-    mcui::core::SpringState _suffix;
-    uint32_t _suffix_elapsed = 0;
-    uint8_t _suffix_opacity  = 0;
+    uint32_t _started       = 0;
+    uint8_t _tab_opacity    = 0;
+    uint8_t _suffix_opacity = 0;
+    bool _running           = false;
+    bool _prepared          = false;
+    bool _sound_played      = false;
     HomeEntrance _entrance;
 };
 

@@ -8,9 +8,10 @@ The [desktop entry](platforms/desktop/main.cpp),
 [browser entry](platforms/web/main.cpp) and
 [device entry](platforms/tab5/main/app_main.cpp) prepare the hardware,
 input and renderer. All three drive [App](app/app.h) through the same
-[update loop](app/app.cpp). The TAB mark and version fade in at their final positions.
-The 5 or 5X suffix fades in as it slides in from the right. Its arrival
-triggers the startup sound.
+[update loop](app/app.cpp). The TAB mark and version fade in first. Halfway
+through their fade, the 5 or 5X suffix starts fading in beside TAB. The
+whole wordmark stays in place. The startup sound plays once as TAB reaches
+full opacity.
 The first time the Wi-Fi card fully opens, the device starts its access
 point and HTTP server in the background. They stay active when the card closes.
 
