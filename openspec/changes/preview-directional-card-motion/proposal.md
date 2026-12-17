@@ -4,7 +4,8 @@
 
 ## What Changes
 
-- 用 RTC、SD Card 和 Camera 对比斜向、纵向和横向展开。
+- 用 RTC、SD Card 和 Camera 确认方向和性能后，将效果推广到全部主页卡片。
+- 让骨架和正式内容共用主要区域的位置、尺寸和颜色，减小切换时的视觉变化。
 - 保留原弹簧、背景、停稳布局和打断操作，不增加页面控件。
 
 ## Capabilities
@@ -15,7 +16,7 @@
 
 ### Modified Capabilities
 
-- `peripheral-panels` 在 Tab5X Web 和实机上试用随入口位置变化的卡片轮廓。
+- `peripheral-panels` 在 Tab5X Web 和实机上使用随入口位置变化的卡片轮廓。
 
 ## Impact
 
