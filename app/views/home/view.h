@@ -70,6 +70,7 @@ public:
         P4,
         Psram,
         Flash,
+        Imu,
         ControlCount
     };
 

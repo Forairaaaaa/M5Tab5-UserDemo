@@ -1,4 +1,5 @@
 #include "overlay.h"
+#include "ball_box.h"
 #include <graphics/theme.h>
 #include <algorithm>
 
@@ -35,6 +36,9 @@ bool Popup::drawSkeleton(Canvas& canvas, uint32_t id, Rect box, bool secondary, 
     };
 
     switch (_style.skeleton) {
+        case Skeleton::Imu:
+            block(20, 20, BallBox::width, BallBox::height, cardRadius - 20, BallBox::paper);
+            break;
         case Skeleton::Chip:
             block(60, 28, 108, 108, 22, TAB5_BOARD_TAB5X ? 0xc83000 : 0xd03400);
             hint(46, 172, 136, 16);

@@ -38,6 +38,31 @@ async function checkTilt(browser) {
   await dot("tab5x", false);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await dot("tab5x", true);
+  // With the fixed positive X/Y rotations above, the lower edge is
+  // lifted and the right edge is lowered. The largest ball rolls up and right.
+  const lcd = await page.locator("#lcd-tab5x").boundingBox();
+  await page.mouse.click(lcd.x + lcd.width * 1011 / 1280, lcd.y + lcd.height * 558 / 720);
+  const pink = tilted => page.waitForFunction(tilted => {
+    const c = document.querySelector("#lcd-tab5x");
+    const ctx = document.createElement("canvas").getContext("2d");
+    ctx.canvas.width = 608;
+    ctx.canvas.height = 308;
+    ctx.drawImage(c, 580, 107, 608, 308, 0, 0, 608, 308);
+    const pixels = ctx.getImageData(0, 0, 608, 308).data;
+    let x = 0, y = 0, count = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i] < 225 || pixels[i + 1] > 115 || pixels[i + 2] < 125) continue;
+      x += (i / 4) % 608;
+      y += Math.floor(i / 4 / 608);
+      ++count;
+    }
+    return count > 12000 && (tilted ? x / count > 275 && y / count < 100 :
+      Math.abs(x / count - 247) < 2 && Math.abs(y / count - 147) < 2);
+  }, tilted, { timeout: 6000, polling: 75 });
+  await pink(false);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.mouse.move(10, 10);
+  await pink(true);
   await page.close();
   console.log("IMU follows tilt, hover and reduced motion on both boards");
 }
@@ -155,6 +180,19 @@ async function exercise(browser, software) {
     assert.equal([...assets.keys()].some(path => path.startsWith(new URL("tab5x/", base).pathname)), false);
   };
   await unstarted();
+  await tap(1011, 558);
+  await page.waitForFunction(() => {
+    const c = document.querySelector(".current canvas");
+    const [r, g, b] = window.pixel(c, 827, 254);
+    const [fr, fg, fb] = window.pixel(c, 690, 149);
+    return r > 225 && g < 115 && b > 125 && Math.min(fr, fg, fb) >= 23 && Math.max(fr, fg, fb) < 30;
+  }, null, { timeout: 5000 });
+  await page.waitForTimeout(700);
+  if (process.env.TAB5_CAPTURE) {
+    await page.screenshot({path: process.env.TAB5_CAPTURE + (software ? "/mobile.png" : "/desktop.png")});
+  }
+  await tap(1011, 558);
+  await page.waitForTimeout(800);
   // The bar is already visible in flight. Check it together with the red
   // surround and the white P4 mark at their final positions in one frame.
   const chip = open => page.waitForFunction(open => {

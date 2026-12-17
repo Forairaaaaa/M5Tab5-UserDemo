@@ -124,6 +124,9 @@ void HomePresenter::activate(Control control, uint32_t now)
         case Camera:
             _panel = cameraPanel(_devices, _notices, now);
             break;
+        case Imu:
+            _panel = imuPanel(_devices, _notices, now);
+            break;
         case P4:
         case Psram:
         case Flash:

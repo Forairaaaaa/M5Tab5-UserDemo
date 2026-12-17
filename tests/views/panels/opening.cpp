@@ -48,10 +48,11 @@ int main(int, char** argv)
         {486, 49, "mic"},     {330, 661, "headphone"},
         {865, 639, "music"},  {1238, 370, "camera"},
         {640, 523, "p4"},     {810, 520, "flash"},
-        {810, 567, "psram"},
+        {810, 567, "psram"},  {1011, 558, "imu"},
     };
     for (const auto& entry : panels) {
         Board board;
+        board.imuData.accelZ = 1;
         Replay replay(board, argv);
         const auto home = replay.pixels;
         const auto name = std::string(entry.name);

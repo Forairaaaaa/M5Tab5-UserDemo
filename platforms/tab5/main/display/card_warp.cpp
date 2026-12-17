@@ -116,6 +116,7 @@ Placeholder placeholders[] = {
     {rtcStyle},       {sdCardStyle},    {HomeView::wifiStyle}, {gpioStyle},      {gpioStyle, true},
     {powerStyles[0]}, {powerStyles[1]}, {powerStyles[2]},      {powerStyles[3]}, {i2cStyle},
     {serialStyle},    {musicStyle},     {dualMicStyle},        {headphoneStyle}, {p4Style},
+    {imuStyle},
 };
 
 const SkeletonMap* placeholder(const PopupStyle& style, bool secondary, bool horizontal)

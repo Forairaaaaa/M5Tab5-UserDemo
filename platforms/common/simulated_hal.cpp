@@ -89,13 +89,8 @@ void SimulatedHal::setRtcTime(tm time)
 
 void SimulatedHal::updateImuData()
 {
-    static std::random_device rd;
-    static std::mt19937 gen(rd());
-    static std::uniform_real_distribution<> dis(-0.1, 0.1);
-
-    imuData.accelX = dis(gen);
-    imuData.accelY = dis(gen);
-    imuData.accelZ = dis(gen);
+    // Desktop rests face up. The Web gallery overrides this with its live pose.
+    imuData = {.accelZ = 1.f};
 }
 
 /* -------------------------------------------------------------------------- */

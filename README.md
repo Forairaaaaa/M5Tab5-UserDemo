@@ -26,6 +26,17 @@ is free, both in bytes and as a percentage. The opening preview includes
 the first readings. Memory, uptime and CPU temperature refresh once a
 second while the card is open. Web and desktop use simulated readings.
 
+Tap the white crosshair panel around the pink IMU dot to open the
+[ball box](app/views/panels/system/imu.cpp). The box expands from and
+returns to the same square. The blue symbol to its left stays inactive.
+As the box reaches its full size, the balls fade in from largest to smallest
+with a gentle spring. On a tilted board they start rolling as the first ball
+appears. Closing the box clears the balls immediately.
+Tilt the board to roll the balls downhill, or flick one to set it moving.
+In the Web gallery, move the pointer off the tablet to let it tilt again.
+Standalone previews and the desktop simulator start level. Tap outside the
+box to close it.
+
 | Directory | What to change here |
 | --- | --- |
 | [views](app/views) | Boot animation, home screen and peripheral windows |

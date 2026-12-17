@@ -4,6 +4,7 @@ set(TAB5_APP_SRCS
     graphics/card_warp.cpp
     graphics/entrance.cpp
     graphics/snapshot.cpp
+    widgets/ball_box.cpp
     widgets/overlay.cpp
     widgets/scroll.cpp
     widgets/skeleton.cpp
@@ -20,6 +21,7 @@ set(TAB5_APP_SRCS
     views/panels/ports/i2c.cpp
     views/panels/ports/rs485.cpp
     views/panels/system/chip.cpp
+    views/panels/system/imu.cpp
     views/panels/system/power.cpp
     views/panels/system/rtc.cpp
 )

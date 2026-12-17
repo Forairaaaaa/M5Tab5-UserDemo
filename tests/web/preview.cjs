@@ -56,6 +56,36 @@ async function exercise(browser, board, viewport) {
   const corner = await pixels(1100, 5, 170, 85);
   const original = await pixels(385, 150, 24, 12);
 
+  const behindBall = await pixels(820, 250, 16, 16);
+  await tap(899, 527);
+  await page.waitForTimeout(delay);
+  assert.deepEqual(await pixels(820, 250, 16, 16), behindBall, "the blue IMU symbol opened the panel");
+  const dot = await pixels(1011, 558);
+  await tap(1011, 558);
+  await page.waitForFunction(dot => {
+    const ctx = document.querySelector("canvas").getContext("2d");
+    return ctx.getImageData(827, 254, 1, 1).data.every((v, i) => v === dot[i]) &&
+      ctx.getImageData(696, 177, 1, 1).data[2] > 225;
+  }, dot, { timeout: 5000 });
+  // Allow the last ball and the card spring to return to their resting sizes.
+  await page.waitForTimeout(400);
+  const pink = await pixels(827, 254);
+  assert.ok(pink[0] > 225 && pink[1] < 115 && pink[2] > 125);
+  const fieldColor = (await pixels(690, 149)).slice(0, 3);
+  assert.ok(fieldColor.every(c => c >= 23 && c < 30), "expected a charcoal IMU field");
+  const field = async () => Buffer.from(await pixels(583, 121, 600, 270));
+  const still = await field();
+  await page.waitForTimeout(250);
+  assert.ok(still.equals(await field()), "a level tablet should keep the balls still");
+  await page.mouse.move(...xy(827, 254));
+  await page.mouse.down();
+  await page.mouse.move(...xy(967, 214), { steps: 5 });
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  assert.ok(!still.equals(await field()), "a flick should move the balls");
+  await tap(30, 30);
+  await home();
+
   // Each chip opens the same panel. Only the live readouts should change.
   let identity;
   for (const [x, y] of [[640, 523], [810, 520], [810, 567]]) {
@@ -259,6 +289,37 @@ async function checkShadows(browser, url, reference) {
   }), "P4 preview has no memory readings during opening");
   await page.mouse.click(35, 35);
   await advance([100, 800, 32]);
+  // The empty snapshot stays in place while the balls pop in over it.
+  const channel = (x, y, i = 0) => page.evaluate(([x, y, i]) =>
+    document.querySelector("canvas").getContext("2d").getImageData(x, y, 1, 1).data[i], [x, y, i]);
+  await page.mouse.click(1011, 558);
+  await advance([0, 240]);
+  assert.ok(await channel(827, 254) < 30, "ball visible in the opening snapshot");
+  await advance([80, 60]);
+  const pink = await channel(827, 254);
+  const blue = await channel(1021, 203, 2);
+  assert.ok(pink > 110 && pink < 170 && blue > 30 && blue < pink, "expected a staggered fade");
+  assert.ok(await channel(667, 317, 1) < 30, "third ball appeared too early");
+  assert.ok(await channel(884, 254) < 30, "pink ball grew too early");
+  await advance([60]);
+  assert.ok(await channel(889, 254) < 30, "pink ball overshot too early");
+  await advance([55]);
+  assert.ok(await channel(894, 254) < 30, "pink ball peaked too soon");
+  await advance([55]);
+  assert.ok(await channel(894, 254) > 220 && await channel(896, 254) < 30, "expected a gentle overshoot");
+  await advance([70]);
+  assert.ok(await channel(892, 254) > 220, "pink ball snapped back too quickly");
+  await advance([80]);
+  assert.ok(await channel(827, 254) >= 248 && await channel(696, 177, 2) > 225, "balls disappeared during rebound");
+  const edge = await channel(892, 254);
+  assert.ok(edge > 90 && edge < 200, "expected a smooth edge during the return");
+  await advance([80]);
+  assert.ok(await channel(892, 254) < 30, "pink ball did not spring back");
+  await advance([220]);
+  await page.mouse.click(1011, 558);
+  await advance([0, 32]);
+  assert.ok(await channel(827, 254) < 30, "ball visible in the closing skeleton");
+  await advance([800, 32]);
   const edges = [
     ["RTC", 1062, 132, 454],
     ["SD", 594, 660, 317],

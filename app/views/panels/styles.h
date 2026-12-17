@@ -70,5 +70,7 @@ inline constexpr PopupStyle chipStyle(mcui::render::Rect source)
 inline constexpr auto p4Style    = chipStyle(centered(0, 163 + TAB5_BOARD_TAB5X, 122, 122));
 inline constexpr auto flashStyle = chipStyle(centered(170, 160 + TAB5_BOARD_TAB5X, 52, 36));
 inline constexpr auto psramStyle = chipStyle(centered(170, 207 + TAB5_BOARD_TAB5X, 52, 36));
+inline constexpr PopupStyle imuStyle{centered(371, 198 + TAB5_BOARD_TAB5X, 140, 140), centered(244, -99, 648, 348),
+                                     Skeleton::Imu};
 
 }  // namespace tab5
