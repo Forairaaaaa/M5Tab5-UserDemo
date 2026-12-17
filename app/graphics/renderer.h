@@ -12,6 +12,10 @@ namespace render = mcui::render;
 
 inline constexpr render::Rect screen{0, 0, 1280, 720};
 
+#ifdef TAB5_NATIVE_CARD_WARP
+struct WarpRows;
+#endif
+
 class Display : public render::IDisplayBackend {
 public:
     render::DisplayCaps Caps() const override
@@ -30,6 +34,15 @@ public:
     {
         return false;
     }
+
+#ifdef TAB5_NATIVE_CARD_WARP
+    // Only the device strip rasterizer understands deferred color spans.
+    // Full-frame renderers and snapshot captures keep ordinary RGB565.
+    virtual WarpRows* beginWarpFrame()
+    {
+        return nullptr;
+    }
+#endif
 
     // Presentation errors cannot be returned through IDisplayBackend::Present.
     virtual bool presented() const = 0;
@@ -73,7 +86,15 @@ public:
         slot.arena.Reset();
         _current.Clear();
         render::Canvas canvas(_current, screen, &slot.arena);
-        if (!draw(canvas) || canvas.TruncatedTextCount() || canvas.IgnoredTransformCount()) {
+#ifdef TAB5_NATIVE_CARD_WARP
+        const auto previous = _activeRows;
+        _activeRows         = _display.beginWarpFrame();
+#endif
+        const bool drawn = draw(canvas);
+#ifdef TAB5_NATIVE_CARD_WARP
+        _activeRows = previous;
+#endif
+        if (!drawn || canvas.TruncatedTextCount() || canvas.IgnoredTransformCount()) {
             invalidate();
             _stats = {.status = render::RenderStatus::kScratchExhausted};
             return false;
@@ -95,12 +116,22 @@ public:
         return true;
     }
 
+#ifdef TAB5_NATIVE_CARD_WARP
+    static WarpRows* warpRows()
+    {
+        return _activeRows;
+    }
+#endif
+
     const render::FrameStats& stats() const
     {
         return _stats;
     }
 
 private:
+#ifdef TAB5_NATIVE_CARD_WARP
+    static inline thread_local WarpRows* _activeRows = nullptr;
+#endif
     static constexpr size_t _command_capacity = 512;
     static constexpr size_t _index_slots      = render::DisplayList::RecommendedIndexCapacity(_command_capacity);
 

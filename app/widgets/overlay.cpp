@@ -173,6 +173,9 @@ bool Popup::draw(Canvas& canvas, uint32_t id, const Snapshot::Paint& content, Re
     // Bake on the near-invisible launch sample without submitting an empty
     // card. During the fade, avoid blending an entire RGB565 preview.
     if (opacity < 16 && openingSkeleton()) {
+#ifdef TAB5_NATIVE_CARD_WARP
+        if (content && directional() && deferPreview(canvas, content)) return true;
+#endif
         if (content) _previews[secondary.Empty() ? 0 : 1].freeze(canvas, target, _style.fill, content);
         return true;
     }

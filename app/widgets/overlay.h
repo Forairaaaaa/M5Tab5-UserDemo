@@ -110,6 +110,9 @@ private:
         return (_style.skeleton == Skeleton::Calendar || _style.skeleton == Skeleton::Pins) && opacity() < 255;
     }
 
+#ifdef TAB5_NATIVE_CARD_WARP
+    bool deferPreview(mcui::render::Canvas& canvas, const Snapshot::Paint& content) const;
+#endif
     bool drawSkeleton(mcui::render::Canvas& canvas, uint32_t id, mcui::render::Rect box, bool secondary,
                       int alpha) const;
 #ifdef TAB5_CARD_WARP

@@ -1,6 +1,9 @@
 #pragma once
 
 #include "damage.h"
+#ifdef TAB5_NATIVE_CARD_WARP
+#include "warp_rows.h"
+#endif
 #include "occlusion.h"
 #include <array>
 #include <cstring>
@@ -13,8 +16,13 @@ namespace render = mcui::render;
 constexpr int nativeWidth  = screen.height;
 constexpr int nativeHeight = screen.width;
 constexpr int stripRows    = 32;
-constexpr int stripPixels  = screen.width * stripRows;
-constexpr int framePixels  = nativeWidth * nativeHeight;
+#ifdef TAB5_NATIVE_CARD_WARP
+constexpr int fastRows = 64;
+#else
+constexpr int fastRows = stripRows;
+#endif
+constexpr int stripPixels = screen.width * stripRows;
+constexpr int framePixels = nativeWidth * nativeHeight;
 
 constexpr render::Rect physical(render::Rect area)
 {
@@ -44,6 +52,13 @@ public:
     {
         return *this;
     }
+
+#ifdef TAB5_NATIVE_CARD_WARP
+    WarpRows* beginWarpFrame() final
+    {
+        return _warp.begin();
+    }
+#endif
 
     bool presentScaled(const render::DrawCmd& cmd) final
     {
@@ -83,12 +98,15 @@ public:
         if (!_frame_ok) {
             return;
         }
-        if (!_back || !_front || !screen.Contains(area) || area.height > stripRows || !src.Valid() ||
+        if (!_back || !_front || !screen.Contains(area) || area.height > fastRows || !src.Valid() ||
             src.format != render::PixelFormat::kRgb565 || src.width != area.width || src.height != area.height) {
             _frame_ok = false;
             return;
         }
 
+#ifdef TAB5_NATIVE_CARD_WARP
+        if (_warp.fused) _warp.draw(src, {area.x, area.y}, area);
+#endif
         const auto target = physical(area);
         if (!_updated.mark(target)) {
             _frame_ok = false;
@@ -149,12 +167,24 @@ public:
         }
         _previous.restore(_back, _front, _updated);
         _flipping = submit(_back);
+#ifdef TAB5_NATIVE_CARD_WARP
+        // Only scratch is used while building the next warp. BeginFrame
+        // waits for this flip before the first write to either DSI page.
+        if (_flipping && _warp.preview) {
+            _warp.preview();
+            _warp.preview = {};
+            return;
+        }
+        if (_flipping && _warp.fused) return;
+#endif
         _frame_ok = _flipping && finish_flip();
     }
 
     bool presented() const final
     {
-        return _frame_ok && !_flipping && !_pending[0] && !_pending[1];
+        // All submitted strips have retired. A queued warp flip is owned
+        // by the display and must complete before the next BeginFrame.
+        return _frame_ok && !_pending[0] && !_pending[1];
     }
 
 protected:
@@ -164,6 +194,10 @@ protected:
         _back        = back;
         _buffers     = {first, second};
         _accelerated = first && second;
+#ifdef TAB5_NATIVE_CARD_WARP
+        _warp.lines.reset(new (std::nothrow) WarpRows::Row[screen.height]);
+        _warp.columns.reset(new (std::nothrow) WarpRows::Column[screen.width]);
+#endif
     }
 
     bool drain()
@@ -184,16 +218,32 @@ protected:
     }
 
 private:
+#ifdef TAB5_NATIVE_CARD_WARP
+    WarpRows _warp;
+#endif
     Occlusion _occlusion;
     render::SoftwareRasterizer _software;
     render::RenderStatus PrepareFrame(const render::DisplayList& list, const render::Rect& viewport) override
     {
+#ifdef TAB5_NATIVE_CARD_WARP
+        // A notice or cursor after the card must still be composited. Only
+        // replace the whole replay when the card is the topmost command.
+        _warp.fused = _warp.home && list.Count() && _warp.matches(list.Data()[list.Count() - 1]);
+        if (_warp.fused) {
+            const auto layer = list.Data()[list.Count() - 1].z_layer;
+            for (size_t i = 0; i + 1 < list.Count(); ++i)
+                if (list.Data()[i].z_layer > layer) _warp.fused = false;
+        }
+#endif
         _occlusion.prepare(list);
         return _software.PrepareFrame(list, viewport);
     }
 
     void FinishSurface(const render::Surface& dst) override
     {
+#ifdef TAB5_NATIVE_CARD_WARP
+        if (_warp.fused) return;
+#endif
         if (_frame_ok) _software.FinishSurface(dst);
     }
 
@@ -202,6 +252,9 @@ private:
     void FillRectRaw(const render::Surface& dst, const render::Point& origin, const render::Rect& clip,
                      render::Color color, const render::IMaskSpanProvider* mask) override
     {
+#ifdef TAB5_NATIVE_CARD_WARP
+        if (_warp.fused) return;
+#endif
         if (_frame_ok) _software.FillRectRaw(dst, origin, clip, color, mask);
     }
 
@@ -209,7 +262,15 @@ private:
               const render::DrawCmd& cmd, const render::IMaskSpanProvider* mask) override
     {
         if (!_frame_ok) return;
-        _occlusion.draw(cmd, clip, [&](render::Rect part) { _software.Draw(dst, origin, part, cmd, mask); });
+#ifdef TAB5_NATIVE_CARD_WARP
+        if (_warp.fused) return;
+#endif
+        _occlusion.draw(cmd, clip, [&](render::Rect part) {
+#ifdef TAB5_NATIVE_CARD_WARP
+            if (_warp.matches(cmd)) return _warp.draw(dst, origin, part);
+#endif
+            _software.Draw(dst, origin, part, cmd, mask);
+        });
     }
 
     bool finish_flip()

@@ -1,6 +1,7 @@
 #include "shadow.h"
 #ifdef TAB5_NATIVE_CARD_WARP
 #include "warp_work.h"
+#include "warp_rows.h"
 #endif
 #include <graphics/corners.h>
 #include <algorithm>
@@ -415,18 +416,21 @@ bool CardShadow::draw(Canvas& canvas, Gaussian& blur, FramePool::Buffer& scratch
             const int pad     = detail == int(std::size(blends)) ? reach : _motionReach;
             const int x0 = box.x - pad, x1 = box.Right() + pad;
             const int y0 = box.y + _shift - pad, y1 = box.Bottom() + _shift + pad;
-            const int top = common.y + radius, bottom = common.Bottom() - radius;
+            // A square inset by a third of the radius clears the arc in
+            // both axes, even after rounding a section to whole pixels.
+            constexpr int inset = (radius + 2) / 3 + 1;
+            const int top = common.y + inset, bottom = common.Bottom() - inset;
             auto band = [&](int x, int y, int w, int h) {
                 auto area = screen.Intersect({int16_t(x), int16_t(y), int16_t(w), int16_t(h)});
                 if (!area.Empty()) _bands[_count++] = area;
             };
-            if (!focus.opaque || common.width < 4 || bottom <= top) {
+            if (!focus.opaque || common.width <= 2 * inset || bottom <= top) {
                 band(x0, y0, x1 - x0, y1 - y0);
             } else {
                 band(x0, y0, x1 - x0, top - y0);
                 band(x0, bottom, x1 - x0, y1 - bottom);
-                band(x0, top, common.x + 2 - x0, bottom - top);
-                band(common.Right() - 2, top, x1 - common.Right() + 2, bottom - top);
+                band(x0, top, common.x + inset - x0, bottom - top);
+                band(common.Right() - inset, top, x1 - common.Right() + inset, bottom - top);
             }
             rectangular = false;
         }
@@ -479,6 +483,14 @@ bool CardShadow::draw(Canvas& canvas, Gaussian& blur, FramePool::Buffer& scratch
             }
         }
     }
+#ifdef TAB5_NATIVE_CARD_WARP
+    if (auto* rows = Renderer::warpRows(); rows && focus.warp) {
+        rows->home   = !prior && focus.secondary.Empty() ? blur.planes()[0] : nullptr;
+        rows->shadow = {};
+        for (size_t i = 0; i < _count; ++i) rows->shadow = rows->shadow.Union(_bands[i]);
+        rows->scratch = pixels;
+    }
+#endif
     for (size_t i = 0; i < _count; ++i) {
         const auto r    = _bands[i];
         const auto view = SurfaceView::FromRgb565(pixels + r.y * _stride + r.x, r.width, r.height, _stride);
