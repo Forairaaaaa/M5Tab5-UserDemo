@@ -4,16 +4,15 @@
 
 namespace tab5 {
 
-// A single opaque preview usually covers most of the damaged strip. Mooncake
-// UI culls whole strips. Also skip the covered part of a strip at its edges.
+// The GPIO windows move apart. Keep a separate cover for each opaque interior
+// so the artwork and card fills behind both previews can be skipped.
 class Occlusion {
 public:
     void prepare(const render::DisplayList& list)
     {
-        _cover = nullptr;
-        _area  = {};
-        for (size_t i = 1; i < list.Count(); ++i) {
-            const auto& cmd = list.Data()[i];
+        _count = 0;
+        for (size_t i = list.Count(); i > 1 && _count < _covers.size();) {
+            const auto& cmd = list.Data()[--i];
             if (cmd.alpha_mask || cmd.blend_mode > render::BlendMode::kSrc) continue;
             auto bounds = cmd.bounds;
             if (cmd.type == render::CmdType::kRoundRect) {
@@ -28,30 +27,40 @@ public:
                 continue;
             }
             const auto area = bounds.Intersect(cmd.clip);
-            if (area.Area() >= 64 * 64 && area.Area() > _area.Area()) {
-                _area  = area;
-                _cover = &cmd;
+            if (area.Area() < 64 * 64) continue;
+            size_t slot = _count++;
+            while (slot && area.x < _covers[slot - 1].area.x) {
+                _covers[slot] = _covers[slot - 1];
+                --slot;
             }
+            _covers[slot] = {&cmd, area};
         }
     }
 
     template <typename Draw>
     void draw(const render::DrawCmd& cmd, render::Rect clip, Draw paint) const
     {
-        if (!_cover || cmd.z_layer != _cover->z_layer || &cmd >= _cover || !_area.Intersects(clip)) {
-            paint(clip);
-            return;
+        int left = clip.x;
+        for (size_t i = 0; i < _count; ++i) {
+            const auto& [cover, area] = _covers[i];
+            if (area.x >= clip.Right()) break;
+            if (area.Right() <= left || area.y > clip.y || area.Bottom() < clip.Bottom() ||
+                cover->z_layer != cmd.z_layer || cover <= &cmd)
+                continue;
+            if (area.x > left) paint({int16_t(left), clip.y, int16_t(area.x - left), clip.height});
+            left = area.Right();
+            if (left >= clip.Right()) return;
         }
-        const auto cut = _area.Intersect(clip);
-        if (clip.y < cut.y) paint({clip.x, clip.y, clip.width, int16_t(cut.y - clip.y)});
-        if (clip.x < cut.x) paint({clip.x, cut.y, int16_t(cut.x - clip.x), cut.height});
-        if (clip.Right() > cut.Right()) paint({cut.Right(), cut.y, int16_t(clip.Right() - cut.Right()), cut.height});
-        if (clip.Bottom() > cut.Bottom())
-            paint({clip.x, cut.Bottom(), clip.width, int16_t(clip.Bottom() - cut.Bottom())});
+        paint({int16_t(left), clip.y, int16_t(clip.Right() - left), clip.height});
     }
 
 private:
-    const render::DrawCmd* _cover = nullptr;
-    render::Rect _area;
+    struct Cover {
+        const render::DrawCmd* command;
+        render::Rect area;
+    };
+    // Two windows with a preview, a rounded fill and four shadow bands each.
+    std::array<Cover, 12> _covers{};
+    size_t _count = 0;
 };
 }  // namespace tab5

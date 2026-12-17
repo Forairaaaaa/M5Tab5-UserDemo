@@ -97,15 +97,15 @@ static bool matches(const Panel& panel, const Pixels& image)
     return true;
 }
 
-// Compare the device's two reusable 16-row surfaces to a fresh full frame.
+// Compare the device's reusable DMA surfaces to a fresh full frame.
 // The preview moves inside a rounded border and can cover the artwork,
 // partially transparent controls and the border itself.
-static bool overlays(const Pixels& image)
+static bool overlays(const Pixels& image, int width, int height)
 {
     TestScreen reference;
     Panel panel;
     const auto strip = [&](int slot) {
-        return Surface::FromBytes(panel.staging[slot].data(), 1280, tab5::Damage::tile, 2560, PixelFormat::kRgb565);
+        return Surface::FromBytes(panel.staging[slot].data(), width, height, width * 2, PixelFormat::kRgb565);
     };
     auto renderer = std::make_unique<tab5::Renderer>(panel, strip(0), strip(1));
     for (int x : {65, 212, 229, 400, 229, 212, 65, 0}) {
@@ -126,7 +126,14 @@ static bool overlays(const Pixels& image)
                     !canvas.PopClip())
                     return false;
             }
-            return canvas.RoundRect(5, {int16_t(x + 72), 145, 23, 23}, 11, Color::FromHex(0xbbee22));
+            // The second group briefly overlaps the first and then moves clear.
+            // Both the clipped preview and the card beneath it cover earlier commands.
+            const int16_t left = 920 - x;
+            const auto group   = SurfaceView::FromRgb565(image.data(), 312, 452, 1280);
+            return canvas.RoundRect(5, {int16_t(x + 72), 145, 23, 23}, 11, Color::FromHex(0xbbee22)) &&
+                   canvas.RoundRect(6, {left, 74, 336, 476}, 36, fill, 1, Color::FromHex(0x444444)) &&
+                   canvas.BlitSurface(7, group, {int16_t(left + 12), 86}) &&
+                   canvas.RoundRect(8, {int16_t(left + 90), 110, 137, 164}, 18, Color::FromHex(0xcc8844));
         };
         reference.renderer->invalidate();
         if (!reference.renderer->frame(draw) || !renderer->frame(draw) || !matches(panel, reference.pixels))
@@ -177,7 +184,7 @@ int main()
     for (int y = 0; y < 720; ++y) {
         for (int x = 0; x < 1280; ++x) image[y * 1280 + x] = (y << 6) | (x & 63);
     }
-    if (!overlays(image)) return 23;
+    if (!overlays(image, 640, 32) || !overlays(image, 1280, 32)) return 23;
     if (!scaled_frames()) return 24;
     image.front()     = 0xf800;
     image[1279]       = 0x07e0;
@@ -203,7 +210,7 @@ int main()
     // completion must leave both strips intact across retries.
     Panel direct;
     auto transfer = [&](int slot) {
-        return Surface::FromBytes(direct.staging[slot].data(), 1280, tab5::Damage::tile, 2560, PixelFormat::kRgb565);
+        return Surface::FromBytes(direct.staging[slot].data(), 640, tab5::stripRows, 1280, PixelFormat::kRgb565);
     };
     renderer       = std::make_unique<tab5::Renderer>(direct, transfer(0), transfer(1));
     direct.stalled = 0;
@@ -212,9 +219,9 @@ int main()
     const auto second = direct.staging[1];
     image[60] ^= 0xffff;
     if (renderer->frame(draw) || direct.staging[0] != first || direct.staging[1] != second || direct.bad) return 20;
-    direct.stalled = -1;
-    if (!renderer->frame(draw) || !matches(direct, image) || direct.submissions != 2 + 720 / tab5::Damage::tile)
-        return 21;
+    direct.stalled      = -1;
+    constexpr int tiles = 2 * ((720 + tab5::stripRows - 1) / tab5::stripRows);
+    if (!renderer->frame(draw) || !matches(direct, image) || direct.submissions != 2 + tiles) return 21;
     direct.reject = direct.submissions + 2;
     image[100] ^= 0xff;
     renderer->invalidate();

@@ -41,6 +41,7 @@ public:
     Renderer(Display& display, render::Surface primary, render::Surface secondary = {})
         : _display(display),
           _current(_first_frame.commands.data(), _command_capacity, _first_frame.index.data(), _index_slots),
+          // Keep disjoint GPIO damage local even when the two shadows exceed the default 65% cutoff.
           _compositor(display, display.rasterizer(_raster),
                       {
                           .mode                    = primary.height == screen.height ? render::RenderMode::kDirectBuffer
@@ -50,6 +51,7 @@ public:
                           .prev_cmd_storage        = _second_frame.commands.data(),
                           .prev_cmd_capacity       = _command_capacity,
                           .clear_color             = render::Color::FromHex(0xffffff),
+                          .dirty_config            = {.full_frame_threshold_percent = 100},
                           .prev_cmd_index_slots    = _second_frame.index.data(),
                           .prev_cmd_index_capacity = _index_slots,
                       })
