@@ -26,6 +26,7 @@ private:
 
     esp_lcd_panel_handle_t _panel = nullptr;
     SemaphoreHandle_t _scanned    = nullptr;
+    int16_t _rows                 = stripRows;
     int16_t _width                = screen.width;
     uint16_t* _raster             = nullptr;
     ppa_client_handle_t _client   = nullptr;

@@ -76,7 +76,7 @@ esp_err_t DsiDisplay::open(esp_lcd_panel_handle_t panel)
 render::Surface DsiDisplay::surface(unsigned slot) const
 {
     if (slot >= _staging.size() || (_raster && slot)) return {};
-    return render::Surface::FromBytes(_raster ? _raster : _staging[slot], _width, stripRows, _width * 2,
+    return render::Surface::FromBytes(_raster ? _raster : _staging[slot], _width, _rows, _width * 2,
                                       render::PixelFormat::kRgb565);
 }
 
@@ -92,12 +92,11 @@ esp_err_t DsiDisplay::enable_ppa(const void* front, const void* back)
         return ESP_ERR_INVALID_SIZE;
     }
 
-    // Two 640 x 32 tiles still cost 80 KiB. Each GPIO card fits in one
-    // column, halving DMA submissions compared with 1280 x 16 strips.
-    // Keep full-width strips when falling back to PSRAM.
-    auto reserve = [&](int width, uint32_t caps) {
+    // Keep the same two 40 KiB SRAM slots. Taller tiles on Tab5X
+    // reduce repeated invalidation of portrait scan lines by the PPA.
+    auto reserve = [&](int width, int rows, uint32_t caps) {
         for (auto& strip : _staging) {
-            strip = static_cast<uint16_t*>(heap_caps_aligned_alloc(alignment, stripRows * width * 2, caps));
+            strip = static_cast<uint16_t*>(heap_caps_aligned_alloc(alignment, rows * width * 2, caps));
             if (!strip) {
                 for (auto& allocated : _staging) {
                     heap_caps_free(allocated);
@@ -107,15 +106,16 @@ esp_err_t DsiDisplay::enable_ppa(const void* front, const void* back)
             }
         }
         _width = width;
+        _rows  = rows;
         return true;
     };
-    constexpr int fastWidth       = screen.width / 2;
+    constexpr int fastWidth       = stripPixels / (2 * fastRows);
     constexpr size_t reserveBytes = 128 * 1024;
-    constexpr size_t stagingBytes = 2 * stripRows * fastWidth * sizeof(uint16_t);
+    constexpr size_t stagingBytes = 2 * fastRows * fastWidth * sizeof(uint16_t);
     const bool internal =
         heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) >= reserveBytes + stagingBytes &&
-        reserve(fastWidth, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
-    if (!internal && !reserve(screen.width, _dma_caps)) return ESP_ERR_NO_MEM;
+        reserve(fastWidth, fastRows, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+    if (!internal && !reserve(screen.width, stripRows, _dma_caps)) return ESP_ERR_NO_MEM;
     for (auto& done : _done) {
         done = xSemaphoreCreateBinary();
         if (!done) return ESP_ERR_NO_MEM;

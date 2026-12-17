@@ -40,6 +40,33 @@ public:
     template <typename Draw>
     void draw(const render::DrawCmd& cmd, render::Rect clip, Draw paint) const
     {
+#ifdef TAB5_NATIVE_CARD_WARP
+        // Cut the home and rounded fill at the edges of an overlapping
+        // preview, even when the cover starts in the middle of this strip.
+        if (cmd.bounds.Contains(screen) || cmd.type == render::CmdType::kRoundRect) {
+            int y = clip.y;
+            while (y < clip.Bottom()) {
+                int end = clip.Bottom();
+                for (size_t i = 0; i < _count; ++i) {
+                    const auto& area = _covers[i].area;
+                    if (area.x >= clip.Right()) break;
+                    if (area.Right() <= clip.x) continue;
+                    if (area.y > y) end = std::min<int>(end, area.y);
+                    if (area.Bottom() > y) end = std::min<int>(end, area.Bottom());
+                }
+                row(cmd, {clip.x, int16_t(y), clip.width, int16_t(end - y)}, paint);
+                y = end;
+            }
+            return;
+        }
+#endif
+        row(cmd, clip, paint);
+    }
+
+private:
+    template <typename Draw>
+    void row(const render::DrawCmd& cmd, render::Rect clip, Draw paint) const
+    {
         int left = clip.x;
         for (size_t i = 0; i < _count; ++i) {
             const auto& [cover, area] = _covers[i];
@@ -54,7 +81,6 @@ public:
         paint({int16_t(left), clip.y, int16_t(clip.Right() - left), clip.height});
     }
 
-private:
     struct Cover {
         const render::DrawCmd* command;
         render::Rect area;

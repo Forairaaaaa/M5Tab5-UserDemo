@@ -1,4 +1,5 @@
 #include "panel_test.h"
+#include "scanout_panel.h"
 #include <display/backdrop.h>
 #include <frame_pool.h>
 #include <views/panels/styles.h>
@@ -78,6 +79,56 @@ static bool checkHandoff(tab5::PopupStyle style)
     return true;
 }
 
+static bool checkScanout(Replay& view, int x, int y)
+{
+    using namespace mcui::render;
+    scanout_test::Panel panel;
+    const auto strip = [&](int slot) {
+        constexpr int width = tab5::stripPixels / (2 * tab5::fastRows);
+        return Surface::FromBytes(panel.staging[slot].data(), width, tab5::fastRows, width * 2, PixelFormat::kRgb565);
+    };
+    auto display = std::make_unique<tab5::Renderer>(panel, strip(0), strip(1));
+    auto frame   = [&](bool overlay = false) {
+        auto draw = [&](Canvas& canvas) {
+            if (!view.home.draw(canvas)) return false;
+            return !overlay || canvas.RoundRect(4000, {727, 309, 170, 81}, 20, Color::FromHex(0x4588dd, 170));
+        };
+        view.renderer->invalidate();
+        return view.renderer->frame(draw) && display->frame(draw) && matches(panel, view.pixels);
+    };
+    if (!frame()) return false;
+    view.tap(x, y);
+    if (!frame()) return false;
+    for (int i = 0; i < 36; ++i) {
+        if (i == 6) view.tap(20, 20);
+        if (i == 9) view.tap(x, y);
+        view.advance(17);
+        if (i == 3) {
+            // A queued animation page still owns both buffers. Simulate
+            // a late refresh and retry the same frame once it arrives.
+            const auto front = panel.frame, back = panel.back;
+            const auto count = panel.submissions;
+            panel.scanning   = true;
+            if (frame() || panel.presented() || panel.submissions != count || panel.frame != front ||
+                panel.back != back)
+                return false;
+            panel.scanning = false;
+        }
+        // Draw across the card edge and then remove the overlay while
+        // the shape is moving. Both paths must match a full repaint.
+        if (!frame(i == 4 || i == 13)) return false;
+    }
+    view.advance(800);
+    if (!frame()) return false;
+    view.tap(20, 20);
+    for (int i = 0; i < 21; ++i) {
+        view.advance(17);
+        if (!frame(i == 5)) return false;
+    }
+    view.advance(800);
+    return frame();
+}
+
 int main(int, char** argv)
 {
     using tab5::centered;
@@ -112,5 +163,6 @@ int main(int, char** argv)
         view.save(std::string(name) + "-close");
         view.advance(800);
         if (view.pixels != home) return 3;
+        if (!checkScanout(view, x, y)) return 7;
     }
 }

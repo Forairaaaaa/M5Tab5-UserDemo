@@ -1,6 +1,9 @@
 #pragma once
 
 #include <graphics/renderer.h>
+#ifdef TAB5_NATIVE_CARD_WARP
+#include "warp_work.h"
+#endif
 #include <array>
 #include <bit>
 #include <cstring>
@@ -30,7 +33,24 @@ public:
     // time that this frame didn't overwrite. A full-screen camera needs no copy.
     void restore(uint16_t* back, const uint16_t* front, const Damage& updated) const
     {
-        for (size_t row = 0; row < _rows.size(); ++row) {
+#ifdef TAB5_NATIVE_CARD_WARP
+        // The first smaller update after a large transition leaves two
+        // wide margins to restore. Split disjoint native scan lines only.
+        int first = 0, last = _rows.size();
+        while (first < last && !(_rows[first] & ~updated._rows[first])) ++first;
+        if (first == last) return;
+        while (!(_rows[last - 1] & ~updated._rows[last - 1])) --last;
+        WarpWork::split(first * tile, last * tile, tile,
+                        [&](int start, int end) { copyRows(back, front, updated, start / tile, end / tile); });
+#else
+        copyRows(back, front, updated, 0, _rows.size());
+#endif
+    }
+
+private:
+    void copyRows(uint16_t* back, const uint16_t* front, const Damage& updated, int start, int end) const
+    {
+        for (int row = start; row < end; ++row) {
             auto missing = _rows[row] & ~updated._rows[row];
             while (missing) {
                 const int first = std::countr_zero(missing);
@@ -44,7 +64,6 @@ public:
         }
     }
 
-private:
     std::array<uint64_t, screen.width / tile> _rows{};
 };
 
