@@ -15,8 +15,8 @@ constexpr int _tab_y    = TAB5_BOARD_TAB5X ? 321 : 309;
 constexpr int _suffix_x = TAB5_BOARD_TAB5X ? 667 : 692;
 constexpr int _suffix_y = TAB5_BOARD_TAB5X ? 321 : 308;
 
-constexpr uint32_t _sound_at   = 1000;
-constexpr uint32_t _logo_start = _sound_at - HomeEntrance::duration;
+constexpr uint32_t _logo_start = 550;
+constexpr uint32_t _logo_end   = _logo_start + HomeEntrance::duration;
 constexpr uint32_t _enter_at   = 3010;
 
 uint8_t opacity(uint32_t ms, uint32_t start, uint32_t duration)
@@ -61,10 +61,10 @@ BootView::Step BootView::update(uint32_t now)
     }
     const auto elapsed = now - _started;
     Step step;
-    if (!_sound_played && elapsed >= _sound_at) {
-        _turn         = {};
+    if (!_sound_played && elapsed >= _logo_start) {
         _sound_played = step.playSound = true;
     }
+    if (elapsed >= _logo_end && _logo_elapsed < HomeEntrance::duration) _turn = {};
     if (elapsed >= _enter_at + HomeEntrance::duration) {
         _entrance.release();
         step.finished = true;
@@ -72,7 +72,7 @@ BootView::Step BootView::update(uint32_t now)
     }
 
     const auto logo    = elapsed > _logo_start ? std::min(elapsed - _logo_start, HomeEntrance::duration) : 0;
-    const auto version = opacity(elapsed, 200, _sound_at - 200);
+    const auto version = opacity(elapsed, 200, _logo_end - 200);
     step.redraw        = logo != _logo_elapsed || version != _version_opacity;
     _logo_elapsed      = logo;
     _version_opacity   = version;

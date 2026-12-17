@@ -141,8 +141,9 @@ static int exercise(bool preview, const char* output, tab5::BootView::Transition
             replay.pointer.touch(board.now, false);
         }
         if (!app.update() || board.light != 100) return 4;
-        if (ms < 1000 && (!board.events.empty() || app.runningHome())) return 5;
-        if (ms >= 1000 && ms < enter + 450 && board.events != "80 sfx ") return 6;
+        if (ms < 550 && (!board.events.empty() || app.runningHome())) return 5;
+        if (ms >= 550 && ms < enter + 450 && board.events != "80 sfx ") return 6;
+        if (ms == 550 && (!app.update() || board.events != "80 sfx ")) return 35;
         const auto surface = display.surface();
         auto colored       = [&](int x, int y, int w, int h) {
             for (int row = y; row < y + h; ++row)
