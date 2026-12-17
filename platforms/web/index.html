@@ -27,23 +27,11 @@
       -webkit-touch-callout: none;
     }
 
-    output, button { position: absolute; }
-    button {
-      font: inherit;
-      font-weight: 600;
-      padding: 14px 24px;
-      background: #fff;
-      color: #161719;
-      border: 0;
-      border-radius: 12px;
-      cursor: pointer;
-    }
-    button:focus-visible { outline: 3px solid #39baff; outline-offset: 4px; }
+    output { position: absolute; }
   </style>
 </head>
 <body>
   <canvas width="1280" height="720" aria-label="@board_name@ touchscreen"></canvas>
-  <button type="button" hidden>Start @board_name@ with sound</button>
   <output>Loading @board_name@…</output>
   <script type="module">
     const canvas = document.querySelector("canvas");
@@ -108,31 +96,9 @@
       console.error(error);
     }
 
-    async function prepareStartupSound() {
-      if (new URLSearchParams(location.search).get("sound") !== "1") return () => {};
-      const button = document.querySelector("button");
-      status.hidden = true;
-      button.hidden = false;
-      await new Promise(resolve => button.addEventListener("click", resolve, { once: true }));
-      button.hidden = true;
-      status.hidden = false;
-
-      // Unlock audio on the gesture and decode before starting the shared boot clock.
-      const audio = new AudioContext();
-      await audio.resume();
-      const response = await fetch(asset("startup_sfx.mp3"));
-      if (!response.ok) throw new Error("Could not load startup sound");
-      const source = audio.createBufferSource();
-      source.buffer = await audio.decodeAudioData(await response.arrayBuffer());
-      source.connect(audio.destination);
-      source.onended = () => audio.close();
-      return () => source.start();
-    }
-
     try {
-      const playStartupSfx = await prepareStartupSound();
       const { default: start } = await import(asset("app.js"));
-      await start({ paint, bindPointer, playStartupSfx, locateFile: asset, onAbort: failed });
+      await start({ paint, bindPointer, locateFile: asset, onAbort: failed });
     } catch (error) {
       failed(error);
     }

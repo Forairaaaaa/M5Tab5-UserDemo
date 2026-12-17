@@ -47,7 +47,8 @@ async function exercise(browser, board, viewport) {
   await home();
   assert.ok(assets.get("app.wasm"));
   assert.equal(assets.get("app.js"), assets.get("app.wasm"));
-  assert.ok(!assets.has("startup_sfx.mp3"), "default preview remains silent");
+  assert.equal(await page.locator("button").count(), 0);
+  assert.ok(!assets.has("startup_sfx.mp3"));
   const corner = await pixels(1100, 5, 170, 85);
   const original = await pixels(385, 150, 24, 12);
 
@@ -150,21 +151,6 @@ async function exercise(browser, board, viewport) {
   assert.deepEqual(await pixels(1011, 440), fill);
   await tap(40, 40);
   await home();
-
-  // A user gesture unlocks audio. The shared boot step fires the sound once.
-  await page.addInitScript(() => {
-    window.startupSounds = [];
-    const start = AudioBufferSourceNode.prototype.start;
-    AudioBufferSourceNode.prototype.start = function (...args) {
-      window.startupSounds.push(this.context.state);
-      return start.apply(this, args);
-    };
-  });
-  await page.goto(new URL("?sound=1", page.url()).href);
-  await page.getByRole("button", { name: /with sound/ }).click();
-  await home();
-  assert.deepEqual(await page.evaluate(() => window.startupSounds), ["running"]);
-  assert.equal(assets.get("startup_sfx.mp3"), assets.get("app.wasm"));
   assert.deepEqual(errors, []);
   console.log(board, "passed", viewport);
   await page.close();

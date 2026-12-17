@@ -71,12 +71,8 @@ python3 -m http.server 8125 --bind 127.0.0.1 --directory build/web/site
 
 Open [Tab5X](http://127.0.0.1:8125/) or [Tab5](http://127.0.0.1:8125/tab5/).
 The app runs locally in the browser. Click, tap or drag on the canvas.
-The preview is silent by default. To check the startup sound, open
-[Tab5X with sound](http://127.0.0.1:8125/?sound=1) or
-[Tab5 with sound](http://127.0.0.1:8125/tab5/?sound=1) and press the start
-button. The browser loads the same MP3 as the device before starting the
-animation. Other peripherals remain simulated. The preview does not access
-the host camera, microphone or filesystem.
+The preview is silent and uses simulated peripherals. It does not access the
+host camera, microphone or filesystem.
 
 The first build downloads Emscripten 4.0.23 and its Node runtime into
 `.cache/emsdk`. The script keeps its configuration and caches under the
