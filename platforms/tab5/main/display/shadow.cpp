@@ -2,6 +2,7 @@
 #include <graphics/corners.h>
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #ifdef ESP_PLATFORM
 #include <driver/ppa.h>
 #include <esp_heap_caps.h>
@@ -50,10 +51,8 @@ constexpr int _height       = screen.height + 2 * _pad;
 uint8_t* _atlas             = nullptr;
 ppa_client_handle_t _client = nullptr;
 
-bool stamp(const uint16_t* source, uint16_t* target, Rect box, Rect band, int current)
+ppa_blend_oper_config_t blendConfig(const uint16_t* source, uint16_t* target, int current)
 {
-    const int cx = box.x + box.width / 2;
-    const int cy = box.y + box.height / 2 + _shift;
     ppa_blend_oper_config_t op{};
     op.in_bg.buffer = source;
     op.in_bg.pic_w = op.out.pic_w = screen.width;
@@ -68,6 +67,14 @@ bool stamp(const uint16_t* source, uint16_t* target, Rect box, Rect band, int cu
     op.out.buffer                       = target;
     op.out.buffer_size                  = screen.Area() * 2;
     op.mode                             = PPA_TRANS_MODE_BLOCKING;
+    return op;
+}
+
+bool stamp(const uint16_t* source, uint16_t* target, Rect box, Rect band, int current)
+{
+    const int cx = box.x + box.width / 2;
+    const int cy = box.y + box.height / 2 + _shift;
+    auto op      = blendConfig(source, target, current);
     for (int y = band.y; y < band.Bottom();) {
         const int bottom        = y < cy ? std::min<int>(cy, band.Bottom()) : band.Bottom();
         op.in_fg.block_offset_y = y - _shift - (y < cy ? box.y : box.Bottom() - screen.height) + _pad;
@@ -85,6 +92,61 @@ bool stamp(const uint16_t* source, uint16_t* target, Rect box, Rect band, int cu
     }
     return true;
 }
+
+#ifdef TAB5_NATIVE_CARD_WARP
+// Bend the baked alpha mask, leaving the RGB565 background in place. The PPA
+// blends the band in one transfer, including the full-resolution edge pixels.
+uint8_t* _bent = nullptr;
+bool stampWarp(const uint16_t* source, uint16_t* target, const CardWarp& warp, Rect band, int current)
+{
+    if (!_bent) return false;
+    if (!current) {
+        for (int y = band.y; y < band.Bottom(); ++y) {
+            const int index = y * _stride + band.x;
+            std::memcpy(target + index, source + index, band.width * 2);
+        }
+        return true;
+    }
+    if (warp.horizontal) {
+        for (int x = band.x; x < band.Right(); ++x) {
+            const Rect box = warp.slice(x);
+            const int u    = std::min(x - box.x, box.Right() - 1 - x) + reach;
+            if (u < 0) return false;
+            const auto* row = coverage[std::min(u, 2 * reach + radius)];
+            const int top = box.y + _shift, bottom = box.Bottom() + _shift;
+            for (int y = band.y; y < band.Bottom(); ++y) {
+                const int v            = std::min(y - top, bottom - 1 - y) + reach;
+                _bent[y * _stride + x] = v < 0 ? 0 : row[std::min(v, 2 * reach + radius)];
+            }
+        }
+    } else {
+        for (int y = band.y; y < band.Bottom(); ++y) {
+            const int pos  = y - _shift;
+            const Rect box = warp.slice(pos);
+            const int sy   = pos - (pos < box.y + box.height / 2 ? box.y : box.Bottom() - screen.height) + _pad;
+            if (sy < 0 || sy >= _height) return false;
+            const auto* row = _atlas + sy * _pitch;
+            auto* out       = _bent + y * _stride;
+            const int mid   = std::clamp(box.x + box.width / 2, int(band.x), int(band.Right()));
+            const int left  = std::min(mid, std::max(int(band.x), box.x - _pad));
+            const int right = std::max(mid, std::min<int>(band.Right(), box.Right() + _pad));
+            std::memset(out + band.x, 0, left - band.x);
+            if (left < mid) std::memcpy(out + left, row + (_pad + left - box.x), mid - left);
+            if (mid < right) std::memcpy(out + mid, row + (_pad + screen.width + mid - box.Right()), right - mid);
+            std::memset(out + right, 0, band.Right() - right);
+        }
+    }
+    auto op                 = blendConfig(source, target, current);
+    op.in_fg.buffer         = _bent;
+    op.in_fg.pic_w          = screen.width;
+    op.in_fg.pic_h          = screen.height;
+    op.in_fg.block_offset_x = op.in_bg.block_offset_x = op.out.block_offset_x = band.x;
+    op.in_fg.block_offset_y = op.in_bg.block_offset_y = op.out.block_offset_y = band.y;
+    op.in_bg.block_w = op.in_fg.block_w = band.width;
+    op.in_bg.block_h = op.in_fg.block_h = band.height;
+    return ppa_do_blend(_client, &op) == ESP_OK;
+}
+#endif
 #endif
 
 // During rapid travel share only the shadow strength across four pixels.
@@ -174,6 +236,9 @@ void CardShadow::prepare()
         _atlas = nullptr;
         return;
     }
+#ifdef TAB5_NATIVE_CARD_WARP
+    _bent = static_cast<uint8_t*>(heap_caps_aligned_alloc(128, screen.Area(), MALLOC_CAP_SPIRAM | MALLOC_CAP_DMA));
+#endif
     for (int y = 0; y < _height; ++y) {
         for (int x = 0; x < _pitch; ++x) _atlas[y * _pitch + x] = mask(screen, x - _pad, y - _pad);
     }
@@ -344,6 +409,11 @@ bool CardShadow::draw(Canvas& canvas, Gaussian& blur, uint16_t* pixels, float de
         for (size_t i = 0; i < _count; ++i) {
             auto& r = _bands[i];
 #ifdef ESP_PLATFORM
+#ifdef TAB5_NATIVE_CARD_WARP
+            if (!rectangular && !detail && !prior && _client &&
+                stampWarp(blur.planes()[0], pixels, focus.warp, r, current))
+                continue;
+#endif
             if (rectangular && !detail && !prior && separate && _client &&
                 stamp(blur.planes()[0], pixels, i < primaryBands ? focus.primary : focus.secondary, r, current))
                 continue;

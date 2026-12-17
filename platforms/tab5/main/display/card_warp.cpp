@@ -24,6 +24,19 @@ unsigned coverage(float distance)
     return unsigned(std::clamp(distance + .5f, 0.f, 1.f) * 32 + .5f);
 }
 
+void fillSpan(uint16_t* out, int n, uint16_t color)
+{
+    if (n <= 0) return;
+    if (uintptr_t(out) & 2) {
+        *out++ = color;
+        --n;
+    }
+    const uint32_t pair = color | (uint32_t(color) << 16);
+    out                 = static_cast<uint16_t*>(__builtin_assume_aligned(out, 4));
+    for (; n >= 2; n -= 2, out += 2) std::memcpy(out, &pair, sizeof(pair));
+    if (n) *out = color;
+}
+
 // A solid 9x9 patch covers all bilinear samples in an 8x8 tile.
 // Merge adjacent tiles along the scan direction of the moving card.
 using Run          = CardWarp::Layer::Run;
@@ -68,6 +81,22 @@ void paint(const CardWarp& shape, uint16_t* pixels, const uint16_t* source, cons
     constexpr int stride = Horizontal ? screen.width : 1;
     const int across = Horizontal ? h : w, along = Horizontal ? w : h;
     const CardContour contour(shape);
+    // The sideways viewfinder is mostly one color. Write the common interior
+    // in memory order, then skip only runs proven to match its exact color.
+    Rect flat{};
+    uint16_t flatColor = 0;
+    if (Horizontal && opacity == 32) {
+        flat = shape.slice(start).Intersect(shape.slice(end));
+        flat.x += 2 * cardRadius;
+        flat.width -= 4 * cardRadius;
+        flat.y += inset + 2;
+        flat.height -= 2 * (inset + 2);
+        flatColor = source[h / 3 * w + w / 2];
+        if (!flat.Empty()) {
+            for (int y = flat.y; y < flat.Bottom(); ++y)
+                fillSpan(pixels + y * screen.width + flat.x, flat.width, flatColor);
+        }
+    }
     for (int i = start; i < end; ++i) {
         const float pos = i + .5f - shape.axis.start;
         const float t   = std::clamp(pos / shape.axis.size, 0.f, 1.f);
@@ -82,7 +111,7 @@ void paint(const CardWarp& shape, uint16_t* pixels, const uint16_t* source, cons
 
         // Only the perimeter needs distance, border and opacity arithmetic.
         const int margin = inset + 1;
-        const bool solid = opacity == 32 && row.depth > inset + .5f && last - first > 2 * margin;
+        const bool solid = opacity == 32 && row.depth >= 1.5f && last - first > 2 * margin;
         int lo           = solid ? first + margin : last;
         int hi           = solid ? last - margin : last;
         if (solid && row.depth < row.a.contact) lo = std::min(last, std::max(lo, int(std::ceil(row.a.center))));
@@ -115,20 +144,41 @@ void paint(const CardWarp& shape, uint16_t* pixels, const uint16_t* source, cons
                 pixel                = alpha == 32 ? color : mix(pixel, color, alpha);
             }
         };
+        const bool prefilled = Horizontal && i >= flat.x && i < flat.Right();
+        auto solidSpan       = [&](int j, int n, uint16_t color) {
+            if constexpr (Horizontal) {
+                if (prefilled && color == flatColor && j < flat.Bottom() && j + n > flat.y) {
+                    const int tail = j + n;
+                    for (; j < flat.y; ++j) out[j * stride] = color;
+                    j = flat.Bottom();
+                    n = tail - j;
+                }
+                for (int k = 0; k < n; ++k) out[(j + k) * stride] = color;
+            } else {
+                fillSpan(out + j, n, color);
+            }
+        };
         rim(first, lo);
         const Run* runs = shape.output->runs.get();
         if (runs) runs += (base / tile) * ((across + tile - 1) / tile);
-        for (int j = lo; j < hi;) {
-            const auto run = runs ? runs[(u >> 16) / tile] : Run{};
-            if (run.end) {
-                const int n = std::min(hi - j, 1 + ((int(run.end) << 16) - 1 - u) / step);
-                u += n * step;
-                for (int k = 0; k < n; ++k) out[(j + k) * stride] = run.color;
-                j += n;
-            } else {
-                out[j * stride] = sample(u);
-                ++j;
-                u += step;
+        if (row.depth <= inset - .5f) {
+            solidSpan(lo, hi - lo, fill);
+            u += (hi - lo) * step;
+        } else if (row.depth <= inset + .5f) {
+            rim(lo, hi);
+        } else {
+            for (int j = lo; j < hi;) {
+                const auto run = runs ? runs[(u >> 16) / tile] : Run{};
+                if (run.end) {
+                    const int n = std::min(hi - j, 1 + ((int(run.end) << 16) - 1 - u) / step);
+                    u += n * step;
+                    solidSpan(j, n, run.color);
+                    j += n;
+                } else {
+                    out[j * stride] = sample(u);
+                    ++j;
+                    u += step;
+                }
             }
         }
         rim(hi, last);
