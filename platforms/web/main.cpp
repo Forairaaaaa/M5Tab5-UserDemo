@@ -143,9 +143,13 @@ int main()
         Input::Cancel);
 #ifdef TAB5_WEB_PAGES
     session = &app;
-    // An idle panel otherwise has no reason to redraw after the GL surface disappears.
+    // Re-evaluate display filtering even when the visible panel is otherwise idle.
     EM_ASM(
-        { Module['canvas'].addEventListener('webglcontextlost', Module['_web_input'].bind(null, $0, 0, 0)); },
+        {
+            const redraw = Module['_web_input'].bind(null, $0, 0, 0);
+            Module['canvas'].addEventListener('webglcontextlost', redraw);
+            window.addEventListener('resize', redraw);
+        },
         Input::Expose);
     display.gpu.open(TAB5_BOARD_TAB5X ? "#lcd-tab5x" : "#lcd-tab5");
 #else
