@@ -172,42 +172,42 @@ struct Backdrop::Cache {
         return true;
     }
 
-#ifdef TAB5_WEB_CARD_WARP
-    // The spring crosses its destination several times. Use one shadow and
-    // the same local blur throughout, including when the card is at rest.
-    void directionalShadow(const uint16_t* source, const Focus& focus, float strength)
+    uint16_t shade(const uint16_t* source, int x, int y, float amount) const
     {
+        const auto index = int(std::min(1.f, 2 * amount) * (kernels.size() - 1) + 0.5f);
+        return composite(sample(source, x, y, kernels[index]), 1 - _shadow_alpha * amount, x, y);
+    }
+
+#ifdef TAB5_WEB_CARD_WARP
+    // Walk one row (or column) of the curved silhouette at a time. The
+    // Gaussian and its falloff are identical to those of a regular card.
+    void warpedShadow(const uint16_t* source, const Focus& focus, float strength)
+    {
+        std::copy_n(source, screen.Area(), frame.get());
         if (strength <= 0) return;
 
-        constexpr int reach = 3 * _shadow_sigma;
+        constexpr int reach = 4 * _shadow_sigma;
         const bool sideways = focus.warp.horizontal;
-        const auto bounds   = focus.warp ? focus.warp.extent() : focus.primary;
+        const auto bounds   = focus.warp.extent();
         const int first     = std::max(0, (sideways ? bounds.x : bounds.y + _offset) - reach);
         const int last =
             std::min(sideways ? _width : _height, (sideways ? bounds.Right() : bounds.Bottom() + _offset) + reach);
         const int across = sideways ? _height : _width;
-        const int radius = focus.warp ? 2 * focus.radius : focus.radius;
+        // A corner can extend past its radius by at most the travel of
+        // its side. As the card straightens, skip the covered pixels too.
+        const auto a = focus.warp.nearEdge, b = focus.warp.farEdge;
+        const float drift = std::max(std::abs(a.start - b.start), std::abs((a.start + a.size) - (b.start + b.size)));
+        const int radius  = focus.radius + std::min(focus.radius, int(std::ceil(drift)));
         for (int i = first; i < last; ++i) {
-            const auto card  = focus.warp ? focus.warp.slice(i) : focus.primary;
-            const auto shape = focus.warp && !sideways ? focus.warp.slice(i - _offset) : card;
+            const auto card  = focus.warp.slice(i);
+            const auto shape = sideways ? card : focus.warp.slice(i - _offset);
             const int lo     = std::max(0, (sideways ? shape.y + _offset : shape.x) - reach);
             const int hi     = std::min(across, (sideways ? shape.Bottom() + _offset : shape.Right()) + reach);
             auto band        = [&](int begin, int end) {
                 for (int j = begin; j < end; ++j) {
                     const int x = sideways ? i : j, y = sideways ? j : i;
                     const float amount = strength * shadow.coverage(shape, x, y - _offset);
-                    if (amount <= 0) continue;
-                    const int index = y * _width + x;
-                    // A five-tap blur fades with the shadow. Read neighbours
-                    // from the frozen home so the scan direction cannot affect it.
-                    const float weight = amount * .2f;
-                    Rgb color{};
-                    color.add(frame[index], 1 - 4 * weight);
-                    color.add(source[x > 0 ? index - 1 : index], weight);
-                    color.add(source[x + 1 < _width ? index + 1 : index], weight);
-                    color.add(source[y > 0 ? index - _width : index], weight);
-                    color.add(source[y + 1 < _height ? index + _width : index], weight);
-                    frame[index] = composite(color, 1 - _shadow_alpha * amount, x, y);
+                    if (amount > 0) frame[y * _width + x] = shade(source, x, y, amount);
                 }
             };
             const int distance =
@@ -227,9 +227,6 @@ struct Backdrop::Cache {
 
     bool compose(const uint16_t* source, float progress, Focus focus)
     {
-#ifdef TAB5_WEB_CARD_WARP
-        if (focus.warp.directional != current.warp.directional) depth = -1;
-#endif
         if (progress == depth && focus.progress == current.progress && same(focus.primary, current.primary) &&
             same(focus.secondary, current.secondary) && focus.radius == current.radius &&
             focus.opaque == current.opaque)
@@ -239,16 +236,12 @@ struct Backdrop::Cache {
         // A new spring starts at zero while the previous shadow fades.
         const float now      = std::min(depth, focus.progress);
         const float previous = outgoing.primary.Empty() ? 0.f : depth - now;
+        int opaqueRadius     = focus.radius;
 #ifdef TAB5_WEB_CARD_WARP
-        if (focus.warp.directional && (previous <= 0 || outgoing.secondary.Empty())) {
-            std::copy_n(source, screen.Area(), frame.get());
-            if (previous > 0) directionalShadow(source, outgoing, previous);
-            directionalShadow(source, focus, now);
+        if (focus.warp && previous <= 0) {
+            warpedShadow(source, focus, now);
             return true;
         }
-#endif
-        int opaqueRadius = focus.radius;
-#ifdef TAB5_WEB_CARD_WARP
         // A circular fillet on an acute bend can extend past the nominal corner square.
         if (focus.warp) opaqueRadius = 2 * focus.radius;
 #endif
@@ -265,10 +258,7 @@ struct Backdrop::Cache {
                 }
                 float amount = now * shadow.coverage(focus, x, y);
                 if (previous > 0) amount += previous * shadow.coverage(outgoing, x, y);
-                if (amount <= 0) continue;
-                const auto index = int(std::min(1.f, 2 * amount) * (kernels.size() - 1) + 0.5f);
-                const auto color = sample(source, x, y, kernels[index]);
-                row[x]           = composite(color, 1 - _shadow_alpha * amount, x, y);
+                if (amount > 0) row[x] = shade(source, x, y, amount);
             }
         }
         return true;
@@ -281,9 +271,7 @@ Backdrop& Backdrop::operator=(Backdrop&&) noexcept = default;
 
 void Backdrop::switchCard()
 {
-    if (!_cache) return;
-    _cache->outgoing        = _cache->current;
-    _cache->outgoing.opaque = false;  // Only its shadow is still visible.
+    if (_cache) _cache->outgoing = _cache->current;
 }
 
 bool Backdrop::draw(Canvas& canvas, float depth, Focus focus, const Snapshot::Paint& paint)

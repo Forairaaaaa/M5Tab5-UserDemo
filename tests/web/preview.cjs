@@ -158,8 +158,10 @@ async function exercise(browser, board, viewport) {
 
 // The spring still crosses its target after the card edges stop moving.
 // Sample outside the left edge to exclude the card content and simulated meters.
-async function checkShadows(browser) {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, reducedMotion: "no-preference" });
+async function checkShadows(browser, reference) {
+  // Reduced motion uses the original rectangular card on the same board.
+  const reducedMotion = reference ? "no-preference" : "reduce";
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, reducedMotion });
   await page.addInitScript(() => {
     let now = 0, callbacks = [];
     performance.now = () => now;
@@ -179,6 +181,7 @@ async function checkShadows(browser) {
     ["SD", 594, 660, 317],
     ["Camera", 1238, 360, 381],
   ];
+  const shadows = {};
   for (const [name, x, y, left] of edges) {
     const read = () => page.evaluate(left => {
       const ctx = document.querySelector("canvas").getContext("2d");
@@ -186,25 +189,31 @@ async function checkShadows(browser) {
     }, left).then(data => Buffer.from(data));
     const home = await read();
     await page.mouse.click(x, y);
-    await advance([0, ...Array(40).fill(16)]);
+    await advance(reference ? [0, ...Array(40).fill(16)] : [0, 920, 40]);
     const shadow = await read();
     assert.ok(!shadow.equals(home), name + " did not cast a shadow");
-    for (const frames of [4, 6, 10]) {
-      await advance(Array(frames).fill(16));
-      assert.ok(shadow.equals(await read()), name + " shadow flashed as the spring settled");
+    shadows[name] = shadow;
+    if (reference) {
+      assert.ok(shadow.equals(reference[name]), name + " shadow differs from the original card");
+      for (const frames of [4, 6, 10]) {
+        await advance(Array(frames).fill(16));
+        assert.ok(shadow.equals(await read()), name + " shadow flashed as the spring settled");
+      }
     }
     await page.mouse.click(35, 35);
     await advance([100, 800, 32]);
     assert.ok(home.equals(await read()), name + " left a shadow on the home screen");
   }
   await page.close();
-  console.log("Tab5X settled shadows passed");
+  return shadows;
 }
 
 (async () => {
   const browser = await chromium.launch();
   try {
-    await checkShadows(browser);
+    const original = await checkShadows(browser);
+    await checkShadows(browser, original);
+    console.log("Tab5X original and directional shadows match");
     await exercise(browser, "tab5x", { width: 1060, height: 510 });
     await exercise(browser, "tab5", { width: 430, height: 800 });
   } finally {

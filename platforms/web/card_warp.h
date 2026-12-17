@@ -17,7 +17,6 @@ struct CardWarp {
     bool horizontal            = false;
     bool reverse               = false;
     Span axis{}, nearEdge{}, farEdge{};
-    bool directional = false;  // Keep the same shadow even when the card is rectangular.
 
     explicit operator bool() const
     {
