@@ -279,7 +279,7 @@ bool HomePresenter::update(uint32_t now, std::time_t wallTime)
 bool HomePresenter::draw(mcui::render::Canvas& canvas) const
 {
     const auto& popup    = _panel ? _panel->popup() : _wifi;
-    const auto secondary = _panel ? _panel->secondaryDestination() : mcui::render::Rect{};
+    const auto secondary = popup.secondaryDestination();
     const auto motion    = popup.motion();
     Backdrop::Focus focus{popup.bounds(),
                           secondary.Empty() ? secondary : popup.bounds(secondary),
@@ -292,6 +292,7 @@ bool HomePresenter::draw(mcui::render::Canvas& canvas) const
                           secondary};
 #ifdef TAB5_CARD_WARP
     focus.warp = popup.warp();
+    if (!secondary.Empty()) focus.secondaryWarp = popup.warp(true);
 #endif
     const bool home = _frozen ? _backdrop.draw(canvas, _depth.value / 1000.f, focus,
                                                [&](auto& body, auto) { return _view.draw(body, *_frozen); })

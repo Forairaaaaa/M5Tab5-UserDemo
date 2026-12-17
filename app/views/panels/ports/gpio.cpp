@@ -58,21 +58,6 @@ private:
     int _active_group = 0;
     bool _braking     = false;
 
-    Rect secondaryDestination() const override
-    {
-        return _panel_bounds[1];
-    }
-
-    bool containsExtraArea(const hal::Input& event) const override
-    {
-        return inside(_popup.bounds(secondaryDestination()), event);
-    }
-
-    Point contentOffset(const hal::Input& event) const override
-    {
-        return _popup.offset(_panel_bounds[!inside(_popup.bounds(), event)]);
-    }
-
     void onOpen(uint32_t, std::time_t) override
     {
         for (auto pin : _gpio_pins) {

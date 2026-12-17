@@ -170,12 +170,13 @@ public:
 #ifdef TAB5_NATIVE_CARD_WARP
         // Only scratch is used while building the next warp. BeginFrame
         // waits for this flip before the first write to either DSI page.
-        if (_flipping && _warp.preview) {
-            _warp.preview();
-            _warp.preview = {};
+        if (_flipping && (_warp.fused || _warp.previews[0] || _warp.previews[1])) {
+            for (auto& preview : _warp.previews) {
+                if (preview) preview();
+                preview = {};
+            }
             return;
         }
-        if (_flipping && _warp.fused) return;
 #endif
         _frame_ok = _flipping && finish_flip();
     }
@@ -228,7 +229,8 @@ private:
 #ifdef TAB5_NATIVE_CARD_WARP
         // A notice or cursor after the card must still be composited. Only
         // replace the whole replay when the card is the topmost command.
-        _warp.fused = _warp.home && list.Count() && _warp.matches(list.Data()[list.Count() - 1]);
+        _warp.fused = _warp.home && (_warp.rightShadow.Empty() || _warp.rightReady) && list.Count() &&
+                      _warp.matches(list.Data()[list.Count() - 1]);
         if (_warp.fused) {
             const auto layer = list.Data()[list.Count() - 1].z_layer;
             for (size_t i = 0; i + 1 < list.Count(); ++i)

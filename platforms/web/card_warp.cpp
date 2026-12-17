@@ -75,38 +75,45 @@ bool CardWarp::draw(Canvas& canvas, uint32_t id, Layer& layer, Rect target, uint
     return canvas.BlitSurface(id, surface, {dst.x, dst.y}, ++layer.version);
 }
 
-bool Popup::drawWarped(Canvas& canvas, uint32_t id, const Snapshot::Paint& content, CardWarp shape) const
+bool Popup::drawWarped(Canvas& canvas, uint32_t id, const Snapshot::Paint& content, CardWarp shape,
+                       bool secondary) const
 {
     const bool skeleton = _state == Closing || openingSkeleton();
-    const auto target   = _style.target;
-    if (_layer.source.empty() || skeleton != _layer.skeleton || (!skeleton && !_previews[0].ready())) {
+    const auto target   = secondary ? _style.secondary : _style.target;
+    auto& layer         = _layers[secondary];
+    auto& preview       = _previews[secondary];
+    if (layer.source.empty() || skeleton != layer.skeleton || (!skeleton && !preview.ready())) {
         StaticDisplayList<32> commands;
         auto& list = commands.List();
         Canvas local(list, target, canvas.GetFrameArena());
-        _layer.fill   = Color::FromHex(_style.fill).ToPremulArgb8888();
-        _layer.border = Color::FromHex(_style.border).ToPremulArgb8888();
-        _layer.inset  = _style.skeleton == Skeleton::Preview ? 20 : 4;
+        layer.fill   = Color::FromHex(_style.fill).ToPremulArgb8888();
+        layer.border = Color::FromHex(_style.border).ToPremulArgb8888();
+        layer.inset  = _style.skeleton == Skeleton::Preview ? 20 : 4;
         const int w = target.width, h = target.height;
-        _layer.source.assign(w * h, _layer.fill);
-        _layer.frame.reserve(w * h);
+        layer.source.assign(w * h, layer.fill);
+        layer.frame.reserve(w * h);
         if (skeleton) {
-            if (!drawSkeleton(local, id, target, false, 255)) return false;
-        } else if (const auto* pixels = _previews[0].freeze(canvas, target, _style.fill, content)) {
+            if (!drawSkeleton(local, id, target, secondary, 255)) return false;
+        } else if (const auto* pixels = preview.freeze(canvas, target, _style.fill, content)) {
             for (int y = contentInset; y < h - contentInset; ++y) {
                 const int start = y * w + contentInset;
-                std::transform(pixels + start, pixels + start + w - 2 * contentInset, _layer.source.data() + start,
+                std::transform(pixels + start, pixels + start + w - 2 * contentInset, layer.source.data() + start,
                                expand);
             }
         } else {
             if (!local.PushClip({int16_t(target.x + contentInset), int16_t(target.y + contentInset),
                                  int16_t(target.width - 2 * contentInset), int16_t(target.height - 2 * contentInset)}))
                 return false;
-            const bool ok = _previews[0].draw(local, id + 2, target, {}, 255, _style.fill, content);
+            const bool ok = preview.draw(local, id + 2, target, {}, 255, _style.fill, content);
             local.PopClip();
             if (!ok) return false;
         }
-        _layer.skeleton = skeleton;
-        auto surface    = Surface::FromArgb8888(_layer.source.data(), w, h, w);
+        if (_style.closeDot && !skeleton &&
+            !local.RoundRect(id + 1, {int16_t(target.Right() - 40), int16_t(target.y + 16), 20, 20}, 10,
+                             Color::FromHex(0xff5f57)))
+            return false;
+        layer.skeleton = skeleton;
+        auto surface   = Surface::FromArgb8888(layer.source.data(), w, h, w);
         SoftwareRasterizer raster;
         for (size_t i = 0; i < list.Count(); ++i) {
             const auto& cmd = list.Data()[i];
@@ -114,7 +121,7 @@ bool Popup::drawWarped(Canvas& canvas, uint32_t id, const Snapshot::Paint& conte
         }
         raster.FinishSurface(surface);
     }
-    return shape.draw(canvas, id, _layer, target, opacity());
+    return shape.draw(canvas, id, layer, target, opacity());
 }
 
 }  // namespace tab5

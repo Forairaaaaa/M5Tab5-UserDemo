@@ -20,15 +20,23 @@ float smoothStep(float low, float high, float value)
 }
 }  // namespace
 
-CardWarp Popup::warp() const
+bool CardWarp::sideways(Rect a, Rect b)
+{
+    const float dx = (b.x + b.width * .5f - a.x - a.width * .5f) / 640.f;
+    const float dy = (b.y + b.height * .5f - a.y - a.height * .5f) / 360.f;
+    return std::abs(dx) > std::abs(dy);
+}
+
+CardWarp Popup::warp(bool secondary) const
 {
     const float p = _motion.value / 1000.f;
     if (!directional() || p <= 0 || p >= 1) return {};
 
-    const auto a = _style.source, b = _style.target;
+    const auto a = _style.source, b = secondary ? _style.secondary : _style.target;
+    if (b.Empty()) return {};
     const float dx        = (b.x + b.width * .5f - a.x - a.width * .5f) / 640.f;
     const float dy        = (b.y + b.height * .5f - a.y - a.height * .5f) / 360.f;
-    const bool horizontal = std::abs(dx) > std::abs(dy);
+    const bool horizontal = CardWarp::sideways(a, b);
     const float travel    = horizontal ? dx : dy;
     const float strength  = std::min(1.f, std::abs(travel)) * (!horizontal && dy > 0 ? .75f : 1.f);
     const float gap       = strength * p * (1.f - p) * (1.f - p);
@@ -55,7 +63,7 @@ CardWarp Popup::warp() const
     // The native shadow anchors to the destination during the last few
     // pixels of travel. The bend has already fallen below one pixel here.
     if (p >= CardWarp::settle) return {};
-    shape.output = &_layer;
+    shape.output = &_layers[secondary];
 #endif
     return shape;
 }

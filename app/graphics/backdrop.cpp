@@ -18,12 +18,13 @@ constexpr float _shadow_alpha = 0.5f;
 constexpr float _blur_sigma   = 0.2f * _offset;
 constexpr int _radius         = int(4 * _blur_sigma) + 1;
 
-Rect footprint(const Focus& focus, int x, int y)
+Rect footprint(const Focus& focus, int x, int y, bool secondary = false)
 {
 #ifdef TAB5_CARD_WARP
-    if (focus.warp) return focus.warp.slice(focus.warp.horizontal ? x : y);
+    const auto& warp = secondary ? focus.secondaryWarp : focus.warp;
+    if (warp) return warp.slice(warp.horizontal ? x : y);
 #endif
-    return focus.primary;
+    return secondary ? focus.secondary : focus.primary;
 }
 
 // A rounded rectangle is a box minus four corner cutouts. Cache the Gaussian
@@ -59,7 +60,7 @@ public:
         if (focus.primary.Empty()) return 0;
         const auto first = coverage(footprint(focus, x, y - _offset), x, y - _offset);
         if (focus.secondary.Empty()) return first;
-        return std::max(first, coverage(focus.secondary, x, y - _offset));
+        return std::max(first, coverage(footprint(focus, x, y - _offset, true), x, y - _offset));
     }
 
     float coverage(Rect box, int x, int y) const
@@ -238,7 +239,7 @@ struct Backdrop::Cache {
         const float previous = outgoing.primary.Empty() ? 0.f : depth - now;
         int opaqueRadius     = focus.radius;
 #ifdef TAB5_CARD_WARP
-        if (focus.warp && previous <= 0) {
+        if (focus.warp && !focus.secondaryWarp && previous <= 0) {
             warpedShadow(source, focus, now);
             return true;
         }
@@ -253,7 +254,7 @@ struct Backdrop::Cache {
             std::copy_n(source + y * _width, _width, row);
             for (int x = 0; x < _width; ++x) {
                 if (focus.opaque && (covered(footprint(focus, x, y), opaqueRadius, x, y) ||
-                                     covered(focus.secondary, focus.radius, x, y))) {
+                                     covered(footprint(focus, x, y, true), opaqueRadius, x, y))) {
                     continue;
                 }
                 float amount = now * shadow.coverage(focus, x, y);

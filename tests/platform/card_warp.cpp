@@ -103,7 +103,7 @@ static bool checkScanout(Replay& view, int x, int y)
         if (i == 6) view.tap(20, 20);
         if (i == 9) view.tap(x, y);
         view.advance(17);
-        if (i == 3) {
+        if (i == 3 && panel.submitted == panel.back.data()) {
             // A queued animation page still owns both buffers. Simulate
             // a late refresh and retry the same frame once it arrives.
             const auto front = panel.frame, back = panel.back;
@@ -131,11 +131,12 @@ static bool checkScanout(Replay& view, int x, int y)
 
 int main(int, char** argv)
 {
-    using tab5::centered;
-    const tab5::PopupStyle camera{centered(598, 0, 74, 74), centered(141, 0, 800, 480), tab5::Skeleton::Preview};
-    if (!checkTiming(tab5::sdCardStyle)) return 4;
-    if (!checkTiming(camera)) return 5;
-    for (auto style : {tab5::rtcStyle, tab5::sdCardStyle, camera})
+    using namespace tab5;
+    if (!checkTiming(sdCardStyle)) return 4;
+    if (!checkTiming(cameraStyle)) return 5;
+    for (auto style :
+         {rtcStyle, sdCardStyle, cameraStyle, HomeView::wifiStyle, i2cStyle, gpioStyle, serialStyle, dualMicStyle,
+          headphoneStyle, musicStyle, powerStyles[0], powerStyles[1], powerStyles[2], powerStyles[3]})
         if (!checkHandoff(style)) return 6;
     tab5::prepare_backdrop();
     tab5::FramePool::prepare();
@@ -143,7 +144,12 @@ int main(int, char** argv)
         int x, y;
         const char* name;
     };
-    for (auto [x, y, name] : {Entry{1062, 132, "rtc"}, Entry{594, 660, "sd"}, Entry{1238, 360, "camera"}}) {
+    constexpr Entry entries[] = {
+        {1062, 132, "rtc"},   {594, 660, "sd"},     {1238, 360, "camera"},   {1053, 245, "gpio"},  {331, 173, "wifi"},
+        {1202, 41, "off"},    {1202, 115, "touch"}, {1202, 188, "shake"},    {1202, 262, "alarm"}, {42, 540, "i2c"},
+        {1137, 365, "rs485"}, {486, 49, "mic"},     {330, 661, "headphone"}, {865, 639, "music"},
+    };
+    for (auto [x, y, name] : entries) {
         Board board;
         Replay view(board, argv);
         view.advance(800);
@@ -155,7 +161,11 @@ int main(int, char** argv)
         view.tap(24, 20);
         view.advance(75);
         view.tap(x, y);
-        for (int i = 0; i < 55; ++i) view.advance(17);
+        for (int i = 0; i < 55; ++i) {
+            view.advance(17);
+            if (i == 9) view.save(std::string(name) + "-skeleton");
+            if (i == 17) view.save(std::string(name) + "-preview");
+        }
         view.save(std::string(name) + "-rest");
         if (view.pixels == home || board.cameras != int(x == 1238)) return 2;
         view.tap(24, 20);
@@ -163,6 +173,9 @@ int main(int, char** argv)
         view.save(std::string(name) + "-close");
         view.advance(800);
         if (view.pixels != home) return 3;
-        if (!checkScanout(view, x, y)) return 7;
+        if (!checkScanout(view, x, y)) {
+            std::fprintf(stderr, "Scanout mismatch on %s at %u ms\n", name, view.now);
+            return 7;
+        }
     }
 }

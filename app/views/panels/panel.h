@@ -29,11 +29,6 @@ public:
         return _popup;
     }
 
-    virtual mcui::render::Rect secondaryDestination() const
-    {
-        return {};
-    }
-
     void resume(mcui::core::SpringState motion, uint32_t now)
     {
         _popup.resume(motion, now);

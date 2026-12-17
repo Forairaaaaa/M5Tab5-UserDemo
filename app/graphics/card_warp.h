@@ -23,6 +23,8 @@ struct CardWarp {
         return axis.size > 0;
     }
 
+    static bool sideways(Rect source, Rect target);
+
     Span span(float t) const
     {
         // The cross section opens slowly near the trigger, then fans out.

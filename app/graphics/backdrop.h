@@ -20,7 +20,7 @@ public:
         bool closing   = false;
         mcui::render::Rect destination{}, secondaryDestination{};
 #ifdef TAB5_CARD_WARP
-        CardWarp warp{};
+        CardWarp warp{}, secondaryWarp{};
 #endif
     };
 

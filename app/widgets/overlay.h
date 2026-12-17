@@ -56,6 +56,11 @@ public:
         return _style.target;
     }
 
+    mcui::render::Rect secondaryDestination() const
+    {
+        return _style.secondary;
+    }
+
     mcui::core::SpringState motion() const
     {
         return _motion;
@@ -67,10 +72,10 @@ public:
     mcui::render::Point offset(mcui::render::Rect target = {}) const;
     mcui::render::Point pressOffset(const hal::Input& event) const;
 #ifdef TAB5_CARD_WARP
-    CardWarp warp() const;
+    CardWarp warp(bool secondary = false) const;
 #endif
 #ifdef TAB5_NATIVE_CARD_WARP
-    static void prepareSkeleton(PopupStyle style);
+    static void prepareSkeletons();
 #endif
     bool draw(mcui::render::Canvas& canvas, uint32_t id, const Snapshot::Paint& content = {},
               mcui::render::Rect secondary = {}) const;
@@ -97,8 +102,7 @@ private:
 #ifdef TAB5_CARD_WARP
     bool directional() const
     {
-        return CardWarp::enabled && (_style.skeleton == Skeleton::Calendar || _style.skeleton == Skeleton::List ||
-                                     _style.skeleton == Skeleton::Preview);
+        return CardWarp::enabled;
     }
 #endif
 
@@ -113,13 +117,14 @@ private:
     }
 
 #ifdef TAB5_NATIVE_CARD_WARP
-    bool deferPreview(mcui::render::Canvas& canvas, const Snapshot::Paint& content) const;
+    bool deferPreview(mcui::render::Canvas& canvas, const Snapshot::Paint& content, bool secondary) const;
 #endif
     bool drawSkeleton(mcui::render::Canvas& canvas, uint32_t id, mcui::render::Rect box, bool secondary,
                       int alpha) const;
 #ifdef TAB5_CARD_WARP
-    bool drawWarped(mcui::render::Canvas& canvas, uint32_t id, const Snapshot::Paint& content, CardWarp shape) const;
-    mutable CardWarp::Layer _layer;
+    bool drawWarped(mcui::render::Canvas& canvas, uint32_t id, const Snapshot::Paint& content, CardWarp shape,
+                    bool secondary) const;
+    mutable std::array<CardWarp::Layer, 2> _layers;
 #endif
     Target target(const hal::Input& event, Hit hit) const;
     Target _capture = None;

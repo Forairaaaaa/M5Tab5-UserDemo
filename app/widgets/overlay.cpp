@@ -103,11 +103,14 @@ Point Popup::offset(Rect target) const
 Point Popup::pressOffset(const hal::Input& event) const
 {
 #ifdef TAB5_CARD_WARP
-    if (const auto shape = warp()) {
-        const auto point = shape.contentPoint(event.x, event.y, _style.target);
+    if (auto shape = warp()) {
+        const bool second = !_style.secondary.Empty() && !shape.contains(event.x, event.y);
+        if (second) shape = warp(true);
+        const auto point = shape.contentPoint(event.x, event.y, second ? _style.secondary : _style.target);
         return {int16_t(event.x - point.x), int16_t(event.y - point.y)};
     }
 #endif
+    if (!_style.secondary.Empty() && !contains(bounds(), event)) return offset(_style.secondary);
     return offset();
 }
 
@@ -122,7 +125,16 @@ Popup::Target Popup::target(const hal::Input& event, Hit hit) const
     }
 #ifdef TAB5_CARD_WARP
     if (const auto shape = warp()) {
-        if (!shape.contains(event.x, event.y)) return Background;
+        if (_style.closeDot) {
+            const auto p = shape.contentPoint(event.x, event.y, _style.target);
+            if (std::abs(p.x - (_style.target.Right() - 30)) < 40 && std::abs(p.y - (_style.target.y + 26)) < 40)
+                return Dot;
+        }
+        if (hit == Hit::ExtraContent) return None;
+        if (!shape.contains(event.x, event.y)) {
+            const auto second = warp(true);
+            if (!second || !second.contains(event.x, event.y)) return Background;
+        }
         return openingSkeleton() ? Consume : None;
     }
 #endif
@@ -130,7 +142,9 @@ Popup::Target Popup::target(const hal::Input& event, Hit hit) const
     if (_style.closeDot && contains({int16_t(box.Right() - 70), int16_t(box.y - 14), 80, 80}, event)) {
         return Dot;
     }
-    if (!contains(box, event) && hit != Hit::ExtraContent) return Background;
+    if (!contains(box, event) && hit != Hit::ExtraContent &&
+        (_style.secondary.Empty() || !contains(bounds(_style.secondary), event)))
+        return Background;
     return openingSkeleton() ? Consume : None;
 }
 
@@ -174,17 +188,20 @@ bool Popup::draw(Canvas& canvas, uint32_t id, const Snapshot::Paint& content, Re
     // card. During the fade, avoid blending an entire RGB565 preview.
     if (opacity < 16 && openingSkeleton()) {
 #ifdef TAB5_NATIVE_CARD_WARP
-        if (content && directional() && deferPreview(canvas, content)) return true;
+        if (content && directional() && deferPreview(canvas, content, !secondary.Empty())) return true;
 #endif
         if (content) _previews[secondary.Empty() ? 0 : 1].freeze(canvas, target, _style.fill, content);
         return true;
     }
 #ifdef TAB5_CARD_WARP
+    const bool second = !secondary.Empty();
+    auto& layer       = _layers[second];
+    const auto shape  = warp(second);
 #ifdef TAB5_NATIVE_CARD_WARP
-    if (const auto shape = warp(); shape && _layer.pixels && drawWarped(canvas, id, content, shape)) return true;
+    if (shape && layer.pixels && drawWarped(canvas, id, content, shape, second)) return true;
 #else
-    if (const auto shape = warp()) return drawWarped(canvas, id, content, shape);
-    if (!_layer.source.empty()) _layer = {};
+    if (shape) return drawWarped(canvas, id, content, shape, second);
+    if (!layer.source.empty()) layer = {};
 #endif
 #endif
     auto fill   = Color::FromHex(_style.fill);
