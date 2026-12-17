@@ -21,4 +21,14 @@ if(TAB5_BOARD_TAB5X)
 else()
     set(board_name M5Tab5)
 endif()
-configure_file("${CMAKE_CURRENT_LIST_DIR}/index.html" "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/index.html" @ONLY)
+
+# Publish the page after linking so its asset URLs identify this board's actual build.
+set(page_script "${CMAKE_CURRENT_LIST_DIR}/page.cmake")
+set(startup_sound "${CMAKE_CURRENT_LIST_DIR}/../tab5/audio/startup_sfx.mp3")
+set_property(TARGET app_web_build APPEND PROPERTY LINK_DEPENDS
+    "${CMAKE_CURRENT_LIST_DIR}/index.html" "${page_script}" "${startup_sound}")
+add_custom_command(TARGET app_web_build POST_BUILD
+    COMMAND "${CMAKE_COMMAND}" "-Dsite=$<TARGET_FILE_DIR:app_web_build>" "-Dboard_name=${board_name}"
+            "-Dstartup_sound=${startup_sound}" -P "${page_script}"
+    BYPRODUCTS "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/index.html" "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/startup_sfx.mp3"
+    VERBATIM)

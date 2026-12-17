@@ -1,0 +1,7 @@
+file(SHA256 "${site}/app.js" js_hash)
+file(SHA256 "${site}/app.wasm" wasm_hash)
+file(SHA256 "${startup_sound}" sound_hash)
+string(SHA256 revision "${js_hash}${wasm_hash}${sound_hash}")
+string(SUBSTRING "${revision}" 0 16 revision)
+configure_file("${startup_sound}" "${site}/startup_sfx.mp3" COPYONLY)
+configure_file("${CMAKE_CURRENT_LIST_DIR}/index.html" "${site}/index.html" @ONLY)

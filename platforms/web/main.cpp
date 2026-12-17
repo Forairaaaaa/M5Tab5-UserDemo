@@ -26,6 +26,11 @@ public:
         return ticks();
     }
 
+    void playStartupSfx() override
+    {
+        EM_ASM({ Module['playStartupSfx'](); });
+    }
+
     bool mountSdCard() override
     {
         return true;
