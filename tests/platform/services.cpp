@@ -100,7 +100,7 @@ static int exercise(int iteration)
     if (board.source) return 19;
     board.setSpeakerVolume(60);
     // Each previous exercise opened the camera once after the full cycle.
-    constexpr std::array melody = {84, 91, 93, 88, 89, 84, 89, 91};
+    constexpr std::array melody = {84, 84, 91, 91, 93, 93, 88, 88, 89, 89, 84, 84, 89, 89, 91, 91};
     for (size_t i = 0; i < melody.size(); ++i) {
         audio::play_next_tone_progression();
         if (board.source != clicks[melody[(iteration + i) % melody.size()]]) return 20;

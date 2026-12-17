@@ -179,9 +179,10 @@ void play_next_tone_progression(double durationSec)
     }
 
     static constexpr std::array melody = {84, 91, 93, 88, 89, 84, 89, 91};  // 15634145
-    static size_t index                = 0;
-    play_tone_from_midi(melody[index], durationSec);
-    index = (index + 1) % melody.size();
+    static constexpr size_t repeats    = 2;
+    static size_t press                = 0;
+    play_tone_from_midi(melody[press / repeats], durationSec);
+    press = (press + 1) % (melody.size() * repeats);
 }
 
 void play_chord(const std::vector<int>& midiNotes, double durationSec)
