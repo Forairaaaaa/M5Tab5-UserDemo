@@ -1,4 +1,5 @@
 #include <widgets/overlay.h>
+#include <views/panels/styles.h>
 #include "screen.h"
 #include <cmath>
 #include <string>
@@ -7,8 +8,36 @@ using namespace tab5;
 using hal::Input;
 using namespace mcui::render;
 
+// Force the allocator reuse that can otherwise hide the first frame of a rapid reopen.
+static bool checkReversal(PopupStyle style)
+{
+    TestScreen display;
+    Popup card;
+    card.open(style, 0);
+    card.update(1000);
+    card.close(1000);
+    card.update(1001);
+    CardWarp::Layer closing, opening;
+    auto draw = [&](CardWarp::Layer& layer) {
+        layer.fill   = Color::FromHex(style.fill).ToPremulArgb8888();
+        layer.border = Color::FromHex(style.border).ToPremulArgb8888();
+        layer.source.assign(style.target.Area(), layer.fill);
+        return display.renderer->frame([&](Canvas& canvas) {
+            return canvas.Clear(1, Color::FromHex(0xaaaaaa)) && card.warp().draw(canvas, 200, layer, style.target, 255);
+        });
+    };
+    if (!draw(closing) || !card.open(style, 1001)) return false;
+    card.update(1002);
+    opening.frame.swap(closing.frame);
+    if (!draw(opening)) return false;
+    const auto partial = display.pixels;
+    display.renderer->invalidate();
+    return draw(opening) && display.pixels == partial;
+}
+
 int main()
 {
+    if (!checkReversal(imuStyle) || !checkReversal(cameraStyle)) return 36;
     TestScreen display;
     Popup popup;
     Notices notices;
