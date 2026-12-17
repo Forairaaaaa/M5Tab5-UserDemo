@@ -16,8 +16,9 @@
 
 ### Modified Capabilities
 
-- `peripheral-panels` 在 Tab5X Web 和实机上使用随入口位置变化的卡片轮廓。
+- `demo-launcher` 统一 AP 与其他卡片的运动和预览交接。
+- `peripheral-panels` 在两款板子的模拟器和实机上使用随入口位置变化的卡片轮廓。
 
 ## Impact
 
-只在 Tab5X Web 和 Tab5X 固件启用。保留原生显示同步、阴影、相机采集时序和旧 Tab5 的矩形路径。
+Tab5 与 Tab5X 共用开合逻辑。桌面和 Web 共用软件渲染，实机共用原生合成和相机缓冲池。各自保留板级配置、底图和入口位置。

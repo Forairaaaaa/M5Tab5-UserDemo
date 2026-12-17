@@ -260,10 +260,17 @@ home screen takes over. Once the wordmark has settled and the frames are
 ready, the firmware can start the entrance early. The original timing remains
 the fallback for a slow or incomplete bake.
 
-Cards open with a static preview and close with a skeleton that follows the
-card's outline. Taps can interrupt either direction. The launcher stays
-frozen at its original size and brightness until the last card closes.
-Only the area under the card shadow softens as the card settles.
+All 14 cards expand from their launcher buttons. The far edge moves first,
+and the near edge catches up before the spring settles. Taps can reverse
+the motion at any point. The launcher stays frozen at its original size
+and brightness until the last card closes. Only the area under the card
+shadow softens as the card settles.
+
+Both boards show a lightweight skeleton while opening, then reveal the
+preview at 99% of the spring's travel. The animation and camera share two
+full-screen RGB565 buffers in PSRAM. Desktop and Web show the preview
+earlier. The browser respects reduced motion by skipping the bend.
+All platforms use a skeleton when closing.
 
 Tab5 and Tab5X use a lightweight shadow during fast travel and dismissal.
 The PPA blends a cached alpha mask over the frozen launcher. While the card
