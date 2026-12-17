@@ -6,6 +6,7 @@
 #include <graphics/card_warp.h>
 #ifdef TAB5_WEB_PAGES
 #include "webgl.h"
+#include "popup.h"
 #endif
 
 namespace {
@@ -60,7 +61,13 @@ public:
 
     bool presentDirect(const DisplayList& list) override
     {
-        return gpu.present(list);
+        const bool popup = tab5::web::popup.painted();
+        if (gpu.present(list)) return true;
+        if (!popup) return false;
+        // A GL failure invalidates the early popup draws. Replay the whole
+        // frame in software on the next tick, including the frozen backdrop.
+        push({Input::Expose, ticks()});
+        return true;
     }
 #endif
 
@@ -123,10 +130,10 @@ extern "C" EMSCRIPTEN_KEEPALIVE void web_input(int kind, int x, int y)
 
 #ifdef TAB5_WEB_PAGES
 // The page owns the clock so it can stop scheduling an offstage board.
-extern "C" EMSCRIPTEN_KEEPALIVE bool web_frame()
+extern "C" EMSCRIPTEN_KEEPALIVE void web_frame()
 {
+    tab5::web::popup.begin();
     session->update();
-    return session->runningHome();
 }
 #endif
 

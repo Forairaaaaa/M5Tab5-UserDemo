@@ -6,7 +6,7 @@ const base = process.argv[2] || "http://127.0.0.1:8125/pages/";
 
 async function exercise(browser, software) {
   const viewport = software ? { width: 390, height: 844 } : { width: 1360, height: 830 };
-  const page = await browser.newPage({ viewport, hasTouch: software,
+  const page = await browser.newPage({ viewport, hasTouch: software, colorScheme: software ? "dark" : "light",
     reducedMotion: software ? "reduce" : "no-preference" });
   const errors = [];
   const assets = new Map();
@@ -27,6 +27,8 @@ async function exercise(browser, software) {
     window.pixel = (canvas, x, y) => {
       const ctx = canvas?.context;
       if (!ctx) return [];
+      x = Math.floor(x * canvas.width / 1280);
+      y = Math.floor(y * canvas.height / 720);
       if (ctx.getImageData) return ctx.getImageData(x, y, 1, 1).data;
       const rgba = new Uint8Array(4);
       ctx.readPixels(x, canvas.height - y - 1, 1, 1, ctx.RGBA, ctx.UNSIGNED_BYTE, rgba);
@@ -61,10 +63,20 @@ async function exercise(browser, software) {
     return Math.min(r, g, b) > 175;
   }, state, { timeout: 5000 });
 
-  await page.waitForFunction(() => [...document.querySelectorAll("canvas")].every(c => {
+  const home = id => page.waitForFunction(id => {
+    const c = document.getElementById("lcd-" + id);
     const [r, g] = window.pixel(c, 1180, 11);
     return r > 140 && g < 115 && window.pixel(c, 0, 0)[0] > 180;
-  }), null, { timeout: 15000, polling: 150 });
+  }, id, { timeout: 15000, polling: 100 });
+  const checkBoard = async id => {
+    await home(id);
+    const revision = name => assets.get(new URL(id + "/app." + name, base).pathname);
+    assert.ok(revision("js"));
+    assert.equal(revision("wasm"), revision("js"));
+    const gl = await page.locator("#lcd-" + id).evaluate(c => c.context instanceof WebGL2RenderingContext);
+    assert.equal(gl, !software);
+  };
+  await checkBoard("tab5x");
   await centered("Tab5X");
   const neighbours = () => page.evaluate(() => [8, innerWidth - 8].map(x =>
     !!document.elementFromPoint(x, innerHeight / 2).closest(".slot:not(.current)")));
@@ -72,14 +84,23 @@ async function exercise(browser, software) {
   await page.keyboard.press("ArrowLeft");
   assert.equal(await tab5x.getAttribute("aria-pressed"), "true");
   assert.equal(await page.locator("canvas").count(), 2);
-  assert.equal(await page.locator("button").count(), 2);
-  for (const id of ["tab5", "tab5x"]) {
-    const revision = name => assets.get(new URL(id + "/app." + name, base).pathname);
-    assert.ok(revision("js"));
-    assert.equal(revision("wasm"), revision("js"));
-    const gl = await page.locator("#lcd-" + id).evaluate(c => c.context instanceof WebGL2RenderingContext);
-    assert.equal(gl, !software);
-  }
+  assert.equal(await page.locator("nav button").count(), 2);
+  const github = page.getByRole("link", { name: /GitHub/ });
+  assert.equal(await github.getAttribute("href"), "https://github.com/m5stack/M5Tab5-UserDemo");
+  assert.equal(await github.getAttribute("target"), "_blank");
+  const theme = page.locator("#theme");
+  const checkTheme = async dark => {
+    await page.waitForFunction(dark => getComputedStyle(document.documentElement).colorScheme ===
+      (dark ? "dark" : "light"), dark, { timeout: 2000 });
+    assert.equal(await theme.getAttribute("aria-label"), dark ? "Switch to light mode" : "Switch to dark mode");
+    assert.equal(await theme.locator(dark ? ".sun" : ".moon").isVisible(), true);
+  };
+  await checkTheme(software);
+  await page.emulateMedia({ colorScheme: software ? "light" : "dark" });
+  await checkTheme(!software);
+  const sidePose = () => page.locator(".slot:not(.current) .device").evaluate(e => getComputedStyle(e).transform);
+  const parked = await sidePose();
+  assert.equal(parked === "none", software);
   if (!software) {
     const pose = () => page.locator(".current .device").evaluate(e => getComputedStyle(e).transform);
     const before = await pose();
@@ -89,22 +110,63 @@ async function exercise(browser, software) {
     await page.mouse.move(viewport.width / 2, viewport.height / 2);
   }
   await upright();
+  assert.equal(await sidePose(), parked, "hover on the centre board moved its neighbour");
+  const unstarted = async () => {
+    assert.equal(await page.locator("#lcd-tab5").evaluate(c => !!c.context), false);
+    assert.equal([...assets.keys()].some(path => path.startsWith(new URL("tab5/", base).pathname)), false);
+  };
+  await unstarted();
   const body = await page.locator(".current").boundingBox();
   const lcd = await active.boundingBox();
   assert.ok(Math.abs(body.width * 80 / 128 - body.height) < 1);
   assert.ok(Math.abs(lcd.width * 9 / 16 - lcd.height) < 1);
   assert.ok(Math.abs(lcd.width - body.width * 110.4 / 128) < 1);
   assert.ok(Math.abs(lcd.x - body.x - body.width * 8.8 / 128) < 1);
+  if (software) {
+    assert.ok(Math.abs(await active.evaluate(c => c.width) - lcd.width) < 1);
+  } else {
+    // The one-pixel blue trace should blend with the grey paper but stay distinct.
+    const [r, g, b] = await active.evaluate(c => Array.from(window.pixel(c, 500, 519)));
+    assert.ok(r > 20 && r < 110 && b > g && g > r, "missing or overfiltered LCD trace");
+    // Count uploads, not elapsed time. The test browser may use a software GPU.
+    await active.evaluate(c => {
+      const gl = c.context;
+      c.fullUploads = 0;
+      for (const [name, width] of [["texImage2D", 3], ["texSubImage2D", 4]]) {
+        const upload = gl[name].bind(gl);
+        gl[name] = (...args) => {
+          if (args[width] === 1280 && args[width + 1] === 720) ++c.fullUploads;
+          return upload(...args);
+        };
+      }
+      c.closest(".lcd").addEventListener("pointerup", () => { c.fullUploads = 0; }, { once: true });
+    });
+  }
 
   await tap(1053, 245);
   await gpio("low");
   await page.waitForTimeout(600);
+  if (!software) {
+    assert.equal(await active.evaluate(c => c.fullUploads), 1, "GPIO should upload the frozen home once");
+  }
   await tap(250, 325);
   await gpio("high");
+
+  // Switching the surrounding page must leave the running device untouched.
+  if (software) await theme.tap();
+  else await theme.click();
+  await checkTheme(software);
+  await centered("Tab5X");
+  await gpio("high");
+  await theme.press("Enter");
+  await checkTheme(!software);
+  await page.emulateMedia({ colorScheme: software ? "dark" : "light" });
+  await checkTheme(software);
 
   if (software) {
     await tab5.tap();
     await centered("Tab5");
+    await checkBoard("tab5");
     await upright();
     const session = await page.context().newCDPSession(page);
     for (const [type, x] of [["touchStart", 80], ["touchMove", 160], ["touchMove", 230], ["touchEnd"]]) {
@@ -120,8 +182,10 @@ async function exercise(browser, software) {
     await swipe(425);
     await centered("Tab5X");
     await gpio("high");
+    await unstarted();
     await swipe(75);
     await centered("Tab5");
+    await checkBoard("tab5");
     assert.deepEqual(await neighbours(), [true, false]);
     await page.keyboard.press("ArrowRight");
     assert.equal(await tab5.getAttribute("aria-pressed"), "true");
@@ -163,6 +227,41 @@ async function exercise(browser, software) {
     await upright();
   }
   await gpio("low");
+
+  // Keep the two tablets and their controls together on large monitors.
+  if (!software) {
+    const layout = async (width, height) => {
+      await page.setViewportSize({ width, height });
+      return page.evaluate(async () => {
+        // The resize handler measures the new layout. The next tick positions both slots.
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const bounds = selector => document.querySelector(selector).getBoundingClientRect();
+        const tablet = bounds(".current");
+        return {
+          widths: [...document.querySelectorAll(".slot")].map(s => s.offsetWidth),
+          font: getComputedStyle(document.querySelector("h1")).fontSize,
+          dot: getComputedStyle(document.querySelector("nav button"), "::before").width,
+          peek: innerWidth - bounds(".slot:not(.current)").left,
+          above: tablet.top - bounds("h1").bottom, below: bounds("nav").top - tablet.bottom
+        };
+      });
+    };
+    const { peek, ...desktop } = await layout(1920, 1080);
+    const { peek: widePeek, ...wide } = await layout(3840, 2160);
+    assert.deepEqual(wide, desktop);
+    assert.ok(peek > 100 && widePeek > peek && widePeek <= desktop.widths[0] / 3, `peek: ${peek} / ${widePeek}`);
+    assert.deepEqual(desktop.widths, [1024, 1024]);
+    assert.ok(desktop.above > 0 && desktop.above < 72 && desktop.below > 0 && desktop.below < 72);
+  } else {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.waitForFunction(() => {
+      const c = document.querySelector(".current canvas");
+      return c.width === c.clientWidth && c.width > 300;
+    });
+    await gpio("low");
+    const bar = await page.locator(".actions").boundingBox();
+    assert.ok(bar.y + bar.height < (await page.locator(".current").boundingBox()).y);
+  }
   assert.deepEqual(errors, []);
   await page.close();
   console.log(software ? "Canvas 2D, touch and reduced motion passed" :

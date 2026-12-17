@@ -15,8 +15,20 @@ constexpr int _tab_y    = TAB5_BOARD_TAB5X ? 321 : 309;
 constexpr int _suffix_x = TAB5_BOARD_TAB5X ? 667 : 692;
 constexpr int _suffix_y = TAB5_BOARD_TAB5X ? 321 : 308;
 
-constexpr uint32_t _logo_start     = 550;
-constexpr uint32_t _logo_end       = _logo_start + HomeEntrance::duration;
+struct BootTiming {
+    uint32_t versionStart;
+    uint32_t logoStart;
+    uint32_t homeStart;
+    bool sound;
+};
+
+#ifdef __EMSCRIPTEN__
+// The silent previews need only a short hold between the two turns.
+constexpr BootTiming _timing{0, 0, HomeEntrance::duration + 300, false};
+#else
+constexpr BootTiming _timing{200, 550, 3010, true};
+#endif
+constexpr uint32_t _logo_end       = _timing.logoStart + HomeEntrance::duration;
 constexpr uint32_t _earliest_entry = _logo_end + 600;
 
 uint8_t opacity(uint32_t ms, uint32_t start, uint32_t duration)
@@ -55,24 +67,25 @@ bool draw_retreat(render::Canvas& canvas, HomeEntrance::Logo pose)
 BootView::Step BootView::update(uint32_t now)
 {
     if (!_running) {
-        _running = true;
-        _started = now;
+        _running  = true;
+        _started  = now;
+        _enter_at = _timing.homeStart;
         return {.redraw = true};
     }
     const auto elapsed = now - _started;
     Step step;
-    if (!_sound_played && elapsed >= _logo_start) {
+    if (_timing.sound && !_sound_played && elapsed >= _timing.logoStart) {
         _sound_played = step.playSound = true;
     }
     if (elapsed >= _logo_end && _logo_elapsed < HomeEntrance::duration) _turn = {};
-    if (elapsed >= _enter_at + HomeEntrance::duration) {
+    if (elapsed >= _enter_at + (_transition == ReducedMotion ? 0 : HomeEntrance::duration)) {
         _entrance.release();
         step.finished = true;
         return step;
     }
 
-    const auto logo    = elapsed > _logo_start ? std::min(elapsed - _logo_start, HomeEntrance::duration) : 0;
-    const auto version = opacity(elapsed, 200, _logo_end - 200);
+    const auto logo = elapsed > _timing.logoStart ? std::min(elapsed - _timing.logoStart, HomeEntrance::duration) : 0;
+    const auto version = opacity(elapsed, _timing.versionStart, _logo_end - _timing.versionStart);
     step.redraw        = logo != _logo_elapsed || version != _version_opacity;
     _logo_elapsed      = logo;
     _version_opacity   = version;

@@ -17,7 +17,7 @@ target_link_options(app_web_build PRIVATE
 set_target_properties(app_web_build PROPERTIES OUTPUT_NAME app SUFFIX ".js")
 
 if(TAB5_WEB_PAGES)
-    target_sources(app_web_build PRIVATE platforms/web/webgl.cpp)
+    target_sources(app_web_build PRIVATE platforms/web/webgl.cpp platforms/web/popup.cpp)
     target_link_libraries(app_web_build PRIVATE mcui_gles)
     target_compile_definitions(app_web_build PRIVATE TAB5_WEB_PAGES=1)
     target_link_options(app_web_build PRIVATE -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2)

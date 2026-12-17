@@ -71,8 +71,9 @@ python3 -m http.server 8125 --bind 127.0.0.1 --directory build/web/site
 
 Open [Tab5X](http://127.0.0.1:8125/) or [Tab5](http://127.0.0.1:8125/tab5/).
 The app runs locally in the browser. Click, tap or drag on the canvas.
-The preview is silent and uses simulated peripherals. It does not access the
-host camera, microphone or filesystem.
+The silent startup animation takes about 1.2 seconds after loading.
+The preview uses simulated peripherals and does not access the host camera,
+microphone or filesystem.
 
 The first build downloads Emscripten 4.0.23 and its Node runtime into
 `.cache/emsdk`. The script keeps its configuration and caches under the
@@ -85,12 +86,19 @@ or `./platforms/web/build.sh tab5`, then refresh the corresponding page.
 Run `./platforms/web/build.sh pages` and open the
 [gallery](http://127.0.0.1:8125/pages/) on the same server.
 The self-contained `build/web/site/pages/` directory can also be served under
-a repository path. Both boards use WebGL 2 with a Canvas 2D fallback.
+a repository path. The gallery loads Tab5X first and starts Tab5 only when
+selected. WebGL 2 reuses the frozen home and card textures while animating
+popup shapes and shadows. Canvas 2D handles browsers without WebGL 2.
 
 Hover over the device to steady it. Use the dots, the adjacent bezels or the
 left and right arrow keys to change boards. Swipe on the bezel or in the white
 space to switch without interfering with touchscreen gestures. Each board
-keeps its current panel and settings while the other one is active.
+keeps its current panel and settings while parked at the side. Only the
+selected board runs the simulator and updates its floating pose.
+
+The gallery follows the system appearance by default. Use the moon or sun in
+the top right to switch themes. Choosing the system's current theme restores
+automatic switching. The GitHub icon opens the project in a new tab.
 
 ### Browser tests
 

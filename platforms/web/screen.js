@@ -1,14 +1,31 @@
 // Both previews use the same logical screen, independent of CSS scale and device pixel ratio.
 function bindScreen(target, canvas, ready) {
-  let context, image, cancelPointer;
+  let context, image, cancelPointer, output, pending = false;
+
+  // The gallery can be much smaller than the emulated LCD. Downsample the
+  // completed software frame once, after all its dirty rectangles arrive.
+  function present() {
+    pending = false;
+    const width = Math.min(canvas.width, Math.max(1, Math.round(target.clientWidth * devicePixelRatio)));
+    const height = Math.max(1, Math.round(width * canvas.height / canvas.width));
+    const display = output.canvas;
+    if (display.width !== width || display.height !== height) {
+      display.width = width;
+      display.height = height;
+    }
+    output.imageSmoothingQuality = "high";
+    output.drawImage(canvas, 0, 0, width, height);
+  }
 
   function paint(buffer, address, x, y, width, height) {
     if (!context) {
       // An existing WebGL canvas cannot acquire a 2D context.
       if (target !== canvas) {
-        const replacement = canvas.cloneNode(false);
-        canvas.replaceWith(replacement);
-        canvas = replacement;
+        const display = canvas.cloneNode(false);
+        canvas.replaceWith(display);
+        output = display.getContext("2d", { alpha: false });
+        // Keep the backing image and pointer coordinates at native resolution.
+        canvas = canvas.cloneNode(false);
       }
       context = canvas.getContext("2d", { alpha: false });
       ready?.();
@@ -18,6 +35,10 @@ function bindScreen(target, canvas, ready) {
       image = new ImageData(pixels, canvas.width, canvas.height);
     }
     context.putImageData(image, 0, 0, x, y, width, height);
+    if (output && !pending) {
+      pending = true;
+      queueMicrotask(present);
+    }
   }
 
   function bindPointer(send, down, move, up, cancel) {

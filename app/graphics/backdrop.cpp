@@ -4,6 +4,9 @@
 #include <array>
 #include <cmath>
 #include <new>
+#ifdef TAB5_WEB_PAGES
+#include <web/popup.h>
+#endif
 
 namespace tab5 {
 
@@ -274,14 +277,18 @@ bool Backdrop::draw(Canvas& canvas, float depth, Focus focus, const Snapshot::Pa
     const bool first   = !_home.ready();
     const auto* source = _home.freeze(canvas, screen, 0xffffff, paint);
     if (!source) return paint(canvas, screen);
-    if (first) {
-        _cache.reset(new (std::nothrow) Cache);
-        if (_cache && !_cache->build()) _cache.reset();
-    }
-    if (_cache && !_cache->shadow.prepare(focus.radius)) _cache.reset();
+    if (first) _cache.reset(new (std::nothrow) Cache);
     auto quantize  = [](float p) { return std::round(std::clamp(p, 0.f, 1.f) * 256) / 256; };
     focus.progress = quantize(focus.progress);
     depth          = quantize(depth);
+#ifdef TAB5_WEB_PAGES
+    if (_cache && web::popup.backdrop(canvas, source, first, depth, focus, _cache->outgoing)) {
+        _cache->current = focus;
+        return true;
+    }
+#endif
+    if (_cache && !_cache->frame && !_cache->build()) _cache.reset();
+    if (_cache && !_cache->shadow.prepare(focus.radius)) _cache.reset();
     if (_cache && _cache->compose(source, depth, focus)) ++_version;
     const auto* pixels = _cache && depth > 0 ? _cache->frame.get() : source;
     return canvas.BlitSurface(1, SurfaceView::FromRgb565(pixels, _width, _height, _width), {}, _version);

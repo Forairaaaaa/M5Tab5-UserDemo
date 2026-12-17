@@ -4,6 +4,35 @@ const title = document.querySelector("h1");
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const buttons = [...document.querySelectorAll("nav button")];
 
+const themeButton = document.querySelector("#theme");
+const systemDark = matchMedia("(prefers-color-scheme: dark)");
+const themeKey = "tab5.gallery.theme";
+let preference;
+try {
+  preference = localStorage.getItem(themeKey);
+} catch { /* Storage can be unavailable in embedded previews. */ }
+
+function applyTheme() {
+  const dark = preference ? preference === "dark" : systemDark.matches;
+  const root = document.documentElement;
+  root.dataset.theme = dark ? "dark" : "light";
+  document.querySelector('meta[name="theme-color"]').content = getComputedStyle(root).getPropertyValue("--paper").trim();
+  themeButton.title = dark ? "Switch to light mode" : "Switch to dark mode";
+  themeButton.setAttribute("aria-label", themeButton.title);
+}
+applyTheme();
+systemDark.addEventListener("change", applyTheme);
+themeButton.addEventListener("click", () => {
+  const dark = document.documentElement.dataset.theme !== "dark";
+  // Selecting the system's current appearance resumes automatic switching.
+  preference = dark === systemDark.matches ? null : dark ? "dark" : "light";
+  try {
+    if (preference) localStorage.setItem(themeKey, preference);
+    else localStorage.removeItem(themeKey);
+  } catch { /* The switch still works for this visit. */ }
+  applyTheme();
+});
+
 function createBoard(button, index) {
   const id = button.dataset.board;
   const name = button.getAttribute("aria-label");
@@ -17,19 +46,21 @@ function createBoard(button, index) {
   const screen = bindScreen(lcd, canvas);
   const face = slot.querySelector(".device");
   const shade = slot.querySelector(".shadow");
-  const board = { name, slot, face, shade, screen, button, home: false, nextBootFrame: 0 };
+  const board = { name, slot, face, shade, screen, button, motion: createMotion(), start };
   button.addEventListener("click", () => select(index));
 
   const asset = file => "./" + id + "/" + file + "?v=" + versions[id];
-  async function load() {
-    const { default: start } = await import(asset("app.js"));
-    const app = await start({ canvas, locateFile: asset, bindPointer: screen.bindPointer, paint: screen.paint });
-    board.frame = app._web_frame;
+  async function start() {
+    board.start = null;
+    try {
+      const { default: launch } = await import(asset("app.js"));
+      const app = await launch({ canvas, locateFile: asset, bindPointer: screen.bindPointer, paint: screen.paint });
+      board.frame = app._web_frame;
+    } catch (error) {
+      console.error(error);
+      lcd.textContent = "Could not load " + name + ". Reload to retry.";
+    }
   }
-  load().catch(error => {
-    console.error(error);
-    lcd.textContent = "Could not load " + name + ". Reload to retry.";
-  });
   return board;
 }
 
@@ -71,11 +102,16 @@ function wander(interval) {
   };
 }
 
-const sway = wander(2.6);
-const rise = wander(1.75);
-const pitch = wander(2.3);
-const yaw = wander(2.9);
-const roll = wander(2.1);
+// Each board starts at its own random pose and resumes where it stopped.
+function createMotion() {
+  const sway = wander(2.6);
+  const rise = wander(1.75);
+  const pitch = wander(4);
+  const yaw = wander(5);
+  const roll = wander(3.6);
+  return dt => ({ x: sway(dt), y: rise(dt), pitch: pitch(dt), yaw: yaw(dt), roll: roll(dt) });
+}
+
 const boards = buttons.map(createBoard);
 const page = new Spring(0);
 const drift = new Spring(1);
@@ -88,7 +124,10 @@ let drag;
 function measure() {
   bounds = gallery.getBoundingClientRect();
   width = bounds.width;
-  step = (innerWidth + width) / 2 - Math.min(.032 * innerWidth, .046 * width);
+  // Share the extra space with the neighbouring board once the device stops growing.
+  const margin = (innerWidth - width) / 2;
+  const peek = Math.min(.3 * width, .4 * margin);
+  step = width + margin - peek;
   for (const board of boards) board.offset = null;
 }
 measure();
@@ -101,8 +140,10 @@ function select(target) {
   boards.forEach(({ button }, i) => button.setAttribute("aria-pressed", i === next));
 }
 
-function position(board, offset, pose) {
+function position(board, offset, elapsed) {
   const distance = Math.abs(offset);
+  if (distance >= 1 && board.offset === offset && board.reduced === reduced.matches) return;
+  board.reduced = reduced.matches;
   const live = distance < .12 && !drag;
   const { slot, face, shade } = board;
   if (live !== board.live) {
@@ -115,7 +156,9 @@ function position(board, offset, pose) {
     slot.style.transform = `translateX(${offset * step}px)`;
   }
 
-  const amount = drift.value * Math.max(0, 1 - distance * distance);
+  // Hover steadies only the centre. Blend back to the resting pose during a slide.
+  const t = Math.min(1, distance);
+  const amount = reduced.matches ? 0 : drift.value + (1 - drift.value) * t * t * (3 - 2 * t);
   if (!amount) {
     if (face.style.transform) {
       face.style.transform = "";
@@ -124,6 +167,7 @@ function position(board, offset, pose) {
     }
     return;
   }
+  const pose = board.motion(elapsed);
   const x = pose.x * amount;
   const y = pose.y * amount;
   const lift = (.5 + pose.pitch * .34 - pose.y * .16);
@@ -149,13 +193,12 @@ function tick(now) {
   if (title.textContent !== name) title.textContent = name;
   title.style.opacity = 1 - (2 * Math.abs(page.value - nearest)) ** 2;
   const elapsed = drift.value ? Math.min(dt, .1) : 0;
-  const pose = { x: sway(elapsed), y: rise(elapsed), pitch: pitch(elapsed), yaw: yaw(elapsed), roll: roll(elapsed) };
   for (const [index, board] of boards.entries()) {
-    position(board, index - page.value, pose);
-    // Only the active board needs full-rate updates. Park its neighbour once boot finishes.
-    if (board.frame && (index === page.target || (!board.home && now >= board.nextBootFrame))) {
-      board.home = board.frame();
-      board.nextBootFrame = now + 200;
+    const selected = index === page.target;
+    position(board, index - page.value, selected && !drag ? elapsed : 0);
+    if (selected && board.live) {
+      board.start?.();
+      board.frame?.();
     }
   }
   requestAnimationFrame(tick);

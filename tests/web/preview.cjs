@@ -175,7 +175,14 @@ async function checkShadows(browser, url, reference) {
   await page.goto(url);
   await page.waitForFunction(() => window.hasFrame(), null, { polling: 20 });
   const advance = steps => page.evaluate(deltas => deltas.forEach(window.advance), steps);
-  await advance([0, 600, 600, 1400, 600, 600, 600]);
+  // The silent preview holds the logo for 300 ms between two 450 ms turns.
+  // With reduced motion the home screen is ready at the end of the hold.
+  await advance([0, 450, 300]);
+  if (reference) await advance([450]);
+  assert.ok(await page.evaluate(() => {
+    const [r, g] = document.querySelector("canvas").getContext("2d").getImageData(1180, 11, 1, 1).data;
+    return r > 140 && g < 115;
+  }), "home did not appear on time");
   const edges = [
     ["RTC", 1062, 132, 454],
     ["SD", 594, 660, 317],

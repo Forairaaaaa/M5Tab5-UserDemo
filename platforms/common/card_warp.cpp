@@ -3,6 +3,9 @@
 #include <mooncake_ui/render/software_rasterizer.h>
 #include <algorithm>
 #include <cmath>
+#ifdef TAB5_WEB_PAGES
+#include <web/popup.h>
+#endif
 
 namespace tab5 {
 using namespace mcui::render;
@@ -38,6 +41,7 @@ bool CardWarp::draw(Canvas& canvas, uint32_t id, Layer& layer, Rect target, uint
     const int w = target.width, h = target.height;
     const CardContour outer(*this);
     const int origin = horizontal ? dst.y : dst.x;
+    if (layer.frame.empty()) layer.frame.reserve(target.Area());
     layer.frame.assign(dst.Area(), 0);
     for (int i = 0; i < (horizontal ? dst.width : dst.height); ++i) {
         const float pos   = (horizontal ? dst.x : dst.y) + i + .5f - axis.start;
@@ -82,7 +86,8 @@ bool Popup::drawWarped(Canvas& canvas, uint32_t id, const Snapshot::Paint& conte
     const auto target   = secondary ? _style.secondary : _style.target;
     auto& layer         = _layers[secondary];
     auto& preview       = _previews[secondary];
-    if (layer.source.empty() || skeleton != layer.skeleton || (!skeleton && !preview.ready())) {
+    const bool changed  = layer.source.empty() || skeleton != layer.skeleton || (!skeleton && !preview.ready());
+    if (changed) {
         StaticDisplayList<skeletonCapacity> commands;
         auto& list = commands.List();
         Canvas local(list, target, canvas.GetFrameArena());
@@ -91,7 +96,6 @@ bool Popup::drawWarped(Canvas& canvas, uint32_t id, const Snapshot::Paint& conte
         layer.inset  = _style.skeleton == Skeleton::Preview ? 20 : 4;
         const int w = target.width, h = target.height;
         layer.source.assign(w * h, layer.fill);
-        layer.frame.reserve(w * h);
         if (skeleton || !content) {
             if (content && !drawSkeleton(local, id, target, secondary, 255)) return false;
         } else if (const auto* pixels = preview.freeze(canvas, target, _style.fill, content)) {
@@ -121,6 +125,9 @@ bool Popup::drawWarped(Canvas& canvas, uint32_t id, const Snapshot::Paint& conte
         }
         raster.FinishSurface(surface);
     }
+#ifdef TAB5_WEB_PAGES
+    if (web::popup.card(canvas, shape, layer, target, secondary, changed, opacity())) return true;
+#endif
     return shape.draw(canvas, id, layer, target, opacity());
 }
 
