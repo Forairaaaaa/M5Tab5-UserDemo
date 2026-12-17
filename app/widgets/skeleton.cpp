@@ -8,105 +8,102 @@ using namespace mcui::render;
 
 bool Popup::drawSkeleton(Canvas& canvas, uint32_t id, Rect box, bool secondary, int alpha) const
 {
-    // Each card reserves a separate range for its placeholders, including both GPIO groups.
-    uint32_t key = id * 32;
-    bool ok      = true;
-    // Coordinates are percentages of the moving card. Keep even small blocks inside its rounded corners.
-    auto block = [&](int x, int y, int w, int h, int tint = 30) {
-        const int left   = std::max(contentInset, box.width * x / 100);
-        const int top    = std::max(contentInset, box.height * y / 100);
-        const int width  = std::min(box.width - contentInset, box.width * (x + w) / 100) - left;
-        const int height = std::min(box.height - contentInset, box.height * (y + h) / 100) - top;
+    // Work in the panel's final pixel coordinates. At the handoff the
+    // colored surfaces stay in place and only their labels need to appear.
+    const auto target = secondary ? _style.secondary : _style.target;
+    uint32_t key      = id * 32;
+    bool ok           = true;
+    auto block        = [&](int x, int y, int w, int h, int radius, uint32_t rgb, int opacity = 255) {
+        const int left   = std::max(contentInset, box.width * x / target.width);
+        const int top    = std::max(contentInset, box.height * y / target.height);
+        const int width  = std::min(box.width - contentInset, box.width * (x + w) / target.width) - left;
+        const int height = std::min(box.height - contentInset, box.height * (y + h) / target.height) - top;
         if (width <= 0 || height <= 0) return;
-        const Rect rect{int16_t(box.x + left), int16_t(box.y + top), int16_t(width), int16_t(height)};
-        auto color = Color::FromHex(0xffffff);
-        color.a    = tint * alpha / 255;
-        ok &= canvas.RoundRect(key++, rect, std::min({width / 2, height / 2, box.height / 24}), color);
+        const Rect r{int16_t(box.x + left), int16_t(box.y + top), int16_t(width), int16_t(height)};
+        const int curve = std::min({width / 2, height / 2, radius * box.height / target.height});
+        ok &= canvas.RoundRect(key++, r, curve, Color::FromHex(rgb, opacity * alpha / 255));
+    };
+    auto hint     = [&](int x, int y, int w, int h = 10) { block(x, y - h / 2, w, h, h / 2, 0xffffff, 46); };
+    auto waveform = [&](int x, int y) {
+        block(x - 121, y - 60, 243, 120, 12, 0x383838);
+        block(x - 111, y - 1, 223, 2, 1, 0x40ffa1);
+    };
+    auto button = [&](int x, int y, int r, int border, uint32_t color) {
+        block(x - r, y - r, r * 2, r * 2, r, 0x383838);
+        r -= border;
+        block(x - r, y - r, r * 2, r * 2, r, color);
     };
 
     switch (_style.skeleton) {
         case Skeleton::Dialog:
-            block(7, 16, 64, 9, 54);
-            block(7, 37, 51, 6);
-            block(7, 64, 41, 23);
-            block(52, 64, 41, 23, 48);
+            hint(50, 59, 458, 20);
+            hint(50, 116, 415, 12);
+            block(50, 185, 292, 68, 16, _style.accent);
+            block(361, 185, 292, 68, 16, 0xfafafa);
             break;
         case Skeleton::Fields:
-            block(6, 23, 22, 6, 48);
-            block(33, 18, 62, 15);
-            block(6, 47, 27, 6, 48);
-            block(39, 42, 56, 15);
-            block(5, 67, 90, 23, 20);
+            hint(33, 86, 132);
+            hint(33, 166, 164);
+            block(198, 61, 379, 51, 22, 0x725151);
+            block(237, 141, 336, 51, 22, 0x725151);
+            block(27, 224, 547, 77, 22, 0x5a4141);
+            block(562, 16, 20, 20, 10, 0xff5f57);
             break;
         case Skeleton::Calendar:
-            block(43, 4, 14, 3, 46);
-            block(4, 13, 20, 11);
-            block(26, 13, 30, 11);
-            block(4, 28, 52, 65, 16);
-            for (int i = 0; i < 3; ++i) block(64 + 11 * i, 14, 8, 61, 16);
-            block(62, 45, 34, 11);
-            block(62, 81, 34, 12, 48);
+            hint(347, 26, 106);
+            block(32, 60, 164, 52, 14, 0x363638);
+            block(208, 60, 244, 52, 14, 0x363638);
+            block(475, 60, 1, 388, 0, 0x424244);
+            block(498, 216, 270, 52, 14, 0x363638);
+            block(498, 392, 270, 56, 16, 0xff8658);
+            for (int i = 0; i < 7; ++i) hint(46 + 60 * i, 137, 32, 8);
+            for (int i = 0; i < 3; ++i) hint(522 + 90 * i, 86, 42, 8);
             break;
         case Skeleton::List:
-            block(34, 5, 32, 4, 46);
-            for (int i = 0; i < 6; ++i) block(8, 20 + 13 * i, 76 - i % 3 * 13, 5);
+            hint(198, 26, 170);
+            block(16, 51, 535, 345, 20, 0x393939);
             break;
         case Skeleton::Grid:
-            block(18, 6, 24, 14);
-            block(58, 6, 24, 14);
-            block(5, 28, 90, 66, 20);
+            block(95, 20, 122, 52, 12, 0xd5ced5);
+            block(295, 20, 122, 52, 12, 0xffce00);
+            block(16, 79, 480, 258, 9, 0xffde7b);
+            block(65, 122, 431, 215, 8, 0xf2f0f2);
             break;
-        case Skeleton::Pins:
-            // One block per pin keeps both groups within the moving-card budget.
-            if (secondary) {
-                block(5, 4, 14, 4, 46);
-                block(83, 4, 12, 3);
-                for (int i = 0; i < 7; ++i) {
-                    const int y = 12 + i * 88 / 7;
-                    block(5, y, 41, 7);
-                    block(54, y, 41, 7);
-                }
-            } else {
-                block(9, 5, 31, 4, 46);
-                block(70, 5, 21, 3);
-                for (int i = 0; i < 5; ++i) block(9, 16 + i * 83 / 5, 82, 10);
+        case Skeleton::Pins: {
+            const int rows = secondary ? 7 : 5;
+            const int step = (target.height - 52 - 12) / rows;
+            hint(24, 27, secondary ? 66 : 96);
+            hint(target.width - 82, 27, 58, 7);
+            block(24, 52, target.width - 48, 1, 0, 0x434343);
+            for (int i = 0; i < rows; ++i) {
+                const int y = 52 + i * step + step / 2;
+                if (secondary) block(120, y - 22, 120, 44, 12, 0x363638);
+                block(target.width - 144, y - 22, 120, 44, 12, 0x363638);
             }
-            break;
-        case Skeleton::Console:
-            block(4, 4, 92, 76, 22);
-            block(46, 84, 48, 11, 48);
-            break;
-        case Skeleton::Audio:
-        case Skeleton::Stereo: {
-            const bool stereo = _style.skeleton == Skeleton::Stereo;
-            if (stereo) {
-                block(4, 12, 36, 76);
-                block(44, 12, 36, 76);
-            } else {
-                block(6, 13, 59, 74);
-            }
-            const int radius = std::min(box.height / 5, box.width / (stereo ? 18 : 10));
-            const int cx     = box.x + box.width * (stereo ? 90 : 84) / 100;
-            const Rect button{int16_t(cx - radius), int16_t(box.y + box.height / 2 - radius), int16_t(2 * radius),
-                              int16_t(2 * radius)};
-            auto color = Color::FromHex(0xffffff);
-            color.a    = 48 * alpha / 255;
-            ok &= canvas.RoundRect(key, button, radius, color);
             break;
         }
+        case Skeleton::Console:
+            block(21, 18, 600, 333, 16, 0x383838);
+            block(292, 367, 314, 48, 18, 0x616161);
+            hint(47, 378, 112, 8);
+            hint(47, 400, 134, 8);
+            break;
+        case Skeleton::Music:
+            block(25, 25, 243, 154, 12, 0x5a5a5a);
+            waveform(146, 85);
+            button(341, 102, 54, 6, 0x31d584);
+            break;
+        case Skeleton::Audio:
+            waveform(146, 85);
+            button(335, 85, 36, 4, 0xd04848);
+            break;
+        case Skeleton::Stereo:
+            waveform(146, 85);
+            waveform(415, 85);
+            button(602, 85, 36, 4, 0xd04848);
+            break;
         case Skeleton::Preview:
-#ifdef TAB5_CARD_WARP
-            // The preview opens on a dark viewfinder. Keep its well when the caption drops away.
-            if (CardWarp::enabled) {
-                const int16_t inset = std::max(1, box.height / 24);
-                const Rect view{int16_t(box.x + inset), int16_t(box.y + inset), int16_t(box.width - 2 * inset),
-                                int16_t(box.height - 2 * inset)};
-                auto color = theme::viewfinder;
-                color.a    = alpha;
-                return canvas.RoundRect(key, view, cardRadius - inset, color);
-            }
-#endif
-            block(3, 4, 94, 92, 22);
+            block(20, 20, target.width - 40, target.height - 40, cardRadius - 20, 0x131313);
             break;
     }
     return ok;

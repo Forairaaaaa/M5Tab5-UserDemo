@@ -1,4 +1,5 @@
 #include <views/panels/panel.h>
+#include <views/panels/styles.h>
 #include "waveform.h"
 
 namespace tab5 {
@@ -14,8 +15,7 @@ constexpr uint32_t _pending_delay_ms = 250;
 class MusicTestWindow final : public Panel {
 public:
     MusicTestWindow(Board& devices, Notices& notices, uint32_t now)
-        : Panel(devices, notices, {centered(225, 279, 75, 75), centered(236, 116, 413, 204), Skeleton::Audio}, now,
-                nullptr, false)
+        : Panel(devices, notices, musicStyle, now, nullptr, false)
     {
     }
 

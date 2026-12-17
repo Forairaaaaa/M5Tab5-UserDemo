@@ -121,7 +121,8 @@ bool HomeView::draw(Canvas& canvas, const HomeState& state) const
 
 bool HomeView::drawWifi(Canvas& canvas, const Popup& wifi, bool externalAntenna) const
 {
-    return wifi.draw(canvas, 100, [&](Canvas& body, Rect box) { return draw_wifi(body, box, externalAntenna); });
+    return wifi.draw(canvas, 100,
+                     [externalAntenna](Canvas& body, Rect box) { return draw_wifi(body, box, externalAntenna); });
 }
 
 }  // namespace tab5

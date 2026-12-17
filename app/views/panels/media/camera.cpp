@@ -1,4 +1,5 @@
 #include <views/panels/panel.h>
+#include <views/panels/styles.h>
 #include <diagnostics.h>
 #include <graphics/corners.h>
 
@@ -8,14 +9,13 @@ namespace {
 
 using namespace mcui::render;
 
-constexpr Rect _window_rect   = centered(141, 0, 800, 480);
 constexpr Rect _preview_rect  = centered(141, 0, 760, 440);
-constexpr int _preview_radius = cardRadius - (_preview_rect.x - _window_rect.x);
+constexpr int _preview_radius = cardRadius - (_preview_rect.x - cameraStyle.target.x);
 
 class CameraWindow final : public Panel {
 public:
     CameraWindow(hal::HalBase& devices, Notices& notices, uint32_t now)
-        : Panel(devices, notices, {centered(598, 0, 74, 74), _window_rect, Skeleton::Preview}, now, nullptr)
+        : Panel(devices, notices, cameraStyle, now, nullptr)
     {
     }
 

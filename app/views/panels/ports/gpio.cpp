@@ -1,4 +1,5 @@
 #include <views/panels/panel.h>
+#include <views/panels/styles.h>
 #include <widgets/scroll.h>
 #include <audio/tones.h>
 
@@ -8,18 +9,10 @@ namespace {
 
 using namespace mcui::render;
 
-constexpr Rect _origin         = centered(413, -115, 75, 75);
-constexpr Rect _panel_bounds[] = {centered(-438, 68, 273, 380), centered(183, -15, 520, 547)};
+constexpr Rect _panel_bounds[] = {gpioStyle.target, gpioStyle.secondary};
 // Ext.Port1, then MBUS right and left columns, top to bottom.
 constexpr std::array<uint8_t, 24> _gpio_pins = {49, 50, 0,  1,  54, 53, 18, 19, 5, 38, 7,  3,
                                                 2,  47, 16, 17, 45, 52, 37, 6,  4, 48, 35, 51};
-
-constexpr PopupStyle _gpio_style{
-    .source        = _origin,
-    .target        = _panel_bounds[0],
-    .skeleton      = Skeleton::Pins,
-    .retainPreview = true,
-};
 
 constexpr int _padding        = 24;
 constexpr int _header         = 52;
@@ -46,7 +39,7 @@ constexpr int height(int group)
 class GpioTestWindow final : public Panel {
 public:
     GpioTestWindow(hal::HalBase& devices, Notices& notices, uint32_t now)
-        : Panel(devices, notices, _gpio_style, now, nullptr)
+        : Panel(devices, notices, gpioStyle, now, nullptr)
     {
         for (int g = 0; g < 2; ++g) {
             _scroll[g].setRange(0, height(g) - list_area(g).height);

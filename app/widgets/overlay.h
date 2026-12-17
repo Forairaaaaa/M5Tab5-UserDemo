@@ -18,7 +18,7 @@ constexpr mcui::render::Rect centered(int x, int y, int width, int height)
     return {int16_t(640 + x - width / 2), int16_t(360 + y - height / 2), int16_t(width), int16_t(height)};
 }
 
-enum class Skeleton { Dialog, Fields, Calendar, List, Grid, Pins, Console, Audio, Stereo, Preview };
+enum class Skeleton { Dialog, Fields, Calendar, List, Grid, Pins, Console, Audio, Music, Stereo, Preview };
 
 struct PopupStyle {
     mcui::render::Rect source;
@@ -29,6 +29,8 @@ struct PopupStyle {
     bool closeDot     = false;
     // Reuse the opening image until a control changes the displayed data.
     bool retainPreview = false;
+    mcui::render::Rect secondary{};
+    uint32_t accent = 0;
 };
 
 class Popup {

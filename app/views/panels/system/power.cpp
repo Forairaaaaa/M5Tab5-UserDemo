@@ -1,4 +1,5 @@
 #include <views/panels/panel.h>
+#include <views/panels/styles.h>
 
 namespace tab5 {
 
@@ -8,28 +9,15 @@ using namespace mcui::render;
 
 struct Dialog {
     PopupStyle style;
-    uint32_t accent;
     const char* message;
     void (hal::HalBase::*command)();
 };
 
 constexpr Dialog _dialogs[] = {
-    {{centered(562, -319, 146, 70), centered(123, -200, 703, 291), Skeleton::Dialog, 0xb14948, 0x783a39},
-     0x842b2b,
-     "",
-     &hal::HalBase::powerOff},
-    {{centered(562, -245, 146, 70), centered(123, -200, 703, 291), Skeleton::Dialog, 0x6b6d48, 0x54553d},
-     0x414326,
-     "Touch the screen to wake it up.",
-     &hal::HalBase::sleepAndTouchWakeup},
-    {{centered(562, -172, 146, 70), centered(123, -163, 703, 291), Skeleton::Dialog, 0xaa8766, 0x896b4d},
-     0x694528,
-     "Please place it still before confirming.",
-     &hal::HalBase::sleepAndShakeWakeup},
-    {{centered(562, -98, 146, 70), centered(123, -116, 703, 291), Skeleton::Dialog, 0x637991, 0x435a73},
-     0x2f4865,
-     "It will automatically wake up in 10 seconds.",
-     &hal::HalBase::sleepAndRtcWakeup}};
+    {powerStyles[0], "", &hal::HalBase::powerOff},
+    {powerStyles[1], "Touch the screen to wake it up.", &hal::HalBase::sleepAndTouchWakeup},
+    {powerStyles[2], "Please place it still before confirming.", &hal::HalBase::sleepAndShakeWakeup},
+    {powerStyles[3], "It will automatically wake up in 10 seconds.", &hal::HalBase::sleepAndRtcWakeup}};
 
 class PowerWindow final : public Panel {
 public:
@@ -59,11 +47,11 @@ private:
     bool drawButton(Canvas& canvas, uint32_t id, bool primary, const char* text) const
     {
         const auto box = button(primary);
-        auto fill      = primary ? theme::text : Color::FromHex(_dialog.accent);
+        auto fill      = primary ? theme::text : Color::FromHex(_dialog.style.accent);
         if (pressed(box)) fill.a = 192;
         return canvas.RoundRect(id, box, 16, fill) &&
                label(canvas, id + 1, box.x + box.width / 2, box.y + box.height / 2, text, Montserrat24,
-                     primary ? _dialog.accent : 0xffffff);
+                     primary ? _dialog.style.accent : 0xffffff);
     }
 
     void confirm(uint32_t now)
