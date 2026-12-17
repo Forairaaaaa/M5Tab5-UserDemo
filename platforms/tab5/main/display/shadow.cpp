@@ -118,6 +118,11 @@ bool stampWarp(const uint16_t* source, uint16_t* target, uint8_t* bent, const Ca
         }
         return true;
     }
+    // Once the trailing edge catches up, every slice samples exactly
+    // the same rectangle. Feed the original atlas directly to the PPA.
+    if (warp.nearEdge.start == warp.farEdge.start && warp.nearEdge.size == warp.farEdge.size)
+        return stamp(source, target, warp.slice(0), band, current);
+
     if (warp.horizontal) {
         const auto axis = warp.slice(band.x);
         if (band.x < axis.x - reach || band.Right() > axis.Right() + reach) return false;
@@ -127,10 +132,22 @@ bool stampWarp(const uint16_t* source, uint16_t* target, uint8_t* bent, const Ca
                 const int u        = std::min(x - box.x, box.Right() - 1 - x) + reach;
                 const auto& column = columns[std::min(u, 2 * reach + radius)];
                 const int top = box.y + _shift, bottom = box.Bottom() + _shift;
-                for (int y = band.y; y < band.Bottom(); ++y) {
-                    const int v           = std::min(y - top, bottom - 1 - y) + reach;
-                    bent[y * _stride + x] = v < 0 ? 0 : column[std::min(v, 2 * reach + radius)];
-                }
+                // Walk the two ramps and their constant padding separately.
+                // The mask is clipped to this band, even at the screen edges.
+                const int mid  = std::clamp((top + bottom) / 2, int(band.y), int(band.Bottom()));
+                const int last = 2 * reach + radius;
+                int y          = band.y;
+                auto copy      = [&](int until, int v, int step) {
+                    for (; y < until; ++y, v += step) bent[y * _stride + x] = column[v];
+                };
+                auto fill = [&](int until, uint8_t c) {
+                    for (; y < until; ++y) bent[y * _stride + x] = c;
+                };
+                fill(std::min(top - reach, mid), 0);
+                copy(std::min(top - reach + last, mid), y - top + reach, 1);
+                fill(std::min<int>(bottom + reach - last, band.Bottom()), column[last]);
+                copy(std::min<int>(bottom + reach, band.Bottom()), bottom - 1 - y + reach, -1);
+                fill(band.Bottom(), 0);
             }
         });
     } else {
