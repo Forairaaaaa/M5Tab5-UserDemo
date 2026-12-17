@@ -86,6 +86,9 @@ struct Artwork {
 #endif
     }
 
+#ifdef TAB5_NATIVE_CARD_WARP
+    std::atomic<bool> warming{false};
+#endif
     void prepare()
     {
         Gaussian::Planes data{};
@@ -104,13 +107,21 @@ struct Artwork {
         }
         std::memcpy(data[0], artwork(), screen.Area() * 2);
         blur->invalidate(screen);
+        CardShadow::prepare();
+#ifdef TAB5_NATIVE_CARD_WARP
+        // The Gaussian cache also supports lazy refresh. A first tap can
+        // take ownership after the current strip rather than miss the warp.
+        warming.store(true);
+#endif
         for (int y = 0; y < _height; y += 16) {
+#ifdef TAB5_NATIVE_CARD_WARP
+            if (!warming.load()) break;
+#endif
             blur->refresh({0, int16_t(y), _width, 16});
 #ifdef ESP_PLATFORM
             vTaskDelay(1);
 #endif
         }
-        CardShadow::prepare();
         ready.store(true);
     }
 
@@ -211,7 +222,19 @@ void Backdrop::switchCard()
 
 bool Backdrop::draw(Canvas& canvas, float depth, Focus focus, const Snapshot::Paint& paint)
 {
-    if (!_cache && !_home.ready() && !focus.opaque && !focus.closing) return paint(canvas, screen);
+    bool defer = !focus.opaque && !focus.closing;
+#ifdef TAB5_NATIVE_CARD_WARP
+    if (focus.warp) {
+        focus.warp.output->pixels = nullptr;
+#ifdef ESP_PLATFORM
+        if (!_art.ready.load() && _art.warming.exchange(false)) {
+            while (!_art.ready.load()) vTaskDelay(1);
+        }
+#endif
+        defer = false;
+    }
+#endif
+    if (!_cache && !_home.ready() && defer) return paint(canvas, screen);
     if (!_home.ready() && !_cache) {
         // The presenter has already frozen the readouts. Keep replaying them
         // until the worker publishes the planes instead of copying a full frame.

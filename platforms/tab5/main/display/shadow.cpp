@@ -34,6 +34,9 @@ inline unsigned mask(Rect box, int x, int y)
 
 inline unsigned mask(const Backdrop::Focus& focus, int x, int y)
 {
+#ifdef TAB5_CARD_WARP
+    if (focus.warp) return mask(focus.warp.slice(focus.warp.horizontal ? x : y), x, y);
+#endif
     const auto a = mask(focus.primary, x, y);
     return focus.secondary.Empty() ? a : std::max(a, mask(focus.secondary, x, y));
 }
@@ -89,9 +92,27 @@ bool stamp(const uint16_t* source, uint16_t* target, Rect box, Rect band, int cu
 void shade(const Gaussian::Planes& planes, const Blend* table, uint16_t* target, Rect band,
            const Backdrop::Focus& focus, int current, const Backdrop::Focus& outgoing, int prior)
 {
+#ifdef TAB5_NATIVE_CARD_WARP
+    // Adjacent pairs share the same projected edge. Compute a column only
+    // once in the horizontal case, and a row once in the vertical case.
+    const bool warped   = bool(focus.warp);
+    const bool sideways = warped && focus.warp.horizontal;
+    Rect columns[screen.width / 2];
+    if (sideways) {
+        for (int x = band.x; x < band.Right(); x += 2) columns[x / 2] = focus.warp.slice(x);
+    }
+#endif
     for (int y = band.y; y < band.Bottom(); y += 2) {
+#ifdef TAB5_NATIVE_CARD_WARP
+        const auto row = warped && !sideways ? focus.warp.slice(y - _shift) : focus.primary;
+#endif
         for (int x = band.x; x < band.Right(); x += 2) {
+#ifdef TAB5_NATIVE_CARD_WARP
+            unsigned amount =
+                current * (warped ? mask(sideways ? columns[x / 2] : row, x, y - _shift) : mask(focus, x, y - _shift));
+#else
             unsigned amount = current * mask(focus, x, y - _shift);
+#endif
             if (prior) amount += prior * mask(outgoing, x, y - _shift);
             const auto* source = planes[0];
             if (table) {
@@ -262,6 +283,13 @@ bool CardShadow::draw(Canvas& canvas, Gaussian& blur, uint16_t* pixels, float de
         focus.secondary = focus.secondaryDestination;
         depth = focus.progress = 1;
     }
+#ifdef TAB5_CARD_WARP
+    if (focus.warp) {
+        focus.primary             = focus.warp.extent();
+        focus.warp.output->pixels = pixels;
+        _strength                 = -1;  // The foreground reused the previous bands.
+    }
+#endif
     const int strength = std::lround(std::clamp(depth, 0.f, 1.f) * 255);
     const int current  = std::clamp(int(std::lround(focus.progress * 255)), 0, strength);
     const int prior    = _outgoing.primary.Empty() ? 0 : strength - current;
@@ -274,7 +302,33 @@ bool CardShadow::draw(Canvas& canvas, Gaussian& blur, uint16_t* pixels, float de
         _last     = focus;
         _count    = 0;
         ++_version;
-        if (current) add(focus.primary, focus.opaque);
+        bool rectangular = true;
+#ifdef TAB5_CARD_WARP
+        if (focus.warp) {
+            // Only the intersection of the narrow and wide ends is guaranteed
+            // to hide the background. Keep the corners in the shadow bands.
+            const auto box    = focus.primary;
+            const auto common = focus.warp.slice(0).Intersect(focus.warp.slice(screen.width));
+            const int pad     = detail == int(std::size(blends)) ? reach : _motionReach;
+            const int x0 = box.x - pad, x1 = box.Right() + pad;
+            const int y0 = box.y + _shift - pad, y1 = box.Bottom() + _shift + pad;
+            const int top = common.y + radius, bottom = common.Bottom() - radius;
+            auto band = [&](int x, int y, int w, int h) {
+                auto area = screen.Intersect({int16_t(x), int16_t(y), int16_t(w), int16_t(h)});
+                if (!area.Empty()) _bands[_count++] = area;
+            };
+            if (!focus.opaque || common.width < 4 || bottom <= top) {
+                band(x0, y0, x1 - x0, y1 - y0);
+            } else {
+                band(x0, y0, x1 - x0, top - y0);
+                band(x0, bottom, x1 - x0, y1 - bottom);
+                band(x0, top, common.x + 2 - x0, bottom - top);
+                band(common.Right() - 2, top, x1 - common.Right() + 2, bottom - top);
+            }
+            rectangular = false;
+        }
+#endif
+        if (current && rectangular) add(focus.primary, focus.opaque);
 #ifdef ESP_PLATFORM
         const size_t primaryBands = _count;
         // Overlapping masks must use the stronger coverage at each pixel.
@@ -290,7 +344,7 @@ bool CardShadow::draw(Canvas& canvas, Gaussian& blur, uint16_t* pixels, float de
         for (size_t i = 0; i < _count; ++i) {
             auto& r = _bands[i];
 #ifdef ESP_PLATFORM
-            if (!detail && !prior && separate && _client &&
+            if (rectangular && !detail && !prior && separate && _client &&
                 stamp(blur.planes()[0], pixels, i < primaryBands ? focus.primary : focus.secondary, r, current))
                 continue;
 #endif

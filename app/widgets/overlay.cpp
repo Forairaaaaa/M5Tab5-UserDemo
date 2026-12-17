@@ -177,8 +177,12 @@ bool Popup::draw(Canvas& canvas, uint32_t id, const Snapshot::Paint& content, Re
         return true;
     }
 #ifdef TAB5_CARD_WARP
+#ifdef TAB5_NATIVE_CARD_WARP
+    if (const auto shape = warp(); shape && _layer.pixels && drawWarped(canvas, id, content, shape)) return true;
+#else
     if (const auto shape = warp()) return drawWarped(canvas, id, content, shape);
     if (!_layer.source.empty()) _layer = {};
+#endif
 #endif
     auto fill   = Color::FromHex(_style.fill);
     auto border = Color::FromHex(_style.border);

@@ -2,6 +2,7 @@
 
 #include <mooncake_ui/render/canvas.h>
 #include <algorithm>
+#include <memory>
 #include <vector>
 
 namespace tab5 {
@@ -41,6 +42,19 @@ struct CardWarp {
         return {int16_t(u.start + .5f), int16_t(v.start + .5f), int16_t(u.size + .5f), int16_t(v.size + .5f)};
     }
 
+#ifdef TAB5_NATIVE_CARD_WARP
+    // Scratch belongs to the native backdrop for this frame only.
+    struct Layer {
+        struct Run {
+            uint16_t color, end;
+        };
+        std::unique_ptr<Run[]> runs;
+        bool skeleton    = false;
+        uint16_t* pixels = nullptr;
+        uint32_t version = 0;
+    };
+    Layer* output = nullptr;
+#else
     struct Layer {
         std::vector<uint32_t> source, frame;
         uint32_t version = 0;
@@ -49,10 +63,12 @@ struct CardWarp {
         int inset = 0;
     };
 
+    bool draw(mcui::render::Canvas& canvas, uint32_t id, Layer& layer, Rect target, uint8_t opacity) const;
+#endif
+
     Rect extent() const;
     mcui::render::Point contentPoint(int x, int y, Rect target) const;
     bool contains(int x, int y) const;
-    bool draw(mcui::render::Canvas& canvas, uint32_t id, Layer& layer, Rect target, uint8_t opacity) const;
 };
 
 }  // namespace tab5

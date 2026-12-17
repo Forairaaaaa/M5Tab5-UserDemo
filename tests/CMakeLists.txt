@@ -122,3 +122,19 @@ foreach(board IN ITEMS tab5 tab5x)
     add_test(NAME ${target} COMMAND ${target})
     set_tests_properties(${target} PROPERTIES ENVIRONMENT "TZ=Asia/Shanghai")
 endforeach()
+
+# Compile the native Tab5X drawing path for RGB565 strip replay without an LCD.
+set(warp_sources ${TAB5_APP_SRCS})
+list(FILTER warp_sources EXCLUDE REGEX "/(graphics/backdrop|app|views/boot|graphics/entrance)[.]cpp$")
+add_executable(card_warp platform/card_warp.cpp ${warp_sources}
+    "${root}/app/graphics/card_warp.cpp"
+    "${root}/platforms/tab5/main/display/card_warp.cpp"
+    "${root}/platforms/tab5/main/display/backdrop.cpp"
+    "${root}/platforms/tab5/main/display/gaussian.cpp"
+    "${root}/platforms/tab5/main/display/shadow.cpp")
+add_dependencies(card_warp shadow_table)
+target_include_directories(card_warp PRIVATE "${CMAKE_CURRENT_BINARY_DIR}" "${root}/platforms/tab5/main" views/panels)
+target_compile_definitions(card_warp PRIVATE TAB5_CARD_WARP=1 TAB5_NATIVE_CARD_WARP=1)
+target_link_libraries(card_warp PRIVATE assets_tab5x mcui::core)
+add_test(NAME card_warp COMMAND card_warp)
+set_tests_properties(card_warp PROPERTIES ENVIRONMENT "TZ=Asia/Shanghai")
