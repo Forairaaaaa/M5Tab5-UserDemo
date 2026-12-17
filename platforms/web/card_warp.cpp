@@ -126,6 +126,14 @@ unsigned coverage(float distance)
     return unsigned(std::clamp(distance + .5f, 0.f, 1.f) * 256);
 }
 
+// The frozen preview is already in target coordinates. Expand it once
+// without compositing a translated, opaque surface over an opaque fill.
+uint32_t expand(uint16_t pixel)
+{
+    const unsigned r = pixel >> 11, g = (pixel >> 5) & 63, b = pixel & 31;
+    return 0xff000000u | ((r << 3 | r >> 2) << 16) | ((g << 2 | g >> 4) << 8) | (b << 3 | b >> 2);
+}
+
 // Interpolate the two pairs of premultiplied channels in parallel.
 uint32_t mix(uint32_t a, uint32_t b, unsigned weight)
 {
@@ -168,9 +176,12 @@ bool CardWarp::draw(Canvas& canvas, uint32_t id, Layer& layer, Rect target, uint
             const float x      = std::clamp((horizontal ? along : across) - .5f, 0.f, w - 1.f);
             const float y      = std::clamp((horizontal ? across : along) - .5f, 0.f, h - 1.f);
             const int ix = std::min(w - 2, int(x)), iy = std::min(h - 2, int(y));
-            const auto* p     = layer.source.data() + iy * w + ix;
-            const unsigned fx = (x - ix) * 256, fy = (y - iy) * 256;
-            auto color        = mix(mix(p[0], p[1], fx), mix(p[w], p[w + 1], fx), fy);
+            const auto* p = layer.source.data() + iy * w + ix;
+            auto color    = p[0];
+            if (color != p[1] || color != p[w] || color != p[w + 1]) {
+                const unsigned fx = (x - ix) * 256, fy = (y - iy) * 256;
+                color = mix(mix(p[0], p[1], fx), mix(p[w], p[w + 1], fx), fy);
+            }
             const float depth = frame.inside(cross);
             if (depth < layer.inset + .5f) color = mix(layer.fill, color, coverage(depth - layer.inset));
             if (depth < 1.5f) {
@@ -196,9 +207,17 @@ bool Popup::drawWarped(Canvas& canvas, uint32_t id, const Snapshot::Paint& conte
         _layer.fill   = Color::FromHex(_style.fill).ToPremulArgb8888();
         _layer.border = Color::FromHex(_style.border).ToPremulArgb8888();
         _layer.inset  = _style.skeleton == Skeleton::Preview ? 20 : 4;
-        if (!local.FillRect(id, target, Color::FromHex(_style.fill))) return false;
+        const int w = target.width, h = target.height;
+        _layer.source.assign(w * h, _layer.fill);
+        _layer.frame.reserve(w * h);
         if (skeleton) {
             if (!drawSkeleton(local, id, target, false, 255)) return false;
+        } else if (const auto* pixels = _previews[0].freeze(canvas, target, _style.fill, content)) {
+            for (int y = contentInset; y < h - contentInset; ++y) {
+                const int start = y * w + contentInset;
+                std::transform(pixels + start, pixels + start + w - 2 * contentInset, _layer.source.data() + start,
+                               expand);
+            }
         } else {
             if (!local.PushClip({int16_t(target.x + contentInset), int16_t(target.y + contentInset),
                                  int16_t(target.width - 2 * contentInset), int16_t(target.height - 2 * contentInset)}))
@@ -207,8 +226,6 @@ bool Popup::drawWarped(Canvas& canvas, uint32_t id, const Snapshot::Paint& conte
             local.PopClip();
             if (!ok) return false;
         }
-        const int w = target.width, h = target.height;
-        _layer.source.assign(w * h, 0);
         _layer.skeleton = skeleton;
         auto surface    = Surface::FromArgb8888(_layer.source.data(), w, h, w);
         SoftwareRasterizer raster;
