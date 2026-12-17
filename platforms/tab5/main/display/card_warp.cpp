@@ -1,3 +1,4 @@
+#include "warp_work.h"
 #include <graphics/card_contour.h>
 #include <graphics/renderer.h>
 #include <widgets/overlay.h>
@@ -118,7 +119,7 @@ SkeletonMap& placeholder(Skeleton kind)
 
 template <bool Horizontal>
 void paint(const CardWarp& shape, uint16_t* pixels, const uint16_t* source, const Run* index, const SkeletonMap* map,
-           const PopupStyle& style, int opacity)
+           const PopupStyle& style, int opacity, int start, int end)
 {
     const Rect dst = shape.extent();
     const int w = style.target.width, h = style.target.height;
@@ -126,8 +127,6 @@ void paint(const CardWarp& shape, uint16_t* pixels, const uint16_t* source, cons
     const auto border    = Color::FromHex(style.border).ToRgb565();
     const int inset      = style.skeleton == Skeleton::Preview ? 20 : 4;
     const int origin     = Horizontal ? dst.y : dst.x;
-    const int start      = Horizontal ? dst.x : dst.y;
-    const int end        = Horizontal ? dst.Right() : dst.Bottom();
     constexpr int stride = Horizontal ? screen.width : 1;
     const int across = Horizontal ? h : w, along = Horizontal ? w : h;
     const CardContour contour(shape);
@@ -136,11 +135,12 @@ void paint(const CardWarp& shape, uint16_t* pixels, const uint16_t* source, cons
     Rect flat{};
     uint16_t flatColor = 0;
     if (Horizontal && opacity == 32) {
-        flat = shape.slice(start).Intersect(shape.slice(end));
+        flat = shape.slice(dst.x).Intersect(shape.slice(dst.Right()));
         flat.x += 2 * cardRadius;
         flat.width -= 4 * cardRadius;
         flat.y += inset + 2;
         flat.height -= 2 * (inset + 2);
+        flat      = flat.Intersect({int16_t(start), 0, int16_t(end - start), screen.height});
         flatColor = map ? map->center : source[h / 3 * w + w / 2];
         if (!flat.Empty()) {
             for (int y = flat.y; y < flat.Bottom(); ++y)
@@ -297,11 +297,16 @@ bool Popup::drawWarped(Canvas& canvas, uint32_t id, const Snapshot::Paint& conte
         index = _layer.runs.get();
     }
     const int alpha = (opacity() * 32 + 127) / 255;
-    if (shape.horizontal)
-        paint<true>(shape, _layer.pixels, source, index, map, _style, alpha);
-    else
-        paint<false>(shape, _layer.pixels, source, index, map, _style, alpha);
-    const auto box = shape.extent();
+    const auto box  = shape.extent();
+    if (shape.horizontal) {
+        WarpWork::split(box.x, box.Right(), 64, [&](int start, int end) {
+            paint<true>(shape, _layer.pixels, source, index, map, _style, alpha, start, end);
+        });
+    } else {
+        WarpWork::split(box.y, box.Bottom(), 1, [&](int start, int end) {
+            paint<false>(shape, _layer.pixels, source, index, map, _style, alpha, start, end);
+        });
+    }
     const auto view =
         SurfaceView::FromRgb565(_layer.pixels + box.y * screen.width + box.x, box.width, box.height, screen.width);
     return canvas.BlitSurface(id, view, {box.x, box.y}, ++_layer.version);

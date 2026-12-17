@@ -115,9 +115,13 @@ struct Artwork {
 #endif
         for (int y = 0; y < _height; y += 16) {
 #ifdef TAB5_NATIVE_CARD_WARP
+            // Hand off on the next group of four Gaussian tiles. A full
+            // 1280-pixel strip can otherwise stall a tap just after boot.
+            for (int x = 0; x < _width && warming.load(); x += 128) blur->refresh({int16_t(x), int16_t(y), 128, 16});
             if (!warming.load()) break;
-#endif
+#else
             blur->refresh({0, int16_t(y), _width, 16});
+#endif
 #ifdef ESP_PLATFORM
             vTaskDelay(1);
 #endif

@@ -1,4 +1,7 @@
 #include "shadow.h"
+#ifdef TAB5_NATIVE_CARD_WARP
+#include "warp_work.h"
+#endif
 #include <graphics/corners.h>
 #include <algorithm>
 #include <cmath>
@@ -94,6 +97,16 @@ bool stamp(const uint16_t* source, uint16_t* target, Rect box, Rect band, int cu
 }
 
 #ifdef TAB5_NATIVE_CARD_WARP
+// Transpose at compile time so horizontal launches read consecutive bytes
+// from Flash. The original integrated coverage is not perfectly symmetric.
+constexpr auto columns = [] {
+    constexpr int count = std::size(coverage);
+    std::array<std::array<uint8_t, count>, count> result{};
+    for (int x = 0; x < count; ++x)
+        for (int y = 0; y < count; ++y) result[x][y] = coverage[y][x];
+    return result;
+}();
+
 // Bend the baked alpha mask, leaving the RGB565 background in place. The PPA
 // blends the band in one transfer, including the full-resolution edge pixels.
 bool stampWarp(const uint16_t* source, uint16_t* target, uint8_t* bent, const CardWarp& warp, Rect band, int current)
@@ -106,17 +119,20 @@ bool stampWarp(const uint16_t* source, uint16_t* target, uint8_t* bent, const Ca
         return true;
     }
     if (warp.horizontal) {
-        for (int x = band.x; x < band.Right(); ++x) {
-            const Rect box = warp.slice(x);
-            const int u    = std::min(x - box.x, box.Right() - 1 - x) + reach;
-            if (u < 0) return false;
-            const auto* row = coverage[std::min(u, 2 * reach + radius)];
-            const int top = box.y + _shift, bottom = box.Bottom() + _shift;
-            for (int y = band.y; y < band.Bottom(); ++y) {
-                const int v           = std::min(y - top, bottom - 1 - y) + reach;
-                bent[y * _stride + x] = v < 0 ? 0 : row[std::min(v, 2 * reach + radius)];
+        const auto axis = warp.slice(band.x);
+        if (band.x < axis.x - reach || band.Right() > axis.Right() + reach) return false;
+        WarpWork::split(band.x, band.Right(), 128, [&](int start, int end) {
+            for (int x = start; x < end; ++x) {
+                const Rect box     = warp.slice(x);
+                const int u        = std::min(x - box.x, box.Right() - 1 - x) + reach;
+                const auto& column = columns[std::min(u, 2 * reach + radius)];
+                const int top = box.y + _shift, bottom = box.Bottom() + _shift;
+                for (int y = band.y; y < band.Bottom(); ++y) {
+                    const int v           = std::min(y - top, bottom - 1 - y) + reach;
+                    bent[y * _stride + x] = v < 0 ? 0 : column[std::min(v, 2 * reach + radius)];
+                }
             }
-        }
+        });
     } else {
         for (int y = band.y; y < band.Bottom(); ++y) {
             const int pos  = y - _shift;
