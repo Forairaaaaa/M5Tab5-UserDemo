@@ -94,7 +94,7 @@ void HalEsp32::powerOff()
     ESP_LOGI(_tag, "power off");
 
     playShutdownSfx();
-    setDisplayBrightness(0);
+    setBacklightEnabled(false);
 
     delay(100);
     const uint32_t audio_wait_start = millis();
@@ -114,11 +114,10 @@ void HalEsp32::sleepAndTouchWakeup()
 {
     ESP_LOGI(_tag, "sleep and touch wakeup");
 
-    const auto brightness = getDisplayBrightness();
-    setDisplayBrightness(0);
+    setBacklightEnabled(false);
     tab5::input().waitForWake();
     delay(500);
-    setDisplayBrightness(brightness);
+    setBacklightEnabled(true);
 }
 
 void HalEsp32::sleepAndRtcWakeup()

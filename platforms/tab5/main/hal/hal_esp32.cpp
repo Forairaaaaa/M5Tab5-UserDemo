@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: MIT
  */
 #include "hal/hal_esp32.h"
+#include "hal/settings.h"
 #include <algorithm>
 extern "C" {
 #include "utils/rx8130/rx8130.h"
@@ -17,6 +18,7 @@ extern "C" {
 #include <input/device.h>
 
 static constexpr char _tag[] = "hal";
+namespace settings = tab5::settings;
 
 void HalEsp32::init()
 {
@@ -31,6 +33,12 @@ void HalEsp32::init()
              TAB5_BOARD_TAB5X ? "Tab5X" : "Tab5");
     if (chip_is_v3 != (TAB5_BOARD_TAB5X == 1)) {
         ESP_LOGW(_tag, "board variant does not match the chip revision");
+    }
+
+    _nvs_ready = settings::init();
+    if (_nvs_ready) {
+        _current_lcd_brightness = settings::read(settings::brightness, 20).value_or(100);
+        initSpeakerVolume();
     }
 
     ESP_LOGI(_tag, "camera init");
@@ -169,11 +177,18 @@ int HalEsp32::getCpuTemp()
 /* -------------------------------------------------------------------------- */
 /*                                   Display                                  */
 /* -------------------------------------------------------------------------- */
+void HalEsp32::setBacklightEnabled(bool enabled)
+{
+    bsp_display_brightness_set(enabled ? _current_lcd_brightness : 0);
+}
+
 void HalEsp32::setDisplayBrightness(uint8_t brightness)
 {
-    _current_lcd_brightness = std::clamp((int)brightness, 0, 100);
-    ESP_LOGI("hal", "set display brightness: %d%%", _current_lcd_brightness);
-    bsp_display_brightness_set(_current_lcd_brightness);
+    const auto level = std::clamp<int>(brightness, 20, 100);
+    if (_current_lcd_brightness == level) return;
+    _current_lcd_brightness = level;
+    setBacklightEnabled(true);
+    if (_nvs_ready) settings::write(settings::brightness, level);
 }
 
 uint8_t HalEsp32::getDisplayBrightness()

@@ -11,10 +11,8 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/event_groups.h>
 #include <esp_wifi.h>
-#include <nvs_flash.h>
 #include <esp_event.h>
 #include <esp_log.h>
-#include <nvs_flash.h>
 #include <esp_netif.h>
 #include <esp_wifi_default.h>
 #include <esp_wifi_netif.h>
@@ -176,13 +174,6 @@ static void start_ap_task(void*)
 {
     ESP_LOGI(TAG, "wifi init");
 
-    esp_err_t ret = nvs_flash_init();
-    if (ret == ESP_ERR_NVS_NO_FREE_PAGES || ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
-        ESP_ERROR_CHECK(nvs_flash_erase());
-        ret = nvs_flash_init();
-    }
-    ESP_ERROR_CHECK(ret);
-
     wifi_init_softap();
     start_webserver();
     vTaskDelete(nullptr);
@@ -202,5 +193,5 @@ bool HalEsp32::getExtAntennaEnable()
 
 bool HalEsp32::startWifiAp()
 {
-    return xTaskCreate(start_ap_task, "ap", 4096, nullptr, 5, nullptr) == pdPASS;
+    return _nvs_ready && xTaskCreate(start_ap_task, "ap", 4096, nullptr, 5, nullptr) == pdPASS;
 }

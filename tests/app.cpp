@@ -11,7 +11,7 @@
 
 struct Board final : hal::HalBase {
     uint32_t now   = 0;
-    uint8_t volume = 0, light = 100;
+    uint8_t volume = 40, light = 100;
     std::string events;
     uint32_t millis() override
     {
@@ -107,11 +107,23 @@ static int exercise(bool preview, const char* output, tab5::BootView::Transition
             delayed.now = ms;
             if (!app.update() || app.runningHome()) return 19;
         }
-        if (delayed.events != "80 sfx ") return 20;
+        if (delayed.events != "sfx ") return 20;
         delayed.now = 3459;
-        if (!app.update() || app.runningHome() || delayed.events != "80 sfx ") return 21;
+        if (!app.update() || app.runningHome() || delayed.events != "sfx ") return 21;
         ++delayed.now;
-        if (!app.update() || !app.runningHome() || delayed.events != "80 sfx 60 ") return 22;
+        if (!app.update() || !app.runningHome() || delayed.events != "sfx ") return 22;
+    }
+
+    {
+        Board muted;
+        muted.volume = 0;
+        muted.light  = 20;
+        tab5::App app(muted, display, *renderer, transition);
+        for (uint32_t ms : {0u, 20u, 550u, 1000u, 2950u, 3500u}) {
+            muted.now = ms;
+            if (!app.update() || !muted.events.empty() || muted.volume || muted.light != 20) return 36;
+        }
+        if (!app.runningHome()) return 37;
     }
 
     struct Replay final : hal::InputSource {
@@ -142,8 +154,8 @@ static int exercise(bool preview, const char* output, tab5::BootView::Transition
         }
         if (!app.update() || board.light != 100) return 4;
         if (ms < 550 && (!board.events.empty() || app.runningHome())) return 5;
-        if (ms >= 550 && ms < enter + 450 && board.events != "80 sfx ") return 6;
-        if (ms == 550 && (!app.update() || board.events != "80 sfx ")) return 35;
+        if (ms >= 550 && ms < enter + 450 && board.events != "sfx ") return 6;
+        if (ms == 550 && (!app.update() || board.events != "sfx ")) return 35;
         const auto surface = display.surface();
         auto colored       = [&](int x, int y, int w, int h) {
             for (int row = y; row < y + h; ++row)
@@ -190,11 +202,11 @@ static int exercise(bool preview, const char* output, tab5::BootView::Transition
             if (!colored(90, 220, 200, 200) || colored(1020, 20, 240, 680) || app.runningHome()) return 23;
         }
         if (ms == enter + 430) {
-            if (app.runningHome() || board.volume != 80) return 24;
+            if (app.runningHome() || board.volume != 40) return 24;
             landing.assign(surface.pixels, surface.pixels + tab5::screen.Area());
         }
         if (app.runningHome()) {
-            if (board.events != "80 sfx 60 " || ms != enter + 450) return 8;
+            if (board.events != "sfx " || board.volume != 40 || ms != enter + 450) return 8;
             if (surface.pixels[0] != static_cast<const uint16_t*>(assets::launcher_bg.data)[0]) return 9;
             if (landing.empty() || !std::equal(landing.begin(), landing.end(), surface.pixels)) return 25;
             std::printf("Home %u ms, AP idle\n", ms);
@@ -226,7 +238,7 @@ static int exercise(bool preview, const char* output, tab5::BootView::Transition
             }
             if (!app.update() || board.light != 80) return 10;
             board.now += 1500;
-            if (!app.update() || board.events != "80 sfx 60 ") return 11;
+            if (!app.update() || board.events != "sfx ") return 11;
             quit();
             return app.update() ? 12 : 0;
         }

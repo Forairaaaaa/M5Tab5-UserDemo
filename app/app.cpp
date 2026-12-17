@@ -39,22 +39,18 @@ bool App::poll_input()
 
 void App::update_boot(uint32_t now)
 {
-    constexpr uint8_t homeVolume = 60;
-    const auto step              = _boot.update(now);
+    const auto step = _boot.update(now);
     _needs_redraw |= step.redraw;
 
     if (step.prepare) {
-        // Use the landing volume in the frozen view without changing the startup sound.
-        _preview = std::make_unique<HomePresenter>(_devices, homeVolume);
+        _preview = std::make_unique<HomePresenter>(_devices);
         _preview->update(now, _devices.wallTime());
     }
 
-    if (step.playSound) {
-        _devices.setSpeakerVolume(80);
+    if (step.playSound && _devices.getSpeakerVolume()) {
         _devices.playStartupSfx();
     }
     if (step.finished) {
-        _devices.setSpeakerVolume(homeVolume);
         if (_preview) {
             _home = std::move(_preview);
         } else {

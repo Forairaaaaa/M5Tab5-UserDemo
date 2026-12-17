@@ -29,6 +29,7 @@ public:
     INA226 ina226;
     RX8130_Class rx8130;
 
+    void setBacklightEnabled(bool enabled);
     void setDisplayBrightness(uint8_t brightness) override;
     uint8_t getDisplayBrightness() override;
     std::string getDisplayPanelIc() override;
@@ -96,6 +97,7 @@ public:
     void gpioReset(uint8_t pin) override;
 
 private:
+    void initSpeakerVolume();
     void set_gpio_output_capability();
     void hid_init();
     void rs485_init();
@@ -103,6 +105,7 @@ private:
     void update_system_time();
 
     bsp_lcd_handles_t _lcd{};
+    bool _nvs_ready                 = false;
     uint8_t _current_lcd_brightness = 100;
     bool _charge_qc_enable          = false;
     bool _charge_enable             = true;

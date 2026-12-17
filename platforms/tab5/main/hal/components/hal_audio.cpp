@@ -4,7 +4,9 @@
  * SPDX-License-Identifier: MIT
  */
 #include "hal/hal_esp32.h"
+#include "hal/settings.h"
 #include <algorithm>
+#include <atomic>
 #include <vector>
 #include <memory>
 #include <string.h>
@@ -22,15 +24,25 @@
 
 static const char* TAG = "audio";
 
-static uint8_t _current_speaker_volume = 60;
-static float _current_microphone_gain  = -1.0f;
+namespace settings = tab5::settings;
+static std::atomic<uint8_t> _current_speaker_volume{60};
+static uint8_t _startup_volume        = 80;
+static float _current_microphone_gain = -1.0f;
 static std::mutex _audio_tx_mutex;
 static std::mutex _audio_rx_config_mutex;
 
+void HalEsp32::initSpeakerVolume()
+{
+    if (auto saved = settings::read(settings::volume, 0)) {
+        _current_speaker_volume = _startup_volume = *saved;
+    }
+}
+
 void HalEsp32::setSpeakerVolume(uint8_t volume)
 {
-    _current_speaker_volume = std::clamp((int)volume, 0, 100);
-    ESP_LOGI(TAG, "set speaker volume: %d%%", _current_speaker_volume);
+    const auto level = std::min<uint8_t>(volume, 100);
+    if (_current_speaker_volume.exchange(level) == level) return;
+    if (_nvs_ready) settings::write(settings::volume, level);
 }
 
 uint8_t HalEsp32::getSpeakerVolume()
@@ -464,7 +476,8 @@ static esp_err_t run_music_session(Mp3PlayTarget_t target)
             break;
         }
 
-        ret = codec_handle->set_volume(_current_speaker_volume);
+        ret = codec_handle->set_volume(target == MP3_PLAY_TARGET_STARTUP_SFX ? _startup_volume
+                                                                             : _current_speaker_volume.load());
         if (ret != ESP_OK) {
             ESP_LOGE(TAG, "set music volume failed: %s", esp_err_to_name(ret));
             break;

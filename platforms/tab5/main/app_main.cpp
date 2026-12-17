@@ -36,7 +36,7 @@ extern "C" void app_main(void)
     bool backlight_enabled = false;
     while (app.update()) {
         if (!backlight_enabled && display.presented()) {
-            hardware->setDisplayBrightness(100);
+            hardware->setBacklightEnabled(true);
             backlight_enabled = true;
         }
         vTaskDelay(1);

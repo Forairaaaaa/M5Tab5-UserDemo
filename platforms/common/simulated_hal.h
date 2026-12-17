@@ -59,7 +59,7 @@ private:
     uint32_t _uart_tick             = 0;
     int _uart_remaining             = 0;
     uint8_t _current_lcd_brightness = 100;
-    uint8_t _current_speaker_volume = 20;
+    uint8_t _current_speaker_volume = 60;
     bool _charge_qc_enable          = false;
     bool _charge_enable             = true;
     bool _ext_5v_enable             = true;

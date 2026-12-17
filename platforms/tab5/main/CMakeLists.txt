@@ -10,6 +10,7 @@ set(MY_HAL_SRCS
     hal/components/hal_usb.cpp
     hal/components/hal_wifi.cpp
     hal/hal_esp32.cpp
+    hal/settings.cpp
     display/backdrop.cpp
     display/dsi_display.cpp
     display/gaussian.cpp
