@@ -7,10 +7,12 @@ cache="$PWD/.cache/web"
 export HOME="$cache/home" TMPDIR="$cache/tmp" XDG_CACHE_HOME="$cache" npm_config_cache="$cache/npm"
 mkdir -p "$HOME" "$TMPDIR"
 
+pages=OFF
 case "${1:-both}" in
     tab5|tab5x) boards=("$1") ;;
     both) boards=(tab5x tab5) ;;
-    *) echo "Usage: $0 [tab5x|tab5|both]" >&2; exit 2 ;;
+    pages) boards=(tab5x tab5); pages=ON ;;
+    *) echo "Usage: $0 [tab5x|tab5|both|pages]" >&2; exit 2 ;;
 esac
 
 if [[ ! -d "$sdk" ]]; then
@@ -29,12 +31,20 @@ source "$sdk/emsdk_env.sh" >/dev/null
 export EM_CONFIG="$sdk/.emscripten" EM_CACHE="$sdk/upstream/emscripten/cache"
 for board in "${boards[@]}"; do
     variant=ON
+    build="build/web/$board"
     output="$PWD/build/web/site"
     if [[ "$board" == tab5 ]]; then
         variant=OFF
         output="$output/tab5"
     fi
-    "$sdk/upstream/emscripten/emcmake" cmake -S . -B "build/web/$board" -G Ninja -DCMAKE_BUILD_TYPE=Release \
-        -DTAB5_BOARD_TAB5X="$variant" -DCMAKE_RUNTIME_OUTPUT_DIRECTORY="$output"
-    cmake --build "build/web/$board" --target app_web_build --parallel "${CMAKE_BUILD_PARALLEL_LEVEL:-8}"
+    if [[ "$pages" == ON ]]; then
+        build="build/web/pages-$board"
+        output="$PWD/build/web/site/pages/$board"
+    fi
+    "$sdk/upstream/emscripten/emcmake" cmake -S . -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+        -DTAB5_WEB_PAGES="$pages" -DTAB5_BOARD_TAB5X="$variant" -DCMAKE_RUNTIME_OUTPUT_DIRECTORY="$output"
+    cmake --build "$build" --target app_web_build --parallel "${CMAKE_BUILD_PARALLEL_LEVEL:-8}"
 done
+if [[ "$pages" == ON ]]; then
+    cmake -Dsite="$PWD/build/web/site/pages" -P platforms/web/pages/bundle.cmake
+fi

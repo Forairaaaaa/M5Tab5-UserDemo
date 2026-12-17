@@ -80,10 +80,25 @@ repository's `.cache/` and only sets environment variables for the build.
 To iterate, leave the server running, rebuild with `./platforms/web/build.sh tab5x`
 or `./platforms/web/build.sh tab5`, then refresh the corresponding page.
 
+### Widget gallery
+
+Run `./platforms/web/build.sh pages` and open the
+[gallery](http://127.0.0.1:8125/pages/) on the same server.
+The self-contained `build/web/site/pages/` directory can also be served under
+a repository path. Both boards use WebGL 2 with a Canvas 2D fallback.
+
+Hover over the device to steady it. Use the dots, the adjacent bezels or the
+left and right arrow keys to change boards. Swipe on the bezel or in the white
+space to switch without interfering with touchscreen gestures. Each board
+keeps its current panel and settings while the other one is active.
+
+### Browser tests
+
 The optional [browser smoke test](tests/web/preview.cjs) exercises both
 layouts, including scaled touch input, interrupted transitions, GPIO and SD
-scrolling, and music controls. With both builds served, run it from the project
-root in a subshell.
+scrolling, and music controls. The [gallery test](tests/web/gallery.cjs) also
+checks hover, paging, state retention, reduced motion and WebGL context loss.
+With both previews and the gallery served, run these from the project root.
 
 ```bash
 (
@@ -93,6 +108,7 @@ root in a subshell.
   npm install --prefix .cache/web --no-save --ignore-scripts playwright-core@1.64.1
   node .cache/web/node_modules/playwright-core/cli.js install chromium --only-shell
   node tests/web/preview.cjs
+  node tests/web/gallery.cjs
 )
 ```
 

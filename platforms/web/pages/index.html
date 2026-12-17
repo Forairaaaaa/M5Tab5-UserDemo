@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="icon" href="data:,">
+  <title>M5Tab5 User Demo</title>
+  <style>
+    @style@
+  </style>
+</head>
+<body>
+  <main>
+    <h1 aria-live="polite">Tab5X</h1>
+    <div class="gallery"></div>
+    <nav aria-label="Model">
+      <button aria-label="Tab5X" aria-pressed="true" data-board="tab5x"></button>
+      <button aria-label="Tab5" aria-pressed="false" data-board="tab5"></button>
+    </nav>
+  </main>
+
+  <template id="tablet">
+    <div class="slot">
+      <div class="shadow"></div>
+      <div class="device">
+        <!-- Tab5 dimensions in mm. Both models use the same front panel. -->
+        <svg viewBox="0 0 128 80" aria-hidden="true">
+          <!-- White enclosure around a separate, dark glass bezel. -->
+          <rect width="128" height="80" rx="4.35" fill="#c7c7c9"/>
+          <rect x=".15" y=".15" width="127.7" height="79.7" rx="4.2" fill="#f7f7f6"/>
+          <rect x="1.18" y="1.18" width="125.64" height="77.64" rx="3.17" fill="#2c2c30"/>
+          <rect x="8.55" y="8.7" width="110.9" height="62.6" rx=".35" fill="#202023"/>
+          <g fill="#212125">
+            <circle cx="23.5" cy="3.55" r=".52"/>
+            <circle cx="57.5" cy="3.55" r=".52"/>
+            <circle cx="123.55" cy="40" r="1.65"/>
+          </g>
+          <circle cx="123.55" cy="40" r=".94" fill="#1b1b1f"/>
+          <circle cx="123.33" cy="39.8" r=".36" fill="#313136"/>
+        </svg>
+        <div class="lcd">
+          <canvas width="1280" height="720"></canvas>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <script type="module">
+    const versions = { tab5x: "@tab5x_version@", tab5: "@tab5_version@" };
+    @screen@
+    @gallery@
+  </script>
+</body>
+</html>
