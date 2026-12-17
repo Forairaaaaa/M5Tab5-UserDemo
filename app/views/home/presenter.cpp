@@ -281,15 +281,18 @@ bool HomePresenter::draw(mcui::render::Canvas& canvas) const
     const auto& popup    = _panel ? _panel->popup() : _wifi;
     const auto secondary = _panel ? _panel->secondaryDestination() : mcui::render::Rect{};
     const auto motion    = popup.motion();
-    const Backdrop::Focus focus{popup.bounds(),
-                                secondary.Empty() ? secondary : popup.bounds(secondary),
-                                cardRadius,
-                                motion.value / 1000.f,
-                                popup.opacity() == 255,
-                                motion.velocity / 1000.f,
-                                popup.state() == Popup::Closing,
-                                popup.destination(),
-                                secondary};
+    Backdrop::Focus focus{popup.bounds(),
+                          secondary.Empty() ? secondary : popup.bounds(secondary),
+                          cardRadius,
+                          motion.value / 1000.f,
+                          popup.opacity() == 255,
+                          motion.velocity / 1000.f,
+                          popup.state() == Popup::Closing,
+                          popup.destination(),
+                          secondary};
+#ifdef TAB5_WEB_CARD_WARP
+    focus.warp = popup.warp();
+#endif
     const bool home = _frozen ? _backdrop.draw(canvas, _depth.value / 1000.f, focus,
                                                [&](auto& body, auto) { return _view.draw(body, *_frozen); })
                               : _view.draw(canvas, _state);

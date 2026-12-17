@@ -18,6 +18,8 @@ set_target_properties(app_web_build PROPERTIES OUTPUT_NAME app SUFFIX ".js")
 
 if(TAB5_BOARD_TAB5X)
     set(board_name M5Tab5X)
+    target_sources(app_web_build PRIVATE platforms/web/card_warp.cpp)
+    target_compile_definitions(app_web_build PRIVATE TAB5_WEB_CARD_WARP=1)
 else()
     set(board_name M5Tab5)
 endif()

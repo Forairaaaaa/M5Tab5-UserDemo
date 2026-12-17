@@ -7,6 +7,9 @@
 #include <mooncake_ui/render/canvas.h>
 #include <array>
 #include <string>
+#ifdef TAB5_WEB_CARD_WARP
+#include <web/card_warp.h>
+#endif
 
 namespace tab5 {
 
@@ -60,6 +63,10 @@ public:
     void follow(mcui::core::SpringState& spring, uint32_t now) const;
     mcui::render::Rect bounds(mcui::render::Rect target = {}) const;
     mcui::render::Point offset(mcui::render::Rect target = {}) const;
+    mcui::render::Point pressOffset(const hal::Input& event) const;
+#ifdef TAB5_WEB_CARD_WARP
+    CardWarp warp() const;
+#endif
     bool draw(mcui::render::Canvas& canvas, uint32_t id, const Snapshot::Paint& content = {},
               mcui::render::Rect secondary = {}) const;
 
@@ -88,7 +95,12 @@ private:
                opacity() < 255;
     }
 
-    bool drawSkeleton(mcui::render::Canvas& canvas, uint32_t id, mcui::render::Rect box, bool secondary) const;
+    bool drawSkeleton(mcui::render::Canvas& canvas, uint32_t id, mcui::render::Rect box, bool secondary,
+                      int alpha) const;
+#ifdef TAB5_WEB_CARD_WARP
+    bool drawWarped(mcui::render::Canvas& canvas, uint32_t id, const Snapshot::Paint& content, CardWarp shape) const;
+    mutable CardWarp::Layer _layer;
+#endif
     Target target(const hal::Input& event, Hit hit) const;
     Target _capture = None;
     mcui::render::Point _down{};

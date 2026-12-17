@@ -3,6 +3,9 @@
 #include <emscripten.h>
 #include <wasm_backend.h>
 #include <queue>
+#ifdef TAB5_WEB_CARD_WARP
+#include "card_warp.h"
+#endif
 
 namespace {
 using namespace mcui::render;
@@ -109,6 +112,9 @@ int main()
     hal::Inject(std::make_unique<WebHal>());
     static tab5::Renderer renderer(display, display.surface());
     const bool reduced = EM_ASM_INT({ return window.matchMedia('(prefers-reduced-motion: reduce)').matches; });
+#ifdef TAB5_WEB_CARD_WARP
+    tab5::CardWarp::enabled = !reduced;
+#endif
     static tab5::App app(*GetHAL(), display, renderer,
                          reduced ? tab5::BootView::ReducedMotion : tab5::BootView::Window);
     EM_ASM(

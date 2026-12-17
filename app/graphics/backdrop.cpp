@@ -17,6 +17,15 @@ constexpr int _shadow_sigma   = 2 * _offset;
 constexpr float _shadow_alpha = 0.5f;
 constexpr float _blur_sigma   = 0.2f * _offset;
 constexpr int _radius         = int(4 * _blur_sigma) + 1;
+
+Rect footprint(const Focus& focus, int x, int y)
+{
+#ifdef TAB5_WEB_CARD_WARP
+    if (focus.warp) return focus.warp.slice(x, y);
+#endif
+    return focus.primary;
+}
+
 // A rounded rectangle is a box minus four corner cutouts. Cache the Gaussian
 // integral of one cutout so the moving card can reuse it at any size.
 class Shadow {
@@ -48,7 +57,7 @@ public:
     float coverage(const Focus& focus, int x, int y) const
     {
         if (focus.primary.Empty()) return 0;
-        const auto first = coverage(focus.primary, x, y - _offset);
+        const auto first = coverage(footprint(focus, x, y - _offset), x, y - _offset);
         if (focus.secondary.Empty()) return first;
         return std::max(first, coverage(focus.secondary, x, y - _offset));
     }
@@ -174,15 +183,25 @@ struct Backdrop::Cache {
         // A new spring starts at zero while the previous shadow fades.
         const float now      = std::min(depth, focus.progress);
         const float previous = outgoing.primary.Empty() ? 0.f : depth - now;
+        Rect area            = screen;
+#ifdef TAB5_WEB_CARD_WARP
+        if (focus.warp && previous <= 0) {
+            const auto card      = focus.warp.extent();
+            constexpr int margin = 4 * _shadow_sigma + _offset;
+            area                 = screen.Intersect({int16_t(card.x - margin), int16_t(card.y - margin),
+                                                     int16_t(card.width + margin * 2), int16_t(card.height + margin * 2)});
+        }
+#endif
 #ifdef _OPENMP
 #pragma omp parallel for num_threads(8) schedule(static)
 #endif
         for (int y = 0; y < _height; ++y) {
             auto* row = frame.get() + y * _width;
             std::copy_n(source + y * _width, _width, row);
-            for (int x = 0; x < _width; ++x) {
-                if (focus.opaque &&
-                    (covered(focus.primary, focus.radius, x, y) || covered(focus.secondary, focus.radius, x, y))) {
+            if (y < area.y || y >= area.Bottom()) continue;
+            for (int x = area.x; x < area.Right(); ++x) {
+                if (focus.opaque && (covered(footprint(focus, x, y), focus.radius, x, y) ||
+                                     covered(focus.secondary, focus.radius, x, y))) {
                     continue;
                 }
                 float amount = now * shadow.coverage(focus, x, y);

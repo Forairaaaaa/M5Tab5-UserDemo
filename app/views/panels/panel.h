@@ -72,9 +72,9 @@ protected:
         return false;
     }
 
-    virtual mcui::render::Point contentOffset(const hal::Input&) const
+    virtual mcui::render::Point contentOffset(const hal::Input& event) const
     {
-        return _popup.offset();
+        return _popup.pressOffset(event);
     }
 
     virtual bool containsExtraArea(const hal::Input&) const

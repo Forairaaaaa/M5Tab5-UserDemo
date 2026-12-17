@@ -5,12 +5,11 @@ namespace tab5 {
 
 using namespace mcui::render;
 
-bool Popup::drawSkeleton(Canvas& canvas, uint32_t id, Rect box, bool secondary) const
+bool Popup::drawSkeleton(Canvas& canvas, uint32_t id, Rect box, bool secondary, int alpha) const
 {
     // Each card reserves a separate range for its placeholders, including both GPIO groups.
-    uint32_t key    = id * 32;
-    const int alpha = opacity();
-    bool ok         = true;
+    uint32_t key = id * 32;
+    bool ok      = true;
     // Coordinates are percentages of the moving card. Keep even small blocks inside its rounded corners.
     auto block = [&](int x, int y, int w, int h, int tint = 30) {
         const int left   = std::max(contentInset, box.width * x / 100);
@@ -95,6 +94,15 @@ bool Popup::drawSkeleton(Canvas& canvas, uint32_t id, Rect box, bool secondary) 
             break;
         }
         case Skeleton::Preview:
+#ifdef TAB5_WEB_CARD_WARP
+            // The preview opens on a dark viewfinder. Keep its well when the caption drops away.
+            if (CardWarp::enabled) {
+                const int16_t inset = std::max(1, box.height / 24);
+                const Rect view{int16_t(box.x + inset), int16_t(box.y + inset), int16_t(box.width - 2 * inset),
+                                int16_t(box.height - 2 * inset)};
+                return canvas.RoundRect(key, view, cardRadius - inset, Color::FromHex(0x131313, alpha));
+            }
+#endif
             block(3, 4, 94, 92, 22);
             break;
     }
