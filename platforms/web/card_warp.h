@@ -17,6 +17,7 @@ struct CardWarp {
     bool horizontal            = false;
     bool reverse               = false;
     Span axis{}, nearEdge{}, farEdge{};
+    bool moving = false;  // Includes the spring's overshoot, when the edges are straight again.
 
     explicit operator bool() const
     {
@@ -32,9 +33,9 @@ struct CardWarp {
                 nearEdge.size + (farEdge.size - nearEdge.size) * blend};
     }
 
-    Rect slice(int x, int y) const
+    Rect slice(int position) const
     {
-        const float t   = ((horizontal ? x : y) + .5f - axis.start) / axis.size;
+        const float t   = (position + .5f - axis.start) / axis.size;
         const auto edge = span(std::clamp(t, 0.f, 1.f));
         const Span u    = horizontal ? axis : edge;
         const Span v    = horizontal ? edge : axis;

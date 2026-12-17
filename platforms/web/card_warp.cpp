@@ -11,10 +11,11 @@ using namespace mcui::render;
 CardWarp Popup::warp() const
 {
     const float p = _motion.value / 1000.f;
-    if (!CardWarp::enabled || p <= 0 || p >= 1) return {};
+    if (!CardWarp::enabled) return {};
     if (_style.skeleton != Skeleton::Calendar && _style.skeleton != Skeleton::List &&
         _style.skeleton != Skeleton::Preview)
         return {};
+    if (p <= 0 || p >= 1) return {.moving = _motion.active};
 
     const auto a = _style.source, b = _style.target;
     const float dx        = (b.x + b.width * .5f - a.x - a.width * .5f) / 640.f;
@@ -34,7 +35,7 @@ CardWarp Popup::warp() const
         if (horizontal) return {a.y + (b.y - a.y) * t, a.height + (b.height - a.height) * t};
         return {a.x + (b.x - a.x) * t, a.width + (b.width - a.width) * t};
     };
-    return {horizontal, travel < 0, {start, end - start}, edge(near), edge(far)};
+    return {horizontal, travel < 0, {start, end - start}, edge(near), edge(far), true};
 }
 
 Rect CardWarp::extent() const
