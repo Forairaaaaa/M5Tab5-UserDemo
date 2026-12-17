@@ -1,4 +1,5 @@
 #include "overlay.h"
+#include <graphics/theme.h>
 #include <algorithm>
 
 namespace tab5 {
@@ -100,7 +101,9 @@ bool Popup::drawSkeleton(Canvas& canvas, uint32_t id, Rect box, bool secondary, 
                 const int16_t inset = std::max(1, box.height / 24);
                 const Rect view{int16_t(box.x + inset), int16_t(box.y + inset), int16_t(box.width - 2 * inset),
                                 int16_t(box.height - 2 * inset)};
-                return canvas.RoundRect(key, view, cardRadius - inset, Color::FromHex(0x131313, alpha));
+                auto color = theme::viewfinder;
+                color.a    = alpha;
+                return canvas.RoundRect(key, view, cardRadius - inset, color);
             }
 #endif
             block(3, 4, 94, 92, 22);

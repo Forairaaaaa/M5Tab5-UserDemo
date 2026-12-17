@@ -1,4 +1,5 @@
 #include <views/panels/panel.h>
+#include <views/panels/styles.h>
 #include <views/format.h>
 #include <widgets/scroll.h>
 #include <algorithm>
@@ -11,12 +12,6 @@ namespace {
 using namespace mcui::render;
 using namespace std::chrono;
 
-constexpr PopupStyle _rtc_style{
-    .source        = centered(436, -219, 75, 75),
-    .target        = centered(214, 85, 800, 480),
-    .skeleton      = Skeleton::Calendar,
-    .retainPreview = true,
-};
 constexpr Rect _headers[] = {{486, 265, 164, 52}, {662, 265, 244, 52}};
 constexpr Rect _apply_button{952, 597, 270, 56};
 constexpr Rect _wheels{952, 317, 270, 260};
@@ -77,7 +72,7 @@ std::string padded(int value)
 class RtcSettingWindow final : public Panel {
 public:
     RtcSettingWindow(hal::HalBase& devices, Notices& notices, uint32_t now)
-        : Panel(devices, notices, _rtc_style, now, "RTC Setting")
+        : Panel(devices, notices, rtcStyle, now, "RTC Setting")
     {
     }
 

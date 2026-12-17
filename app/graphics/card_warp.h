@@ -2,7 +2,6 @@
 
 #include <mooncake_ui/render/canvas.h>
 #include <algorithm>
-#include <memory>
 #include <vector>
 
 namespace tab5 {
@@ -43,13 +42,15 @@ struct CardWarp {
     }
 
 #ifdef TAB5_NATIVE_CARD_WARP
+    static constexpr float settle = .99f;
+
+    bool straight() const
+    {
+        return nearEdge.start == farEdge.start && nearEdge.size == farEdge.size;
+    }
+
     // Scratch belongs to the native backdrop for this frame only.
     struct Layer {
-        struct Run {
-            uint16_t color, end;
-        };
-        std::unique_ptr<Run[]> runs;
-        bool classified  = false;
         uint16_t* pixels = nullptr;
         uint32_t version = 0;
     };

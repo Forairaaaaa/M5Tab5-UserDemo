@@ -7,21 +7,10 @@ namespace tab5 {
 
 using namespace mcui::render;
 
-bool Snapshot::capture(Rect target, uint32_t fill, const Paint& paint, FrameArena* arena)
+std::unique_ptr<uint16_t[]> Snapshot::rasterize(const DisplayList& list, Rect target, uint32_t fill)
 {
-    // Keep the temporary display list off the device task's stack.
-    using Commands = StaticDisplayList<512>;
-    std::unique_ptr<Commands> commands(new (std::nothrow) Commands);
     std::unique_ptr<uint16_t[]> pixels(new (std::nothrow) uint16_t[target.Area()]);
-    if (!commands || !pixels) {
-        return false;
-    }
-
-    auto& list = commands->List();
-    Canvas canvas(list, target, arena);
-    if (!paint(canvas, target) || canvas.TruncatedTextCount() || canvas.IgnoredTransformCount()) {
-        return false;
-    }
+    if (!pixels) return {};
     const auto surface =
         Surface::FromBytes(pixels.get(), target.width, target.height, target.width * 2, PixelFormat::kRgb565);
     const Point origin{target.x, target.y};
@@ -32,6 +21,25 @@ bool Snapshot::capture(Rect target, uint32_t fill, const Paint& paint, FrameAren
         raster.Draw(surface, origin, cmd.clip, cmd, nullptr);
     }
     raster.FinishSurface(surface);
+    return pixels;
+}
+
+bool Snapshot::capture(Rect target, uint32_t fill, const Paint& paint, FrameArena* arena)
+{
+    // Keep the temporary display list off the device task's stack.
+    using Commands = StaticDisplayList<512>;
+    std::unique_ptr<Commands> commands(new (std::nothrow) Commands);
+    if (!commands) {
+        return false;
+    }
+
+    auto& list = commands->List();
+    Canvas canvas(list, target, arena);
+    if (!paint(canvas, target) || canvas.TruncatedTextCount() || canvas.IgnoredTransformCount()) {
+        return false;
+    }
+    auto pixels = rasterize(list, target, fill);
+    if (!pixels) return false;
     // The compositor can see the same allocation address on consecutive cards.
     static uint32_t version = 0;
     _version                = ++version;

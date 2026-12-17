@@ -17,4 +17,6 @@ inline constexpr auto title   = mcui::render::Color::FromHex(0xd8d8d8);
 inline constexpr auto folder  = mcui::render::Color::FromHex(0xfdbe1a);
 inline constexpr auto file    = mcui::render::Color::FromHex(0x43d2ff);
 
+inline constexpr auto viewfinder = mcui::render::Color::FromHex(0x131313);
+
 }  // namespace tab5::theme

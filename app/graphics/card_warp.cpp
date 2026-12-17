@@ -23,10 +23,7 @@ float smoothStep(float low, float high, float value)
 CardWarp Popup::warp() const
 {
     const float p = _motion.value / 1000.f;
-    if (!CardWarp::enabled || p <= 0 || p >= 1) return {};
-    if (_style.skeleton != Skeleton::Calendar && _style.skeleton != Skeleton::List &&
-        _style.skeleton != Skeleton::Preview)
-        return {};
+    if (!directional() || p <= 0 || p >= 1) return {};
 
     const auto a = _style.source, b = _style.target;
     const float dx        = (b.x + b.width * .5f - a.x - a.width * .5f) / 640.f;
@@ -57,7 +54,7 @@ CardWarp Popup::warp() const
 #ifdef TAB5_NATIVE_CARD_WARP
     // The native shadow anchors to the destination during the last few
     // pixels of travel. The bend has already fallen below one pixel here.
-    if (p >= .99f) return {};
+    if (p >= CardWarp::settle) return {};
     shape.output = &_layer;
 #endif
     return shape;

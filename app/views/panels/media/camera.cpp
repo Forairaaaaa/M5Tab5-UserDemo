@@ -91,7 +91,7 @@ private:
     bool onDraw(Canvas& canvas) const override
     {
         if (!_frame) {
-            return canvas.RoundRect(209, _preview_rect, _preview_radius, Color::FromHex(0x131313)) &&
+            return canvas.RoundRect(209, _preview_rect, _preview_radius, theme::viewfinder) &&
                    label(canvas, 210, 781, 360, _capture_failed ? "Camera unavailable" : "Opening Camera ...",
                          Montserrat24, 0xfafafa);
         }

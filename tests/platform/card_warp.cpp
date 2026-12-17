@@ -1,6 +1,7 @@
 #include "panel_test.h"
 #include <display/backdrop.h>
 #include <frame_pool.h>
+#include <views/panels/styles.h>
 
 struct Board : PanelBoard {
     int cameras = 0;
@@ -47,11 +48,44 @@ static bool checkTiming(tab5::PopupStyle style)
     return card.close(1180) && taper() == opening;
 }
 
+static bool checkHandoff(tab5::PopupStyle style)
+{
+    using hal::Input;
+    using tab5::Popup;
+    Popup card;
+    card.open(style, 0);
+    auto motion  = card.motion();
+    motion.value = 980;
+    card.resume(motion, 0);
+    const auto x = int16_t(style.target.x + style.target.width / 2);
+    const auto y = int16_t(style.target.y + style.target.height / 2);
+    if (!card.warp() || !card.intercept({Input::Down, 0, x, y})) return false;
+
+    // A press on a placeholder must never activate the control that replaces it.
+    card.update(400);
+    if (card.warp() || !card.intercept({Input::Up, 400, x, y})) return false;
+    if (card.intercept({Input::Down, 401, x, y})) return false;
+
+    // Both the background and the launcher can still interrupt the skeleton.
+    for (auto hit : {Popup::Hit::Bounds, Popup::Hit::Trigger}) {
+        card.resume(motion, 500);
+        const int16_t px = hit == Popup::Hit::Trigger ? x : 10;
+        const int16_t py = hit == Popup::Hit::Trigger ? y : 10;
+        if (!card.intercept({Input::Down, 500, px, py}, hit) || !card.intercept({Input::Up, 501, px, py}, hit) ||
+            card.state() != Popup::Closing)
+            return false;
+    }
+    return true;
+}
+
 int main(int, char** argv)
 {
     using tab5::centered;
-    if (!checkTiming({centered(-46, 300, 75, 75), centered(-40, 43, 566, 411), tab5::Skeleton::List})) return 4;
-    if (!checkTiming({centered(598, 0, 74, 74), centered(141, 0, 800, 480), tab5::Skeleton::Preview})) return 5;
+    const tab5::PopupStyle camera{centered(598, 0, 74, 74), centered(141, 0, 800, 480), tab5::Skeleton::Preview};
+    if (!checkTiming(tab5::sdCardStyle)) return 4;
+    if (!checkTiming(camera)) return 5;
+    for (auto style : {tab5::rtcStyle, tab5::sdCardStyle, camera})
+        if (!checkHandoff(style)) return 6;
     tab5::prepare_backdrop();
     tab5::FramePool::prepare();
     struct Entry {

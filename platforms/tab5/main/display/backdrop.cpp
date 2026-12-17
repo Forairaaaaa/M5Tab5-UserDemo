@@ -2,6 +2,9 @@
 #include "gaussian.h"
 #include "shadow.h"
 #include <assets/images.h>
+#ifdef TAB5_NATIVE_CARD_WARP
+#include <views/panels/styles.h>
+#endif
 #include <graphics/backdrop.h>
 #include <graphics/renderer.h>
 #include <algorithm>
@@ -109,6 +112,10 @@ struct Artwork {
         blur->invalidate(screen);
         CardShadow::prepare();
 #ifdef TAB5_NATIVE_CARD_WARP
+        // Publish the compressed placeholders with the Gaussian planes.
+        // Until ready, early taps use the regular unwarped skeleton.
+        Popup::prepareSkeleton(rtcStyle);
+        Popup::prepareSkeleton(sdCardStyle);
         // The Gaussian cache also supports lazy refresh. A first tap can
         // take ownership after the current strip rather than miss the warp.
         warming.store(true);

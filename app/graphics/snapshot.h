@@ -12,6 +12,10 @@ class Snapshot {
 public:
     using Paint = std::function<bool(mcui::render::Canvas&, mcui::render::Rect)>;
 
+    // Rasterize an independent list without publishing a preview version.
+    static std::unique_ptr<uint16_t[]> rasterize(const mcui::render::DisplayList& list, mcui::render::Rect target,
+                                                 uint32_t fill);
+
     bool ready() const
     {
         return _pixels != nullptr;

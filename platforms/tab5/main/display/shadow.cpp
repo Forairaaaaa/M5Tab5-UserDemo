@@ -120,8 +120,7 @@ bool stampWarp(const uint16_t* source, uint16_t* target, uint8_t* bent, const Ca
     }
     // Once the trailing edge catches up, every slice samples exactly
     // the same rectangle. Feed the original atlas directly to the PPA.
-    if (warp.nearEdge.start == warp.farEdge.start && warp.nearEdge.size == warp.farEdge.size)
-        return stamp(source, target, warp.slice(0), band, current);
+    if (warp.straight()) return stamp(source, target, warp.slice(0), band, current);
 
     if (warp.horizontal) {
         const auto axis = warp.slice(band.x);

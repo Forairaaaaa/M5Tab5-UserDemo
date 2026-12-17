@@ -1,6 +1,7 @@
 #include "warp_work.h"
 #include <graphics/card_contour.h>
 #include <graphics/renderer.h>
+#include <graphics/theme.h>
 #include <widgets/overlay.h>
 #include <cstring>
 #include <new>
@@ -40,9 +41,11 @@ void fillSpan(uint16_t* out, int n, uint16_t color)
 
 // A solid 9x9 patch covers all bilinear samples in an 8x8 tile.
 // Merge adjacent tiles along the scan direction of the moving card.
-using Run          = CardWarp::Layer::Run;
+struct Run {
+    uint16_t color, end;
+};
 constexpr int tile = 8;
-std::unique_ptr<Run[]> classify(const uint16_t* source, Rect target, bool horizontal)
+std::unique_ptr<Run[]> classify(const uint16_t* source, Rect target)
 {
     const int w = target.width, h = target.height;
     if (w % 2) return {};
@@ -61,28 +64,26 @@ std::unique_ptr<Run[]> classify(const uint16_t* source, Rect target, bool horizo
                 if (a[0] != pair || a[1] != pair || a[2] != pair || a[3] != pair || p[8] != c) break;
             }
             if (v <= tile) continue;
-            auto* run  = runs.get() + (horizontal ? x * rows + y : y * cols + x);
+            auto* run  = runs.get() + y * cols + x;
             run->color = c;
-            run->end   = run[1].end && run[1].color == c ? run[1].end : ((horizontal ? y : x) + 1) * tile;
+            run->end   = run[1].end && run[1].color == c ? run[1].end : (x + 1) * tile;
         }
     }
     return runs;
 }
 
-// Keep only mixed tiles of the three immutable placeholders. A solid tile
+// Keep only mixed tiles of the calendar and list placeholders. A solid tile
 // needs just its run entry. An edge tile includes the bilinear sampling halo.
 constexpr int side = tile + 1;
 struct SkeletonMap {
     std::unique_ptr<Run[]> runs;
     std::unique_ptr<uint16_t[]> patches;
     Rect target{};
-    uint32_t fill   = 0;
-    uint16_t center = 0;
-    bool horizontal = false;
+    uint32_t fill = 0;
 
-    void pack(const uint16_t* source, Rect box, uint32_t color, bool sideways)
+    void pack(const uint16_t* source, Rect box, uint32_t color)
     {
-        auto index = classify(source, box, sideways);
+        auto index = classify(source, box);
         if (!index) return;
         const int w = box.width, h = box.height;
         const int cols = (w + tile - 1) / tile, rows = (h + tile - 1) / tile;
@@ -93,7 +94,7 @@ struct SkeletonMap {
         int id = 0;
         for (int y = 0; y < rows; ++y) {
             for (int x = 0; x < cols; ++x) {
-                auto& run = index[sideways ? x * rows + y : y * cols + x];
+                auto& run = index[y * cols + x];
                 if (run.end) continue;
                 auto* patch = data.get() + id * side * side;
                 run.color   = id++;
@@ -102,49 +103,46 @@ struct SkeletonMap {
                     std::memcpy(patch + k * side, source + (y * tile + k) * w + x * tile, n * 2);
             }
         }
-        runs       = std::move(index);
-        patches    = std::move(data);
-        target     = box;
-        fill       = color;
-        center     = source[h / 3 * w + w / 2];
-        horizontal = sideways;
+        runs    = std::move(index);
+        patches = std::move(data);
+        target  = box;
+        fill    = color;
     }
 };
 
 SkeletonMap& placeholder(Skeleton kind)
 {
-    static SkeletonMap calendar, list, camera;
-    return kind == Skeleton::Calendar ? calendar : kind == Skeleton::List ? list : camera;
+    static SkeletonMap calendar, list;
+    return kind == Skeleton::Calendar ? calendar : list;
 }
 
-template <bool Horizontal>
-void paint(const CardWarp& shape, uint16_t* pixels, const uint16_t* source, const Run* index, const SkeletonMap* map,
-           const PopupStyle& style, int opacity, int start, int end)
+template <bool Horizontal, bool Viewfinder = false>
+void paint(const CardWarp& shape, uint16_t* pixels, const SkeletonMap* map, const PopupStyle& style, int opacity,
+           int start, int end)
 {
+    static_assert(!Horizontal || Viewfinder);
     const Rect dst = shape.extent();
     const int w = style.target.width, h = style.target.height;
     const auto fill      = Color::FromHex(style.fill).ToRgb565();
     const auto border    = Color::FromHex(style.border).ToRgb565();
-    const int inset      = style.skeleton == Skeleton::Preview ? 20 : 4;
+    const int inset      = Viewfinder ? 20 : 4;
+    const auto well      = theme::viewfinder.ToRgb565();
     const int origin     = Horizontal ? dst.y : dst.x;
     constexpr int stride = Horizontal ? screen.width : 1;
     const int across = Horizontal ? h : w, along = Horizontal ? w : h;
     const CardContour contour(shape);
-    // The sideways viewfinder is mostly one color. Write the common interior
-    // in memory order, then skip only runs proven to match its exact color.
+    // Fill the part shared by all columns of the viewfinder in memory
+    // order. The curved ends and inset still follow the exact contour.
     Rect flat{};
-    uint16_t flatColor = 0;
     if (Horizontal && opacity == 32) {
         flat = shape.slice(dst.x).Intersect(shape.slice(dst.Right()));
-        flat.x += 2 * cardRadius;
-        flat.width -= 4 * cardRadius;
+        flat.x += cardRadius + 2;
+        flat.width -= 2 * (cardRadius + 2);
         flat.y += inset + 2;
         flat.height -= 2 * (inset + 2);
-        flat      = flat.Intersect({int16_t(start), 0, int16_t(end - start), screen.height});
-        flatColor = map ? map->center : source[h / 3 * w + w / 2];
+        flat = flat.Intersect({int16_t(start), 0, int16_t(end - start), screen.height});
         if (!flat.Empty()) {
-            for (int y = flat.y; y < flat.Bottom(); ++y)
-                fillSpan(pixels + y * screen.width + flat.x, flat.width, flatColor);
+            for (int y = flat.y; y < flat.Bottom(); ++y) fillSpan(pixels + y * screen.width + flat.x, flat.width, well);
         }
     }
     for (int i = start; i < end; ++i) {
@@ -156,9 +154,8 @@ void paint(const CardWarp& shape, uint16_t* pixels, const uint16_t* source, cons
         const float a         = std::clamp(t * along - .5f, 0.f, along - 1.f);
         const int base        = std::min(along - 2, int(a));
         const unsigned weight = unsigned((a - base) * 32);
-        const auto* line      = source ? source + (Horizontal ? base : base * w) : nullptr;
-        const Run* runs       = index;
-        if (runs) runs += (base / tile) * ((across + tile - 1) / tile);
+        const Run* runs       = nullptr;
+        if constexpr (!Viewfinder) runs = map->runs.get() + (base / tile) * ((w + tile - 1) / tile);
         auto* out = pixels + (Horizontal ? i : i * screen.width);
 
         // Only the perimeter needs distance, border and opacity arithmetic.
@@ -173,25 +170,15 @@ void paint(const CardWarp& shape, uint16_t* pixels, const uint16_t* source, cons
         const int step    = int(scale * 65536.f + .5f);
         int u             = int(((first + .5f - edge.start) * scale - .5f) * 65536.f);
         auto sample       = [&](int coord) {
-            int pitch = w;
-            const uint16_t* p;
+            if constexpr (Viewfinder) return well;
             const int cross = coord >> 16;
-            if (map) {
-                const Run run = runs[cross / tile];
-                if (run.end) return run.color;
-                const int x = (Horizontal ? base : cross) % tile;
-                const int y = (Horizontal ? cross : base) % tile;
-                p           = map->patches.get() + run.color * side * side + y * side + x;
-                pitch       = side;
-            } else {
-                p = line + cross * (Horizontal ? w : 1);
-            }
-            const auto c = p[0];
-            if (c == p[1] && c == p[pitch] && c == p[pitch + 1]) return c;
+            const Run run   = runs[cross / tile];
+            if (run.end) return run.color;
+            const auto* p = map->patches.get() + run.color * side * side + (base % tile) * side + cross % tile;
+            const auto c  = p[0];
+            if (c == p[1] && c == p[side] && c == p[side + 1]) return c;
             const unsigned fraction = (coord >> 11) & 31;
-            const unsigned x        = Horizontal ? weight : fraction;
-            const unsigned y        = Horizontal ? fraction : weight;
-            return mix(mix(c, p[1], x), mix(p[pitch], p[pitch + 1], x), y);
+            return mix(mix(c, p[1], fraction), mix(p[side], p[side + 1], fraction), weight);
         };
         auto rim = [&](int begin, int stop) {
             for (int j = begin; j < stop; ++j, u += step) {
@@ -211,7 +198,7 @@ void paint(const CardWarp& shape, uint16_t* pixels, const uint16_t* source, cons
         const bool prefilled = Horizontal && i >= flat.x && i < flat.Right();
         auto solidSpan       = [&](int j, int n, uint16_t color) {
             if constexpr (Horizontal) {
-                if (prefilled && color == flatColor && j < flat.Bottom() && j + n > flat.y) {
+                if (prefilled && color == well && j < flat.Bottom() && j + n > flat.y) {
                     const int tail = j + n;
                     for (; j < flat.y; ++j) out[j * stride] = color;
                     j = flat.Bottom();
@@ -236,9 +223,11 @@ void paint(const CardWarp& shape, uint16_t* pixels, const uint16_t* source, cons
             u += (hi - lo) * step;
         } else if (row.depth <= inset + .5f) {
             rim(lo, hi);
+        } else if constexpr (Viewfinder) {
+            solidSpan(lo, hi - lo, well);
         } else {
             for (int j = lo; j < hi;) {
-                const auto run = runs ? runs[(u >> 16) / tile] : Run{};
+                const auto run = runs[(u >> 16) / tile];
                 if (run.end) {
                     const int n = std::min(hi - j, 1 + ((int(run.end) << 16) - 1 - u) / step);
                     u += n * step;
@@ -263,48 +252,47 @@ void paint(const CardWarp& shape, uint16_t* pixels, const uint16_t* source, cons
 }
 }  // namespace
 
-bool Popup::drawWarped(Canvas& canvas, uint32_t id, const Snapshot::Paint& content, CardWarp shape) const
+void Popup::prepareSkeleton(PopupStyle style)
 {
-    const bool skeleton    = _state == Closing || openingSkeleton();
-    const Rect target      = _style.target;
-    const uint16_t* source = nullptr;
-    const Run* index       = nullptr;
-    SkeletonMap* map       = nullptr;
-    if (skeleton) {
-        auto& entry = placeholder(_style.skeleton);
-        auto r      = entry.target;
-        if (!entry.runs || r.width != target.width || r.height != target.height || entry.fill != _style.fill ||
-            entry.horizontal != shape.horizontal) {
-            Snapshot image;
-            const auto* pixels = image.freeze(canvas, target, _style.fill, [&](Canvas& body, Rect box) {
-                return drawSkeleton(body, id, box, false, 255);
-            });
-            if (!pixels) return false;
-            entry = {};
-            entry.pack(pixels, target, _style.fill, shape.horizontal);
-            if (!entry.runs) return false;
-        }
-        map   = &entry;
-        index = entry.runs.get();
-    } else {
-        const bool rebuild = !_previews[0].ready() || !_layer.classified;
-        source             = _previews[0].freeze(canvas, target, _style.fill, content);
-        if (!source) return false;
-        if (rebuild) {
-            _layer.runs       = classify(source, target, shape.horizontal);
-            _layer.classified = true;
-        }
-        index = _layer.runs.get();
-    }
+    // Rasterize only the static layout. This worker never touches a panel,
+    // its preview, the frame arena, or any devices.
+    using Commands    = StaticDisplayList<16>;
+    const auto target = style.target;
+    auto commands     = std::unique_ptr<Commands>(new (std::nothrow) Commands);
+    if (!commands) return;
+    auto& list = commands->List();
+    Canvas body(list, target);
+    Popup card;
+    card._style = style;
+    if (!card.drawSkeleton(body, 1, target, false, 255)) return;
+    if (auto pixels = Snapshot::rasterize(list, target, style.fill))
+        placeholder(style.skeleton).pack(pixels.get(), target, style.fill);
+}
+
+bool Popup::drawWarped(Canvas& canvas, uint32_t id, const Snapshot::Paint&, CardWarp shape) const
+{
     const int alpha = (opacity() * 32 + 127) / 255;
     const auto box  = shape.extent();
-    if (shape.horizontal) {
-        WarpWork::split(box.x, box.Right(), 64, [&](int start, int end) {
-            paint<true>(shape, _layer.pixels, source, index, map, _style, alpha, start, end);
-        });
+    if (_style.skeleton == Skeleton::Preview) {
+        // The empty viewfinder is uniform. Once both ends match, fill the
+        // concentric rounded rectangles in consecutive rows of PSRAM.
+        if (shape.horizontal && shape.straight()) shape = {false, false, shape.nearEdge, shape.axis, shape.axis};
+        if (shape.horizontal) {
+            WarpWork::split(box.x, box.Right(), 64, [&](int start, int end) {
+                paint<true, true>(shape, _layer.pixels, nullptr, _style, alpha, start, end);
+            });
+        } else {
+            WarpWork::split(box.y, box.Bottom(), 1, [&](int start, int end) {
+                paint<false, true>(shape, _layer.pixels, nullptr, _style, alpha, start, end);
+            });
+        }
     } else {
+        const auto& map = placeholder(_style.skeleton);
+        if (!map.runs || shape.horizontal || map.target.width != _style.target.width ||
+            map.target.height != _style.target.height || map.fill != _style.fill)
+            return false;
         WarpWork::split(box.y, box.Bottom(), 1, [&](int start, int end) {
-            paint<false>(shape, _layer.pixels, source, index, map, _style, alpha, start, end);
+            paint<false>(shape, _layer.pixels, &map, _style, alpha, start, end);
         });
     }
     const auto view =

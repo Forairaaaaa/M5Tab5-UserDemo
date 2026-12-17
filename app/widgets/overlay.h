@@ -67,6 +67,9 @@ public:
 #ifdef TAB5_CARD_WARP
     CardWarp warp() const;
 #endif
+#ifdef TAB5_NATIVE_CARD_WARP
+    static void prepareSkeleton(PopupStyle style);
+#endif
     bool draw(mcui::render::Canvas& canvas, uint32_t id, const Snapshot::Paint& content = {},
               mcui::render::Rect secondary = {}) const;
 
@@ -89,10 +92,22 @@ private:
     static constexpr int contentInset = (cardRadius + 2) / 3;
     enum Target { None, Consume, Dot, Background };
 
+#ifdef TAB5_CARD_WARP
+    bool directional() const
+    {
+        return CardWarp::enabled && (_style.skeleton == Skeleton::Calendar || _style.skeleton == Skeleton::List ||
+                                     _style.skeleton == Skeleton::Preview);
+    }
+#endif
+
     bool openingSkeleton() const
     {
-        return _state == Opening && (_style.skeleton == Skeleton::Calendar || _style.skeleton == Skeleton::Pins) &&
-               opacity() < 255;
+        if (_state != Opening) return false;
+#ifdef TAB5_NATIVE_CARD_WARP
+        // Reveal controls when the native warp hands off to the ordinary card.
+        if (directional()) return _motion.value / 1000.f < CardWarp::settle;
+#endif
+        return (_style.skeleton == Skeleton::Calendar || _style.skeleton == Skeleton::Pins) && opacity() < 255;
     }
 
     bool drawSkeleton(mcui::render::Canvas& canvas, uint32_t id, mcui::render::Rect box, bool secondary,
