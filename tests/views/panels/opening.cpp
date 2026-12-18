@@ -4,7 +4,12 @@
 using namespace mcui::render;
 
 struct Board : PanelBoard {
-    int starts = 0;
+    int starts = 0, samples = 0;
+    SystemStatus getSystemStatus() override
+    {
+        ++samples;
+        return {};
+    }
     void setRtcTime(tm) override
     {
         ++starts;
@@ -42,9 +47,12 @@ int main(int, char** argv)
         {1053, 245, "gpio"},  {1137, 365, "rs485"},
         {486, 49, "mic"},     {330, 661, "headphone"},
         {865, 639, "music"},  {1238, 370, "camera"},
+        {640, 523, "p4"},     {810, 520, "flash"},
+        {810, 567, "psram"},  {1011, 558, "imu"},
     };
     for (const auto& entry : panels) {
         Board board;
+        board.imuData.accelZ = 1;
         Replay replay(board, argv);
         const auto home = replay.pixels;
         const auto name = std::string(entry.name);
@@ -150,6 +158,9 @@ int main(int, char** argv)
         if (!skeleton() || board.starts) return 4;
         replay.advance(600);
         if (replay.pixels != home || board.starts || sounds() != expected) return 5;
+        // A cancelled system preview reads status once without starting a peripheral.
+        const bool system = name == "p4" || name == "flash" || name == "psram";
+        if (board.samples != (system ? 1 : 0)) return 17;
 
         if (name == "rtc" || name == "gpio") {
             if (!open()) return 13;

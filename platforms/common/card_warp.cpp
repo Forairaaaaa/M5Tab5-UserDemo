@@ -76,7 +76,10 @@ bool CardWarp::draw(Canvas& canvas, uint32_t id, Layer& layer, Rect target, uint
         }
     }
     const auto surface = SurfaceView::FromArgb8888(layer.frame.data(), dst.width, dst.height, dst.width);
-    return canvas.BlitSurface(id, surface, {dst.x, dst.y}, ++layer.version);
+    // A reversed transition can reuse the previous layer's address and pixel bounds.
+    // As with Snapshot::capture, the version must outlive the layer.
+    static uint32_t frameVersion = 0;
+    return canvas.BlitSurface(id, surface, {dst.x, dst.y}, ++frameVersion);
 }
 
 bool Popup::drawWarped(Canvas& canvas, uint32_t id, const Snapshot::Paint& content, CardWarp shape,

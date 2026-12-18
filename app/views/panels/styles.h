@@ -63,4 +63,14 @@ inline constexpr PopupStyle headphoneStyle{centered(-310, 301, 75, 75), centered
 inline constexpr PopupStyle musicStyle{centered(225, 279, 75, 75), centered(236, 116, 413, 204), Skeleton::Music};
 inline constexpr PopupStyle cameraStyle{centered(598, 0, 74, 74), centered(141, 0, 800, 480), Skeleton::Preview};
 
+inline constexpr PopupStyle chipStyle(mcui::render::Rect source)
+{
+    return {.source = source, .target = centered(0, -120, 560, 344), .skeleton = Skeleton::Chip};
+}
+inline constexpr auto p4Style    = chipStyle(centered(0, 163 + TAB5_BOARD_TAB5X, 122, 122));
+inline constexpr auto flashStyle = chipStyle(centered(170, 160 + TAB5_BOARD_TAB5X, 52, 36));
+inline constexpr auto psramStyle = chipStyle(centered(170, 207 + TAB5_BOARD_TAB5X, 52, 36));
+inline constexpr PopupStyle imuStyle{centered(371, 198 + TAB5_BOARD_TAB5X, 140, 140), centered(244, -99, 648, 348),
+                                     Skeleton::Imu};
+
 }  // namespace tab5

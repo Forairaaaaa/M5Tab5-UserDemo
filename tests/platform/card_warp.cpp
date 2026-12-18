@@ -178,9 +178,9 @@ int main(int, char** argv)
     if (!checkTiming(sdCardStyle)) return 4;
     if (!checkTiming(cameraStyle)) return 5;
     if (!checkTargets()) return 8;
-    for (auto style :
-         {rtcStyle, sdCardStyle, cameraStyle, HomeView::wifiStyle, i2cStyle, gpioStyle, serialStyle, dualMicStyle,
-          headphoneStyle, musicStyle, powerStyles[0], powerStyles[1], powerStyles[2], powerStyles[3]})
+    for (auto style : {rtcStyle, sdCardStyle, cameraStyle, HomeView::wifiStyle, i2cStyle, gpioStyle, serialStyle,
+                       dualMicStyle, headphoneStyle, musicStyle, powerStyles[0], powerStyles[1], powerStyles[2],
+                       powerStyles[3], p4Style, flashStyle, psramStyle, imuStyle})
         if (!checkHandoff(style)) return 6;
     tab5::prepare_backdrop();
     tab5::FramePool::prepare();
@@ -196,9 +196,12 @@ int main(int, char** argv)
         {1202, 262, "alarm"},    {TAB5_BOARD_TAB5X ? 42 : 135, TAB5_BOARD_TAB5X ? 540 : 589, "i2c"},
         {1137, 365, "rs485"},    {486, 49, "mic"},
         {330, 661, "headphone"}, {865, 639, "music"},
+        {640, 523, "p4"},        {810, 520, "flash"},
+        {810, 567, "psram"},     {1011, 558, "imu"},
     };
     for (auto [x, y, name] : entries) {
         Board board;
+        board.imuData.accelZ = 1;
         Replay view(board, argv);
         view.advance(800);
         const auto home = view.pixels;

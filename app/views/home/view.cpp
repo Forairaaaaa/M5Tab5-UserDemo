@@ -4,6 +4,7 @@
 #include <assets/images.h>
 #include <graphics/text.h>
 #include <graphics/theme.h>
+#include <views/panels/styles.h>
 
 namespace tab5 {
 
@@ -39,6 +40,11 @@ HomeView::HomeView()
     _hits.Register({Headphone, centered(-310, 301, 100, 100)});
     _hits.Register({Music, centered(225, 279, 100, 100)});
     _hits.Register({Camera, centered(598, 10, 83, 97)});
+    // Include the P4 caption, and split the two small memory chips at their midpoint.
+    _hits.Register({P4, centered(0, 175 + newer, 140, 148)});
+    _hits.Register({Flash, centered(170, 160 + newer, 80, 47)});
+    _hits.Register({Psram, centered(170, 207 + newer, 80, 47)});
+    _hits.Register({Imu, imuStyle.source});
 }
 
 HomeView::Control HomeView::hit(Point point) const
@@ -92,7 +98,7 @@ bool HomeView::draw(Canvas& canvas, const HomeState& state) const
     ok &= label(canvas, 10, 1019, 513 + newer, state.axes[0], Readout16, 0x606060, Align::Left);
     ok &= label(canvas, 11, 951, 578 + newer, state.axes[1], Readout16, 0x606060, Align::Left);
     ok &= label(canvas, 12, 1019, 605 + newer, state.axes[2], Readout16, 0x606060, Align::Left);
-    ok &= canvas.RoundRect(13, dot, diameter / 2, Color::FromHex(0xff589d));
+    ok &= canvas.RoundRect(13, dot, diameter / 2, Color::FromHex(theme::imuPink));
 
     // Power and antenna switches
     if (state.charging) {

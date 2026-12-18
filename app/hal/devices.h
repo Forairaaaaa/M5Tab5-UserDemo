@@ -59,6 +59,31 @@ public:
         return 0.0f;
     }
 
+    // Capacities are bytes. A zero capacity denotes an unavailable device,
+    // unlike a valid device whose free space has dropped to zero.
+    struct ChipInfo {
+        int revision        = 0;  // major * 100 + minor
+        int cores           = 0;
+        int cpuMHz          = 0;
+        int psramMHz        = 0;
+        uint32_t psramBytes = 0;
+        uint32_t flashBytes = 0;
+    };
+    struct SystemStatus {
+        uint32_t uptimeSeconds = 0;
+        uint32_t psramFree     = 0;
+        uint32_t internalTotal = 0;
+        uint32_t internalFree  = 0;
+    };
+    virtual ChipInfo getChipInfo()
+    {
+        return {};
+    }
+    virtual SystemStatus getSystemStatus()
+    {
+        return {};
+    }
+
     /* --------------------------------- Display -------------------------------- */
     virtual int getDisplayWidth()
     {

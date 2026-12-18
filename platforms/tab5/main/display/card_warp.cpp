@@ -110,11 +110,13 @@ struct Placeholder {
 };
 
 // Horizontal cards switch back to consecutive row fills as soon as
-// their edges converge. The camera well needs no stored pixels.
+// their edges converge. The camera well needs no stored pixels. The three
+// chip launchers all expand vertically and share a single baked layout.
 Placeholder placeholders[] = {
     {rtcStyle},       {sdCardStyle},    {HomeView::wifiStyle}, {gpioStyle},      {gpioStyle, true},
     {powerStyles[0]}, {powerStyles[1]}, {powerStyles[2]},      {powerStyles[3]}, {i2cStyle},
-    {serialStyle},    {musicStyle},     {dualMicStyle},        {headphoneStyle},
+    {serialStyle},    {musicStyle},     {dualMicStyle},        {headphoneStyle}, {p4Style},
+    {imuStyle},
 };
 
 const SkeletonMap* placeholder(const PopupStyle& style, bool secondary, bool horizontal)

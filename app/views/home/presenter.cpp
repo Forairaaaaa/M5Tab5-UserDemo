@@ -1,6 +1,7 @@
 #include "presenter.h"
 #include <audio/tones.h>
 #include <views/format.h>
+#include <views/panels/styles.h>
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -123,6 +124,17 @@ void HomePresenter::activate(Control control, uint32_t now)
             break;
         case Camera:
             _panel = cameraPanel(_devices, _notices, now);
+            break;
+        case Imu:
+            _panel = imuPanel(_devices, _notices, now);
+            break;
+        case P4:
+        case Psram:
+        case Flash:
+            _panel = chipPanel(_devices, _notices, now,
+                               control == P4      ? p4Style
+                               : control == Psram ? psramStyle
+                                                  : flashStyle);
             break;
         case None:
         case ControlCount:

@@ -160,6 +160,7 @@ function position(board, offset, elapsed) {
   const t = Math.min(1, distance);
   const amount = reduced.matches ? 0 : drift.value + (1 - drift.value) * t * t * (3 - 2 * t);
   if (!amount) {
+    board.pitch = board.yaw = 0;
     if (face.style.transform) {
       face.style.transform = "";
       shade.style.transform = "";
@@ -171,11 +172,14 @@ function position(board, offset, elapsed) {
   const x = pose.x * amount;
   const y = pose.y * amount;
   const lift = (.5 + pose.pitch * .34 - pose.y * .16);
+  // The LCD and accelerometer use the same angles, including the return to level.
+  board.pitch = amount * 7.45 * pose.pitch * Math.PI / 180;
+  board.yaw = amount * 3.35 * pose.yaw * Math.PI / 180;
   face.style.transform =
     `perspective(${width * 1.55}px) translate(${x * .94}%, ${y * 1.65}%)
      rotateZ(${amount * 1.65 * pose.roll}deg)
-     rotateY(${amount * 3.35 * pose.yaw}deg)
-     rotateX(${amount * 7.45 * pose.pitch}deg)`;
+     rotateY(${board.yaw}rad)
+     rotateX(${board.pitch}rad)`;
   shade.style.transform =
     `translate(${x * .76}%, ${3 + amount * (lift * 5 - 2) + y * .6}%) scale(.98, .975)`;
   shade.style.opacity = .54 + amount * (lift * .52 - .12);
@@ -198,7 +202,7 @@ function tick(now) {
     position(board, index - page.value, selected && !drag ? elapsed : 0);
     if (selected && board.live) {
       board.start?.();
-      board.frame?.();
+      board.frame?.(board.pitch, board.yaw);
     }
   }
   requestAnimationFrame(tick);

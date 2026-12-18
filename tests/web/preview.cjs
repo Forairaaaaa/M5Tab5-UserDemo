@@ -45,12 +45,66 @@ async function exercise(browser, board, viewport) {
       pixel(395, 151) === ap && pixel(206, 325) === gpio;
   }, [sample(0, 0), sample(1253, 43), sample(395, 151), sample(206, 325)], { timeout: 10000 });
   await home();
+  const imu = () => pixels(946, 503, 133, 114);
+  const level = await imu();
+  await page.waitForTimeout(350);
+  assert.deepEqual(await imu(), level, "standalone IMU should stay level");
   assert.ok(assets.get("app.wasm"));
   assert.equal(assets.get("app.js"), assets.get("app.wasm"));
   assert.equal(await page.locator("button").count(), 0);
   assert.ok(!assets.has("startup_sfx.mp3"));
   const corner = await pixels(1100, 5, 170, 85);
   const original = await pixels(385, 150, 24, 12);
+
+  const behindBall = await pixels(820, 250, 16, 16);
+  await tap(899, 527);
+  await page.waitForTimeout(delay);
+  assert.deepEqual(await pixels(820, 250, 16, 16), behindBall, "the blue IMU symbol opened the panel");
+  const dot = await pixels(1011, 558);
+  await tap(1011, 558);
+  await page.waitForFunction(dot => {
+    const ctx = document.querySelector("canvas").getContext("2d");
+    return ctx.getImageData(827, 254, 1, 1).data.every((v, i) => v === dot[i]) &&
+      ctx.getImageData(696, 177, 1, 1).data[2] > 225;
+  }, dot, { timeout: 5000 });
+  // Allow the last ball and the card spring to return to their resting sizes.
+  await page.waitForTimeout(400);
+  const pink = await pixels(827, 254);
+  assert.ok(pink[0] > 225 && pink[1] < 115 && pink[2] > 125);
+  const fieldColor = (await pixels(690, 149)).slice(0, 3);
+  assert.ok(fieldColor.every(c => c >= 23 && c < 30), "expected a charcoal IMU field");
+  const field = async () => Buffer.from(await pixels(583, 121, 600, 270));
+  const still = await field();
+  await page.waitForTimeout(250);
+  assert.ok(still.equals(await field()), "a level tablet should keep the balls still");
+  await page.mouse.move(...xy(827, 254));
+  await page.mouse.down();
+  await page.mouse.move(...xy(967, 214), { steps: 5 });
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  assert.ok(!still.equals(await field()), "a flick should move the balls");
+  await tap(30, 30);
+  await home();
+
+  // Each chip opens the same panel. Only the live readouts should change.
+  let identity;
+  for (const [x, y] of [[640, 523], [810, 520], [810, 567]]) {
+    await tap(x, y);
+    await page.waitForTimeout(delay);
+    const [r, g, b] = await pixels(644, 132);
+    assert.ok(g > 190 && g > b && b > r, "missing free PSRAM bar");
+    const title = await pixels(386, 222, 176, 72);
+    if (identity) assert.deepEqual(title, identity);
+    identity = title;
+    if (x === 640) {
+      const uptime = () => pixels(748, 361, 148, 34);
+      const start = await uptime();
+      await page.waitForTimeout(1150);
+      assert.notDeepEqual(await uptime(), start, "uptime should advance");
+    }
+    await tap(x, y);
+    await home();
+  }
 
   // Cancellation must not activate a control or strand the next touch.
   await page.mouse.move(...xy(331, 173));
@@ -135,18 +189,44 @@ async function exercise(browser, board, viewport) {
   await tap(40, 40);
   await home();
 
+  // Compare the two live mic traces and the speaker's noise floor with playback.
+  const waveform = (x, y) => canvas.evaluate((c, [x, y]) => {
+    const data = c.getContext("2d").getImageData(x - 110, y - 50, 220, 100).data;
+    const peaks = Array(220).fill(0);
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 1] < 180 || data[i] > 120) continue;
+      const col = (i / 4) % 220;
+      peaks[col] = Math.max(peaks[col], Math.abs(Math.floor(i / 880) - 50));
+    }
+    return peaks;
+  }, [x, y]);
+  await tap(486, 49);
+  await page.waitForTimeout(delay);
+  const left = await waveform(236, 143);
+  assert.ok(Math.max(...left) > 5);
+  assert.notDeepEqual(left, await waveform(505, 143), "left and right microphones are independent");
+  await page.waitForTimeout(150);
+  assert.notDeepEqual(left, await waveform(236, 143), "microphone samples should keep changing");
+  await tap(40, 40);
+  await home();
+
   await tap(865, 639);
   await page.waitForTimeout(delay);
+  const speaker = async () => (await waveform(816, 459)).reduce((a, b) => a + b, 0);
+  const quiet = await speaker();
+  assert.ok(quiet > 0);
   const label = () => pixels(981, 454, 60, 44);
   const play = await label();
   const fill = await pixels(1011, 440);
   assert.ok(fill[1] > 180 && fill[0] < 80);
   await tap(1011, 476);
-  await page.waitForTimeout(100);
+  await page.waitForTimeout(250);
+  assert.ok(await speaker() > 2 * quiet, "playback should rise above the noise floor");
   assert.notDeepEqual(await label(), play);
   assert.deepEqual(await pixels(1011, 440), fill);
   await tap(1011, 476);
-  await page.waitForTimeout(100);
+  await page.waitForTimeout(250);
+  assert.ok(await speaker() < 2 * quiet, "stopping should restore the noise floor");
   assert.deepEqual(await label(), play);
   assert.deepEqual(await pixels(1011, 440), fill);
   await tap(40, 40);
@@ -194,6 +274,52 @@ async function checkShadows(browser, url, reference) {
     const [r, g] = document.querySelector("canvas").getContext("2d").getImageData(1180, 11, 1, 1).data;
     return r > 140 && g < 115;
   }), "home did not appear on time");
+  // The moving preview should already contain the free-memory bars.
+  await page.mouse.click(640, 523);
+  await advance([0, ...Array(12).fill(16)]);
+  assert.ok(await page.evaluate(() => {
+    const ctx = document.querySelector("canvas").getContext("2d");
+    const pixels = ctx.getImageData(560, 80, 360, 280).data;
+    let mint = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
+      if (g > 190 && g > b + 20 && b > r + 50) ++mint;
+    }
+    return mint > 100;
+  }), "P4 preview has no memory readings during opening");
+  await page.mouse.click(35, 35);
+  await advance([100, 800, 32]);
+  // The empty snapshot stays in place while the balls pop in over it.
+  const channel = (x, y, i = 0) => page.evaluate(([x, y, i]) =>
+    document.querySelector("canvas").getContext("2d").getImageData(x, y, 1, 1).data[i], [x, y, i]);
+  await page.mouse.click(1011, 558);
+  await advance([0, 240]);
+  assert.ok(await channel(827, 254) < 30, "ball visible in the opening snapshot");
+  await advance([80, 60]);
+  const pink = await channel(827, 254);
+  const blue = await channel(1021, 203, 2);
+  assert.ok(pink > 110 && pink < 170 && blue > 30 && blue < pink, "expected a staggered fade");
+  assert.ok(await channel(667, 317, 1) < 30, "third ball appeared too early");
+  assert.ok(await channel(884, 254) < 30, "pink ball grew too early");
+  await advance([60]);
+  assert.ok(await channel(889, 254) < 30, "pink ball overshot too early");
+  await advance([55]);
+  assert.ok(await channel(894, 254) < 30, "pink ball peaked too soon");
+  await advance([55]);
+  assert.ok(await channel(894, 254) > 220 && await channel(896, 254) < 30, "expected a gentle overshoot");
+  await advance([70]);
+  assert.ok(await channel(892, 254) > 220, "pink ball snapped back too quickly");
+  await advance([80]);
+  assert.ok(await channel(827, 254) >= 248 && await channel(696, 177, 2) > 225, "balls disappeared during rebound");
+  const edge = await channel(892, 254);
+  assert.ok(edge > 90 && edge < 200, "expected a smooth edge during the return");
+  await advance([80]);
+  assert.ok(await channel(892, 254) < 30, "pink ball did not spring back");
+  await advance([220]);
+  await page.mouse.click(1011, 558);
+  await advance([0, 32]);
+  assert.ok(await channel(827, 254) < 30, "ball visible in the closing skeleton");
+  await advance([800, 32]);
   const edges = [
     ["RTC", 1062, 132, 454],
     ["SD", 594, 660, 317],
@@ -227,7 +353,7 @@ async function checkShadows(browser, url, reference) {
 }
 
 (async () => {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL });
   try {
     for (const path of ["./", "tab5/"]) {
       const url = new URL(path, base).href;

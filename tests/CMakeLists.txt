@@ -34,6 +34,11 @@ add_executable(renderer graphics/renderer.cpp)
 target_link_libraries(renderer PRIVATE assets_tab5)
 add_test(NAME renderer COMMAND renderer)
 
+add_executable(web_signals web/signals.cpp)
+target_compile_features(web_signals PRIVATE cxx_std_20)
+target_include_directories(web_signals PRIVATE "${root}/platforms")
+add_test(NAME web_signals COMMAND web_signals)
+
 find_package(SDL2 REQUIRED)
 foreach(board IN ITEMS tab5 tab5x)
     add_library(desktop_${board} STATIC
@@ -61,7 +66,7 @@ foreach(board IN ITEMS tab5 tab5x)
             panels/opening panels/interrupt panels/audio/mic panels/audio/music
             panels/media/preview panels/media/sd
             panels/ports/gpio panels/ports/i2c panels/ports/serial
-            panels/system/power panels/system/rtc)
+            panels/system/chip panels/system/imu panels/system/power panels/system/rtc)
         get_filename_component(name "${replay}" NAME)
         set(target "${name}_${board}")
         add_executable(${target} "views/${replay}.cpp")
@@ -70,6 +75,7 @@ foreach(board IN ITEMS tab5 tab5x)
         add_test(NAME ${target} COMMAND ${target})
         set_tests_properties(${target} PROPERTIES ENVIRONMENT "TZ=Asia/Shanghai")
     endforeach()
+    target_sources(chip_${board} PRIVATE "${root}/platforms/common/simulated_hal.cpp")
     add_test(NAME reduced_motion_${board} COMMAND opening_${board} --reduced-motion)
     set_tests_properties(reduced_motion_${board} PROPERTIES ENVIRONMENT "TZ=Asia/Shanghai")
     set_tests_properties(home_${board} runtime_${board} PROPERTIES ENVIRONMENT "TZ=Asia/Shanghai;SDL_VIDEODRIVER=dummy")

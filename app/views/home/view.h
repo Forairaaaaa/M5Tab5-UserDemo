@@ -67,6 +67,10 @@ public:
         Headphone,
         Music,
         Camera,
+        P4,
+        Psram,
+        Flash,
+        Imu,
         ControlCount
     };
 

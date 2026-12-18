@@ -16,6 +16,27 @@ when the suffix first comes within eight pixels of its final position.
 The first time the Wi-Fi card fully opens, the device starts its access
 point and HTTP server in the background. They stay active when the card closes.
 
+Tap the P4, PSRAM or Flash symbol to open the same [system overview](app/views/panels/system/chip.cpp).
+It opens above the three symbols. Tap the same symbol again or anywhere
+outside the panel to dismiss it. The left column groups the board's P4 icon,
+chip revision, core count, CPU clock and the firmware version shown at
+startup. The right column shows the PSRAM clock and Flash capacity. Each
+memory bar shows how much of the PSRAM or internal byte-addressable heap
+is free, both in bytes and as a percentage. The opening preview includes
+the first readings. Memory, uptime and CPU temperature refresh once a
+second while the card is open. Web and desktop use simulated readings.
+
+Tap the white crosshair panel around the pink IMU dot to open the
+[ball box](app/views/panels/system/imu.cpp). The box expands from and
+returns to the same square. The blue symbol to its left stays inactive.
+As the box reaches its full size, the balls fade in from largest to smallest
+with a gentle spring. On a tilted board they start rolling as the first ball
+appears. Closing the box clears the balls immediately.
+Tilt the board to roll the balls downhill, or flick one to set it moving.
+In the Web gallery, move the pointer off the tablet to let it tilt again.
+Standalone previews and the desktop simulator start level. Tap outside the
+box to close it.
+
 | Directory | What to change here |
 | --- | --- |
 | [views](app/views) | Boot animation, home screen and peripheral windows |
@@ -35,7 +56,12 @@ the six digits in `HH:MM:SS`. The colons stay fixed while changed digits roll
 up. Opening a card freezes a complete reading. Closing it shows the current
 time immediately, as does the Web preview with reduced motion enabled.
 
-To add a peripheral window, implement it alongside related panels, declare
+When adding a panel, check how similar panels prepare their opening preview.
+[RTC](app/views/panels/system/rtc.cpp) and [P4](app/views/panels/system/chip.cpp)
+populate readouts on the first update. [SD](app/views/panels/media/sd_card.cpp)
+waits until the panel opens before mounting the card and scanning files.
+
+Implement the window alongside related panels, declare
 its factory in [panel.h](app/views/panels/panel.h) and list its source in
 [sources.cmake](app/sources.cmake). Connect the touch target in the home
 view to the factory in `HomePresenter::activate`. Add a replay under
@@ -67,7 +93,7 @@ place.
 
 ## Web Build
 
-From Linux or WSL, use Bash, Git, Python 3, CMake 3.21 or later and Ninja.
+On Linux, WSL or macOS, use Bash, Git, Python 3, CMake 3.21 or later and Ninja.
 After fetching dependencies, run
 
 ```bash
@@ -82,6 +108,13 @@ with reduced motion enabled.
 The preview uses simulated peripherals and does not access the host camera,
 microphone or filesystem.
 
+Both Web builds simulate battery discharge near the demo reference of
+7.86 V and −0.48 A at full brightness. Dimming the backlight gradually
+reduces current draw and lets voltage rise slightly. These values are
+illustrative. Mic Test shows independent filtered noise on the two channels.
+Recording increases the amplitude. Music Test shows a low noise floor at
+rest and follows the speaker volume during simulated playback.
+
 The first build downloads Emscripten 4.0.23 and its Node runtime into
 `.cache/emsdk`. The script keeps its configuration and caches under the
 repository's `.cache/` and only sets environment variables for the build.
@@ -93,7 +126,7 @@ or `./platforms/web/build.sh tab5`, then refresh the corresponding page.
 Run `./platforms/web/build.sh pages` and open the
 [gallery](http://127.0.0.1:8125/pages/) on the same server.
 The self-contained `build/web/site/pages/` directory can also be served under
-a repository path. The gallery loads Tab5X first and starts Tab5 only when
+a repository path. The gallery loads Tab5 first and starts Tab5X only when
 selected. WebGL 2 reuses the frozen home and card textures while animating
 popup shapes and shadows. Canvas 2D handles browsers without WebGL 2.
 
@@ -102,6 +135,11 @@ left and right arrow keys to change boards. Swipe on the bezel or in the white
 space to switch without interfering with touchscreen gestures. Each board
 keeps its current panel and settings while parked at the side. Only the
 selected board runs the simulator and updates its floating pose.
+
+The Web IMU shows the projection of 1 g onto the tablet's axes to one decimal
+place. The dot and readings follow the same tilt as the case. When the tablet
+rests face up, the readings settle at X=0.0, Y=0.0 and Z=1.0. Both standalone
+previews and the reduced-motion gallery use this level pose.
 
 The gallery follows the system appearance by default. Use the moon or sun in
 the top right to switch themes. Choosing the system's current theme restores
@@ -120,16 +158,22 @@ at the site root. Pushes and pull requests do not trigger deployment.
 The optional [browser smoke test](tests/web/preview.cjs) exercises both
 layouts, including scaled touch input, interrupted transitions, GPIO and SD
 scrolling, and music controls. The [gallery test](tests/web/gallery.cjs) also
-checks hover, paging, state retention, reduced motion and WebGL context loss.
+checks tilt, hover, paging, state retention, reduced motion and WebGL context loss.
 With both previews and the gallery served, run these from the project root.
 
 ```bash
 (
   source .cache/emsdk/emsdk_env.sh
+  export PATH="$(dirname "$EMSDK_NODE"):$PATH"
   export npm_config_cache="$PWD/.cache/web/npm" NODE_PATH="$PWD/.cache/web/node_modules"
   export PLAYWRIGHT_BROWSERS_PATH="$PWD/.cache/web/browsers"
   npm install --prefix .cache/web --no-save --ignore-scripts playwright-core@1.64.1
-  node .cache/web/node_modules/playwright-core/cli.js install chromium --only-shell
+  if [ "$(uname)" = Darwin ]; then
+    export PLAYWRIGHT_CHANNEL=chromium
+    node .cache/web/node_modules/playwright-core/cli.js install chromium --no-shell
+  else
+    node .cache/web/node_modules/playwright-core/cli.js install chromium --only-shell
+  fi
   node tests/web/preview.cjs
   node tests/web/gallery.cjs
 )
@@ -299,7 +343,7 @@ home screen takes over. Once the wordmark has settled and the frames are
 ready, the firmware can start the entrance early. The original timing remains
 the fallback for a slow or incomplete bake.
 
-All 14 cards expand from their launcher buttons. The far edge moves first,
+All 15 cards expand from their launcher buttons. The far edge moves first,
 and the near edge catches up before the spring settles. Taps can reverse
 the motion at any point. The launcher stays frozen at its original size
 and brightness until the last card closes. Only the area under the card
