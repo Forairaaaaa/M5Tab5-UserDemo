@@ -1,6 +1,6 @@
 const main = document.querySelector("main");
 const devices = document.querySelector(".devices");
-const title = document.querySelector("h1");
+const titles = document.querySelectorAll("h1 a");
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const buttons = [...document.querySelectorAll("nav button")];
 
@@ -45,8 +45,9 @@ function createBoard(button, index) {
   canvas.setAttribute("aria-label", name + " touchscreen");
   const screen = bindScreen(lcd, canvas);
   const face = slot.querySelector(".device");
+  face.dataset.board = id;
   const shade = slot.querySelector(".shadow");
-  const board = { name, slot, face, shade, screen, button, motion: createMotion(), start };
+  const board = { slot, face, shade, screen, button, motion: createMotion(), start };
   button.addEventListener("click", () => select(index));
 
   const asset = file => "./" + id + "/" + file + "?v=" + versions[id];
@@ -140,6 +141,29 @@ function select(target) {
   boards.forEach(({ button }, i) => button.setAttribute("aria-pressed", i === next));
 }
 
+let lastHeadingPosition = 0;
+function updateHeading(position) {
+  if (position === lastHeadingPosition) return;
+  const current = Math.round(position);
+  const last = Math.round(lastHeadingPosition);
+  lastHeadingPosition = position;
+  if (current !== last) {
+    titles[current].inert = false;
+    titles[current].removeAttribute("aria-hidden");
+    if (document.activeElement === titles[last]) titles[current].focus({ preventScroll: true });
+    titles[last].inert = true;
+    titles[last].setAttribute("aria-hidden", "true");
+  }
+  titles.forEach((link, index) => {
+    const offset = index - position;
+    const label = link.firstElementChild;
+    label.style.transform = `translateX(${offset * 4.4}em)`;
+    // Finish the fade in the middle half of the slide, before the spring settles.
+    const fade = Math.max(0, Math.min(1, (.75 - Math.abs(offset)) * 2));
+    label.style.opacity = fade * fade * (3 - 2 * fade);
+  });
+}
+
 function position(board, offset, elapsed) {
   const distance = Math.abs(offset);
   if (distance >= 1 && board.offset === offset && board.reduced === reduced.matches) return;
@@ -192,10 +216,7 @@ function tick(now) {
   drift.target = hover || pressed || reduced.matches ? 0 : 1;
   drift.advance(dt, drift.target ? 11 : 27);
   if (!drag) page.advance(dt, 18);
-  const nearest = Math.round(page.value);
-  const name = boards[nearest].name;
-  if (title.textContent !== name) title.textContent = name;
-  title.style.opacity = 1 - (2 * Math.abs(page.value - nearest)) ** 2;
+  updateHeading(page.value);
   const elapsed = drift.value ? Math.min(dt, .1) : 0;
   for (const [index, board] of boards.entries()) {
     const selected = index === page.target;
@@ -246,7 +267,7 @@ main.addEventListener("pointerdown", event => {
     pressed = true;
     return;
   }
-  if (event.target.closest("button")) return;
+  if (event.target.closest("button, a")) return;
   main.setPointerCapture(event.pointerId);
   const side = event.target.closest(".slot:not(.current)") ? Math.sign(event.clientX - innerWidth / 2) : 0;
   drag = { id: event.pointerId, x: event.clientX, time: event.timeStamp, start: page.value, side };

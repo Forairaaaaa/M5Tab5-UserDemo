@@ -38,11 +38,44 @@ void bindTexture(GLuint& texture)
 
 constexpr auto shadow = R"(#version 300 es
     precision highp float;
-    uniform sampler2D home;
+    uniform highp sampler2D home;
     uniform vec4 sections[8];
     uniform vec2 weights;
     uniform float radius;
+    uniform bool opaque;
     out vec4 color;
+
+    // The two end spans bound every slice of the bend. Leave room for
+    // the circular corners, which can reach two radii along the axis.
+    bool covered(vec2 pixel, vec4 axis, vec4 edges) {
+        vec2 p = axis.z > 0.0 ? pixel.xy : pixel.yx;
+        float along = p.x - axis.x;
+        vec2 across = p.y - edges.xz;
+        return min(along, axis.y - along) > 2.0 * radius &&
+               all(greaterThan(min(across, edges.yw - across), vec2(1.0)));
+    }
+
+    vec3 defocus(vec2 pixel, vec2 size, float amount) {
+        float sigma = 1.8 * min(1.0, 2.0 * amount);
+        if (sigma < 0.25) return texelFetch(home, ivec2(pixel), 0).rgb;
+
+        // Fold adjacent Gaussian taps into bilinear samples on the original
+        // pixel grid. A 9x9 kernel then needs only 5x5 texture reads.
+        vec4 w = exp(-0.5 * vec4(1.0, 4.0, 9.0, 16.0) / (sigma * sigma));
+        vec2 pair = w.xz + w.yw;
+        vec2 d = vec2(1.0, 3.0) + w.yw / max(pair, vec2(1e-20));
+        float offsets[5] = float[5](-d.y, -d.x, 0.0, d.x, d.y);
+        float taps[5] = float[5](pair.y, pair.x, 1.0, pair.x, pair.y);
+        vec3 sum = vec3(0.0);
+        for (int y = 0; y < 5; ++y) {
+            for (int x = 0; x < 5; ++x) {
+                vec2 uv = (pixel + vec2(offsets[x], offsets[y])) / size;
+                sum += textureLod(home, uv, 0.0).rgb * taps[x] * taps[y];
+            }
+        }
+        float total = 1.0 + 2.0 * (pair.x + pair.y);
+        return sum / (total * total);
+    }
 
     float coverage(vec2 p, vec4 axis, vec4 edges) {
         if (axis.y <= 0.0) return 0.0;
@@ -62,15 +95,18 @@ constexpr auto shadow = R"(#version 300 es
     void main() {
         vec2 size = vec2(textureSize(home, 0));
         vec2 pixel = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y);
+        if (opaque && (covered(pixel, sections[0], sections[1]) ||
+                       covered(pixel, sections[2], sections[3]))) {
+            color = vec4(0.0, 0.0, 0.0, 1.0);
+            return;
+        }
         vec2 p = pixel - vec2(0.0, 9.0);
         float a = weights.x * max(coverage(p, sections[0], sections[1]),
                                   coverage(p, sections[2], sections[3]));
         if (weights.y > 0.0)
             a += weights.y * max(coverage(p, sections[4], sections[5]),
                                  coverage(p, sections[6], sections[7]));
-        // Use the frozen image's mip chain for local defocus. Outside the
-        // shadow this is a pixel-aligned sample of the original home screen.
-        color = vec4(textureLod(home, pixel / size, min(2.0, 4.0*a)).rgb * (1.0 - 0.5*a), 1.0);
+        color = vec4(defocus(pixel, size, a) * (1.0 - 0.5*a), 1.0);
     })";
 
 constexpr auto warpCard = R"(#version 300 es
@@ -116,7 +152,7 @@ void PopupPass::init(unsigned framebuffer)
         return;
     }
     _backdrop          = {glGetUniformLocation(_shadow, "sections[0]"), glGetUniformLocation(_shadow, "weights"),
-                          glGetUniformLocation(_shadow, "radius")};
+                          glGetUniformLocation(_shadow, "radius"), glGetUniformLocation(_shadow, "opaque")};
     const auto uniform = [&](const char* name) { return glGetUniformLocation(_warp, name); };
     _card              = {uniform("axis"),  uniform("edges"),   {uniform("first"), uniform("last")},
                           uniform("inset"), uniform("opacity"), uniform("fill"),
@@ -153,9 +189,6 @@ bool PopupPass::backdrop(Canvas& canvas, const uint16_t* pixels, bool changed, f
     if (changed) {
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB565, screen.width, screen.height, 0, GL_RGB, GL_UNSIGNED_SHORT_5_6_5,
                      pixels);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 2);
-        glGenerateMipmap(GL_TEXTURE_2D);
     }
     const Section shapes[] = {section(focus.primary, focus.warp), section(focus.secondary, focus.secondaryWarp),
                               section(outgoing.primary, outgoing.warp),
@@ -165,6 +198,7 @@ bool PopupPass::backdrop(Canvas& canvas, const uint16_t* pixels, bool changed, f
     glUniform4fv(_backdrop.sections, 8, &shapes->start);
     glUniform2f(_backdrop.weights, now, outgoing.primary.Empty() ? 0.f : depth - now);
     glUniform1f(_backdrop.radius, focus.radius);
+    glUniform1i(_backdrop.opaque, focus.opaque);
     glDrawArrays(GL_TRIANGLES, 0, 3);
     glBindTexture(GL_TEXTURE_2D, 0);
     glUseProgram(0);

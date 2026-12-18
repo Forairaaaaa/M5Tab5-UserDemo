@@ -30,7 +30,13 @@
     </a>
   </header>
   <main>
-    <h1 aria-live="polite">Tab5</h1>
+    <h1 aria-live="polite">
+      <a href="https://docs.m5stack.com/en/products/sku/k145" target="_blank" rel="noopener noreferrer"
+         title="Tab5 documentation"><span>Tab5</span></a>
+      <!-- Provisional SKU link until the Tab5X documentation is published. -->
+      <a href="https://docs.m5stack.com/en/products/sku/k145-x" target="_blank" rel="noopener noreferrer"
+         title="Tab5X documentation" inert aria-hidden="true"><span>Tab5X</span></a>
+    </h1>
     <div class="devices"></div>
     <nav aria-label="Model">
       <button aria-label="Tab5" aria-pressed="true" data-board="tab5"></button>
@@ -44,9 +50,8 @@
       <div class="device">
         <!-- Tab5 dimensions in mm. Both models use the same front panel. -->
         <svg viewBox="0 0 128 80" aria-hidden="true">
-          <!-- White enclosure around a separate, dark glass bezel. -->
-          <rect width="128" height="80" rx="4.35" fill="#c7c7c9"/>
-          <rect x=".15" y=".15" width="127.7" height="79.7" rx="4.2" fill="#f7f7f6"/>
+          <rect width="128" height="80" rx="4.35" fill="var(--rim)"/>
+          <rect x=".15" y=".15" width="127.7" height="79.7" rx="4.2" fill="var(--shell)"/>
           <rect x="1.18" y="1.18" width="125.64" height="77.64" rx="3.17" fill="#2c2c30"/>
           <rect x="8.55" y="8.7" width="110.9" height="62.6" rx=".35" fill="#202023"/>
           <g fill="#212125">

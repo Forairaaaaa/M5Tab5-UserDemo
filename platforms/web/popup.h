@@ -28,7 +28,7 @@ private:
     unsigned _home = 0, _cards[2]{};
     uint32_t _versions[2]{};
     struct {
-        int sections, weights, radius;
+        int sections, weights, radius, opaque;
     } _backdrop{};
     struct {
         int axis, edges, arcs[2], inset, opacity, fill, border;

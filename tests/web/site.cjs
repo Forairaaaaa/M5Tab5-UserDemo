@@ -4,6 +4,41 @@ const { chromium } = require("playwright-core");
 
 const base = process.argv[2] || "http://127.0.0.1:8125/";
 
+async function checkHeading(browser) {
+  const page = await browser.newPage({ reducedMotion: "no-preference" });
+  const now = Date.now();
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(now + 1000);
+  await page.goto(base);
+  const docs = page.getByRole("heading").getByRole("link");
+  await docs.focus();
+  await page.keyboard.press("ArrowRight");
+  await page.clock.runFor(100);
+  // Compare fractions of travel, since the labels are closer together than the devices.
+  const [device, heading] = await page.evaluate(() => {
+    const progress = selector => {
+      const [left, right] = [...document.querySelectorAll(selector)].map(el => {
+        const rect = el.getBoundingClientRect();
+        return (rect.left + rect.right - innerWidth) / 2;
+      });
+      return -left / (right - left);
+    };
+    return [progress(".slot"), progress("h1 span")];
+  });
+  assert.ok(device > 0 && device < 1);
+  assert.ok(Math.abs(heading - device) < .001, "title and device should slide together");
+  await page.clock.runFor(150);
+  const labels = page.locator("h1 span");
+  assert.deepEqual(await labels.evaluateAll(items => items.map(el => Number(getComputedStyle(el).opacity))), [0, 1]);
+  await page.clock.runFor(650);
+  assert.equal(await page.evaluate(() => document.activeElement.textContent), "Tab5X");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.keyboard.press("ArrowLeft");
+  await page.clock.runFor(20);
+  assert.equal(await page.evaluate(() => document.activeElement.textContent), "Tab5");
+  await page.close();
+}
+
 // Use a repeatable tilt and read the rendered dot, including the presenter's smoothing.
 async function checkTilt(browser) {
   const page = await browser.newPage({ viewport: { width: 1360, height: 830 }, reducedMotion: "no-preference" });
@@ -73,6 +108,7 @@ async function exercise(browser, software) {
     reducedMotion: software ? "reduce" : "no-preference" });
   const errors = [];
   const assets = new Map();
+  await page.context().route("https://docs.m5stack.com/**", route => route.fulfill({ body: "Docs" }));
   page.on("pageerror", error => errors.push(error.message));
   page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
   page.on("request", request => {
@@ -105,11 +141,14 @@ async function exercise(browser, software) {
   const active = page.locator(".current canvas");
   const centered = name => page.waitForFunction(name => {
     const slot = document.querySelector(".current");
-    if (!slot || document.querySelector("h1").textContent !== name ||
+    const label = document.querySelector("h1 a:not([inert]) span");
+    if (!slot || label?.textContent !== name ||
         document.querySelector('[aria-pressed="true"]').getAttribute("aria-label") !== name ||
         slot.querySelector("canvas").id !== "lcd-" + name.toLowerCase()) return false;
     const bounds = slot.getBoundingClientRect();
-    return Math.abs(bounds.left + bounds.right - innerWidth) < .1;
+    const title = label.getBoundingClientRect();
+    return Math.abs(bounds.left + bounds.right - innerWidth) < .1 &&
+           Math.abs(title.left + title.right - innerWidth) < .1;
   }, name, { timeout: 5000 });
   const upright = () => page.waitForFunction(() =>
     getComputedStyle(document.querySelector(".current .device")).transform === "none", null, { timeout: 2500 });
@@ -139,9 +178,22 @@ async function exercise(browser, software) {
     assert.equal(revision("wasm"), revision("js"));
     const gl = await page.locator("#lcd-" + id).evaluate(c => c.context instanceof WebGL2RenderingContext);
     assert.equal(gl, !software);
+    const shell = await page.locator(".current .device rect:nth-of-type(2)").evaluate(el => getComputedStyle(el).fill);
+    assert.equal(shell, id === "tab5x" ? "rgb(30, 29, 29)" : "rgb(247, 247, 246)");
+  };
+  const checkDocs = async sku => {
+    const link = page.getByRole("heading").getByRole("link");
+    assert.equal(await link.count(), 1);
+    const [docs] = await Promise.all([
+      page.waitForEvent("popup", { timeout: 5000 }),
+      software ? link.tap() : link.click()
+    ]);
+    assert.equal(docs.url(), "https://docs.m5stack.com/en/products/sku/" + sku);
+    await docs.close();
   };
   await checkBoard("tab5");
   await centered("Tab5");
+  await checkDocs("k145");
   const neighbours = () => page.evaluate(() => [8, innerWidth - 8].map(x =>
     !!document.elementFromPoint(x, innerHeight / 2).closest(".slot:not(.current)")));
   assert.deepEqual(await neighbours(), [false, true]);
@@ -158,6 +210,8 @@ async function exercise(browser, software) {
       (dark ? "dark" : "light"), dark, { timeout: 2000 });
     assert.equal(await theme.getAttribute("aria-label"), dark ? "Switch to light mode" : "Switch to dark mode");
     assert.equal(await theme.locator(dark ? ".sun" : ".moon").isVisible(), true);
+    assert.ok(await theme.evaluate(button =>
+      getComputedStyle(button.querySelector(".sun")).color === getComputedStyle(button).color));
   };
   await checkTheme(software);
   await page.emulateMedia({ colorScheme: software ? "light" : "dark" });
@@ -238,6 +292,13 @@ async function exercise(browser, software) {
   await page.waitForTimeout(600);
   if (!software) {
     assert.equal(await active.evaluate(c => c.fullUploads), 1, "GPIO should upload the frozen home once");
+    // Two strokes of the audio icon sit in the GPIO shadow. The gap should
+    // soften but stay visible even where a downsampled background fused them.
+    const contrast = await active.evaluate(c => {
+      const [left, gap, right] = [873, 876, 879].map(x => window.pixel(c, x, 625)[1]);
+      return gap - Math.max(left, right);
+    });
+    assert.ok(contrast > 10 && contrast < 45, `unexpected shadow contrast: ${contrast}`);
   }
   await tap(250, 325);
   await gpio("high");
@@ -257,6 +318,7 @@ async function exercise(browser, software) {
     await tab5x.tap();
     await centered("Tab5X");
     await checkBoard("tab5x");
+    await checkDocs("k145-x");
     await upright();
     const session = await page.context().newCDPSession(page);
     for (const [type, x] of [["touchStart", 80], ["touchMove", 160], ["touchMove", 230], ["touchEnd"]]) {
@@ -276,6 +338,7 @@ async function exercise(browser, software) {
     await swipe(75);
     await centered("Tab5X");
     await checkBoard("tab5x");
+    await checkDocs("k145-x");
     // Wait for the one-pixel trace on Tab5X to settle after the home entrance.
     await page.waitForFunction(() => {
       const [r, g, b] = window.pixel(document.querySelector("#lcd-tab5x"), 500, 519);
@@ -366,6 +429,7 @@ async function exercise(browser, software) {
 (async () => {
   const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL, args: ["--enable-unsafe-swiftshader"] });
   try {
+    await checkHeading(browser);
     await exercise(browser, false);
     await exercise(browser, true);
     await checkTilt(browser);
