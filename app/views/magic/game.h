@@ -17,6 +17,7 @@ constexpr int attackOffset  = 29;  // Measured attack after each subdivision in 
 constexpr int firstLane   = 190;
 constexpr int laneSpacing = 180;
 enum Grade { Perfect, Good, Miss };
+enum class Rank { F, C, B, A, S, V, FullCombo, AllPerfect };
 
 struct Note {
     int16_t x;
@@ -59,6 +60,7 @@ public:
         return std::span(_notes).subspan(_next);
     }
     int score() const;
+    Rank rank() const;
     int combo = 0;
     int best  = 0;
     std::array<int, 3> counts{};

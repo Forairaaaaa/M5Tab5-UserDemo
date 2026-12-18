@@ -116,6 +116,24 @@ void Stage::cover(int x0, int y0, int x1, int y1)
     }
 }
 
+void Stage::span(int row, float left, float right, uint32_t rgb)
+{
+    left  = std::max(0.f, left);
+    right = std::min(float(stride), right);
+    if (row < 0 || row >= screen.height || right <= left) return;
+    const int first = int(left), last = int(std::ceil(right)) - 1;
+    cover(first, row, last + 1, row + 1);
+    auto* p         = _pixels.data() + stride * row;
+    const auto fill = Color::FromHex(rgb).ToRgb565();
+    if (first == last) {
+        edge(p[first], fill, int((right - left) * 32));
+        return;
+    }
+    edge(p[first], fill, int((first + 1 - left) * 32));
+    std::fill(p + first + 1, p + last, fill);
+    edge(p[last], fill, int((right - last) * 32));
+}
+
 void Stage::bar(float x, float y, float w, float h, uint32_t rgb, int alpha)
 {
     const int start   = std::max(0, int(x - w * .5f + .5f));

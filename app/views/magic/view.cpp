@@ -1,4 +1,4 @@
-// Thanks to Pigeon Games for the moving judgement line and hit feedback references.
+// Thanks to Pigeon Games for the moving judgement line, hit feedback and result ranks.
 // Phigros
 // https://youtu.be/4pP9rKbYANs?t=10
 
@@ -191,6 +191,94 @@ std::string scoreText(int score)
     auto text = std::to_string(score);
     return std::string(7 - text.size(), '0') + text;
 }
+
+constexpr int statX(int i)
+{
+    return 110 + 180 * i;
+}
+
+constexpr int statY = 529;
+int comboTagX(int best)
+{
+    const auto digits = std::to_string(best);
+    return statX(3) + Readout56.MeasureText(digits.data(), digits.size()).width + 47;
+}
+
+// Bake each mark into the note history once, so Replay presses only redraw the button.
+void drawRank(Stage& stage, const Game& game)
+{
+    constexpr float slant = .3f;
+    const auto rank       = game.rank();
+    const auto color      = rank == Rank::AllPerfect ? gold : rank == Rank::FullCombo ? ice : white;
+    if (rank == Rank::AllPerfect || rank == Rank::FullCombo) {
+        const int center = comboTagX(game.best);
+        for (int row = -19; row < 19; ++row) {
+            const float x = center - (row + .5f) * slant;
+            stage.span(statY + row, x - 31, x + 31, color);
+        }
+    }
+
+    // Lettering on an 84 × 84 grid. Each band joins two horizontal edges
+    // before applying the same shear as the combo tag.
+    constexpr int cx = 1116, cy = 183;
+    auto band = [&](int top, int bottom, float left, float right, float endLeft, float endRight) {
+        for (int y = top; y < bottom; ++y) {
+            const float t = (y + .5f - top) / (bottom - top);
+            const float x = cx - 42 + (42 - y - .5f) * slant;
+            stage.span(cy - 42 + y, x + std::lerp(left, endLeft, t), x + std::lerp(right, endRight, t), color);
+        }
+    };
+    switch (rank) {
+        case Rank::AllPerfect:
+            for (int y = -34; y < 34; ++y) {
+                const float dy    = y + .5f;
+                const float x     = cx - dy * slant;
+                const float outer = 1.3f * std::sqrt(34 * 34 - dy * dy);
+                const float inner = 1.4f * std::sqrt(std::max(0.f, 18 * 18 - dy * dy));
+                stage.span(cy + y, x - outer, x - inner, gold);
+                stage.span(cy + y, x + inner, x + outer, gold);
+            }
+            band(-10, 94, 34, 50, 34, 50);
+            break;
+        case Rank::FullCombo:
+        case Rank::V:
+            band(0, 84, -4, 19, 31, 54);
+            band(0, 84, 65, 88, 30, 53);
+            break;
+        case Rank::S:
+            band(0, 17, 20, 81, 3, 77);
+            band(17, 34, 3, 24, 3, 24);
+            band(34, 50, 3, 65, 19, 81);
+            band(50, 67, 60, 81, 60, 81);
+            band(67, 84, 7, 81, 3, 64);
+            break;
+        case Rank::A:
+            band(0, 84, 30, 54, -5, 17);
+            band(0, 84, 30, 54, 67, 89);
+            band(51, 67, 23, 61, 18, 66);
+            break;
+        case Rank::B:
+            band(0, 84, 6, 26, 6, 26);
+            band(0, 16, 22, 64, 22, 80);
+            band(16, 32, 59, 80, 59, 80);
+            band(32, 42, 59, 80, 59, 70);
+            band(34, 50, 22, 67, 22, 67);
+            band(42, 52, 59, 70, 59, 80);
+            band(52, 68, 59, 80, 59, 80);
+            band(68, 84, 22, 80, 22, 64);
+            break;
+        case Rank::C:
+            band(0, 18, 22, 82, 4, 78);
+            band(18, 66, 4, 25, 4, 25);
+            band(66, 84, 4, 78, 22, 82);
+            break;
+        case Rank::F:
+            band(0, 84, 8, 29, 8, 29);
+            band(0, 18, 25, 83, 25, 79);
+            band(34, 51, 25, 69, 25, 65);
+            break;
+    }
+}
 }  // namespace
 
 MagicView::MagicView(hal::HalBase& devices, bool reducedMotion) : _devices(devices), _reduced(reducedMotion)
@@ -350,6 +438,7 @@ void MagicView::summarize(State state)
     // Reuse the playfield for a frozen, six-lane record of this take.
     // Only repaint the button when pressed, even on the densest chart.
     _stage.begin(0, 0, 0, 0);
+    if (state == Results) drawRank(_stage, _game);
     const auto notes  = _game.notes();
     const float scale = 1060.f / (duration - notes.front().start);
     for (const auto& note : notes) {
@@ -368,13 +457,20 @@ bool MagicView::drawSummary(Canvas& c) const
     bool ok          = _stage.submit(c);
     ok &= label(c, 1200, 106, 159, "Canon in D", Readout56, white, Align::Left);
     ok &= label(c, 1201, 110, 215, names[_level], Montserrat24, tint[_level], Align::Left);
-    ok &= label(c, 1202, 1176, 183, scoreText(_game.score()), Readout88, white, Align::Right);
+    ok &= label(c, 1202, pause ? 1176 : 991, 183, scoreText(_game.score()), Readout88, white, Align::Right);
+    if (!pause) {
+        const auto rank = _game.rank();
+        ok &= c.Line(1203, {1046, 136}, {1014, 230}, 3, Color::FromHex(0x494951));
+        if (rank == Rank::FullCombo || rank == Rank::AllPerfect)
+            ok &=
+                label(c, 1204, comboTagX(_game.best), statY, rank == Rank::AllPerfect ? "AP" : "FC", Montserrat24, ink);
+    }
     constexpr const char* stats[] = {"Perfect", "Good", "Miss", "Max combo"};
     for (int i = 0; i < 4; ++i) {
-        const int x     = 110 + 180 * i;
+        const int x     = statX(i);
         const int count = i == 3 ? _game.best : _game.counts[i];
         ok &= label(c, 1210 + i * 2, x, 578, stats[i], Montserrat22, i == 3 ? muted : grades[i], Align::Left);
-        ok &= label(c, 1211 + i * 2, x - 2, 529, std::to_string(count), Readout56, white, Align::Left);
+        ok &= label(c, 1211 + i * 2, x - 2, statY, std::to_string(count), Readout56, white, Align::Left);
     }
     return ok && key(c, 1230, action, white, pause ? "Resume" : "Replay", _pressed == Resume || _pressed == Replay);
 }

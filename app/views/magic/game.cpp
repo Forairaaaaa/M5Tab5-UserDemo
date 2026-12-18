@@ -168,6 +168,20 @@ int Game::score() const
     return (counts[Perfect] * 900000 + counts[Good] * 600000 + best * 100000) / _notes.size();
 }
 
+Rank Game::rank() const
+{
+    const int total = _notes.size();
+    if (counts[Perfect] == total) return Rank::AllPerfect;
+    if (best == total) return Rank::FullCombo;
+    const int points = score();
+    if (points >= 960000) return Rank::V;
+    if (points >= 920000) return Rank::S;
+    if (points >= 880000) return Rank::A;
+    if (points >= 820000) return Rank::B;
+    if (points >= 700000) return Rank::C;
+    return Rank::F;
+}
+
 void Game::flash(int x, int time, std::optional<Grade> grade)
 {
     auto& hit = flashes[_flash++ % flashes.size()];

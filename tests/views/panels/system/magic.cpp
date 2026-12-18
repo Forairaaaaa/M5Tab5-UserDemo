@@ -56,11 +56,12 @@ bool charts()
             }
             game.advance(t);
         }
-        if (game.score() != 1000000 || game.counts[Perfect] != int(total)) return false;
+        if (game.score() != 1000000 || game.counts[Perfect] != int(total) || game.rank() != Rank::AllPerfect)
+            return false;
         std::printf("%zu notes, %d holds, %d pairs\n", total, holds, pairs / 2);
         Game idle(level);
         idle.advance(duration);
-        if (idle.counts[Miss] != int(total) || idle.score()) return false;
+        if (idle.counts[Miss] != int(total) || idle.score() || idle.rank() != Rank::F) return false;
     }
     Game game(0);
     auto notes = chart(0);
@@ -87,6 +88,31 @@ bool charts()
         test.up(hold->end - early, 1);
         test.advance(hold->end);
         if (test.counts[Perfect] != 1 + (early == 80)) return false;
+    }
+    return true;
+}
+
+bool ranks()
+{
+    // All Good earns FC even at the cutoff for C.
+    const auto notes = chart(0);
+    Game full(0);
+    for (auto note : notes) full.down(note.start + perfectWindow + 1, note.x, 0);
+    full.advance(duration);
+    if (full.score() != 700000 || full.rank() != Rank::FullCombo) return false;
+
+    // Hit a prefix perfectly, then miss the rest. Check the two attainable
+    // scores on either side of each threshold.
+    constexpr int thresholds[] = {700000, 820000, 880000, 920000, 960000};
+    constexpr Rank expected[]  = {Rank::F, Rank::C, Rank::B, Rank::A, Rank::S, Rank::V};
+    for (size_t i = 0; i < std::size(thresholds); ++i) {
+        const auto first = (notes.size() * thresholds[i] + 999999) / 1000000;
+        for (auto hits : {first - 1, first}) {
+            Game game(0);
+            for (auto note : notes.first(hits)) game.down(note.start, note.x, 0);
+            game.advance(duration);
+            if (game.rank() != (hits == first ? expected[i + 1] : expected[i])) return false;
+        }
     }
     return true;
 }
@@ -379,6 +405,38 @@ int main(int, char** argv)
             r.event(Input::Cancel, 1026, 546);
             r.advance(1);
             if (b.starts != 4 || b.stops != 4 || r.pixels != result) return 16;
+
+            // Replay the same chart with a Good, all Perfect, then one Miss.
+            // The V must return to white and the combo tag must disappear.
+            struct Run {
+                int early;
+                const char* name;
+                uint32_t color;
+                bool tag;
+            };
+            constexpr Run runs[] = {{perfectWindow + 1, "fc", 0x63d7ff, true},
+                                    {0, "ap", 0xffdb88, true},
+                                    {goodWindow + 1, "v", 0xffffff, false}};
+            for (auto run : runs) {
+                r.tap(1026, 546);
+                for (size_t i = 0; i < notes.size(); ++i) {
+                    const auto note   = notes[i];
+                    const auto finger = uint8_t(note.x > 640);
+                    b.position        = note.start - (i == 0 ? run.early : 0);
+                    r.home.input({Input::Down, r.now, note.x, 500, finger});
+                    if (note.end == note.start) r.home.input({Input::Up, r.now, note.x, 500, finger});
+                }
+                b.position = duration;
+                r.advance(1);
+                r.save(run.name);
+                const auto color = mcui::render::Color::FromHex(run.color).ToRgb565();
+                int mark = 0, tag = 0;
+                for (int y = 130; y < 236; ++y)
+                    for (int x = 1060; x < 1180; ++x) mark += r.pixels[y * 1280 + x] == color;
+                for (int y = 504; y < 558; ++y)
+                    for (int x = 770; x < 850; ++x) tag += r.pixels[y * 1280 + x] != 0;
+                if (mark < 1500 || (tag > 0) != run.tag) return 44;
+            }
         }
         r.tap(58, 58);
         if (!sameMenu() || b.stops != b.starts) return 12;
@@ -388,5 +446,6 @@ int main(int, char** argv)
     taps(1);
     r.advance(450);
     if (r.pixels != panel) return 14;
+    if (!ranks()) return 43;
     return stageDamage(r) ? 0 : 32;
 }
