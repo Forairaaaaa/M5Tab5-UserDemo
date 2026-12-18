@@ -10,37 +10,32 @@ namespace tab5 {
 
 class MagicView {
 public:
-    MagicView(hal::HalBase& devices, mcui::render::Point origin, uint32_t now, bool reducedMotion);
+    MagicView(hal::HalBase& devices, bool reducedMotion);
     ~MagicView();
     bool playing() const
     {
         return _state == Playing;
-    }
-    bool revealing() const
-    {
-        return _state == Reveal;
     }
     bool input(const hal::Input& event);
     bool update(uint32_t now);
     bool draw(mcui::render::Canvas& canvas) const;
 
 private:
-    enum State { Reveal, Select, Playing, Paused, Results };
+    enum State { Select, Playing, Paused, Results };
     enum Button { None, Back, Easy, Normal, Hard, Pause, Resume, Replay };
     Button hit(const hal::Input& event) const;
     void play(int level, uint32_t now);
     void stop();
+    void summarize(State state);
     bool drawSelect(mcui::render::Canvas& canvas) const;
     bool drawPlay(mcui::render::Canvas& canvas) const;
     bool drawSummary(mcui::render::Canvas& canvas) const;
 
     hal::HalBase& _devices;
-    mcui::render::Point _origin;
-    uint32_t _start;
+    uint32_t _start = 0;
     bool _reduced;
-    State _state    = Reveal;
+    State _state    = Select;
     Button _pressed = None;
-    int _radius     = 1;
     int _time       = 0;
     int _level      = 0;
     bool _music     = false;

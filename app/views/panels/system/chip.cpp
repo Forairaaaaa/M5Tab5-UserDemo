@@ -111,10 +111,8 @@ private:
         if (event.timeMs - _last_tap > 900) _magic_count = 0;
         _last_tap = event.timeMs;
         if (++_magic_count != 10) return;
-        _magic_count     = 0;
-        const int width  = Montserrat18.MeasureText(version, sizeof(version) - 1).width;
-        const int number = Montserrat18.MeasureText(TAB5_FIRMWARE_VERSION, sizeof(TAB5_FIRMWARE_VERSION) - 1).width;
-        _open_magic({int16_t(center - width / 2 + width - number / 2), firmwareY}, event.timeMs);
+        _magic_count = 0;
+        _open_magic();
     }
 
     bool update(uint32_t now, std::time_t wallTime) override

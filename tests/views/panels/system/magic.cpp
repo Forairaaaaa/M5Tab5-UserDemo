@@ -64,10 +64,14 @@ bool charts()
     Game game(0);
     auto notes = chart(0);
     game.down(notes[0].start, notes[0].x + 150, 0);
+    if (game.score() || game.combo || game.flashes[0].grade || game.flashes[0].x != notes[0].x + 150) return false;
     game.down(notes[0].start + perfectWindow, notes[0].x, 0);
     game.down(notes[1].start - goodWindow, notes[1].x, 0);
     game.advance(notes[2].start + goodWindow + 1);
     if (game.best != 2 || game.combo || game.counts != std::array{1, 1, 1}) return false;
+
+    if (game.notes()[0].grade != Perfect || game.notes()[1].grade != Good || game.notes()[2].grade != Miss)
+        return false;
 
     // First bass hold is paired. Releasing the melody must leave the bass active.
     notes           = chart(1);
@@ -118,18 +122,30 @@ int main(int, char** argv)
     r.advance(60);
     if (b.starts || r.pixels != panel) return 4;
     taps(1);
-    r.advance(84);
-    r.save("reveal");
-    if (r.pixels[368 * 1280 + 520] == panel[368 * 1280 + 520] || r.pixels[0] != panel[0]) return 5;
-    r.tap(980, 234);
-    r.advance(430);
-    r.save("select");
     const auto menu = r.pixels;
-    if (b.starts || menu == panel) return 6;
+    if (b.starts || menu == panel || menu[0] != 0) return 5;
+    r.save("select");
     for (int level = 0; level < 3; ++level) {
         r.tap(980 - 44 * level, 234 + 126 * level);
         if (b.starts != level + 1) return 7;
-        for (int t : {1300, 1850, 2300}) {
+        // Both edges of the screen should show an empty tap immediately,
+        // including a second finger, and leave the line clean afterwards.
+        b.position = 1300;
+        r.advance(1);
+        const auto blank = r.pixels;
+        for (auto kind : {Input::Down, Input::Up}) {
+            r.home.input({kind, r.now, 1, 430, 0});
+            r.home.input({kind, r.now, 1278, 430, 1});
+        }
+        r.advance(0);
+        r.save("empty");
+        for (int x : {1, 1278})
+            if (r.pixels[538 * 1280 + x] == blank[538 * 1280 + x]) return 6;
+        b.position += 160;
+        r.advance(160);
+        for (int x : {1, 1278})
+            if (r.pixels[538 * 1280 + x] != blank[538 * 1280 + x]) return 15;
+        for (int t : {1850, 2300}) {
             b.position = t;
             r.advance(50);
         }
@@ -150,7 +166,7 @@ int main(int, char** argv)
         r.tap(58, 58);
         r.save("pause");
         if (!b.paused) return 8;
-        r.tap(965, 482);
+        r.tap(1026, 546);
         if (b.paused) return 9;
         if (level < 2) {
             r.event(Input::Cancel, 0, 0);
@@ -159,9 +175,35 @@ int main(int, char** argv)
             b.position = duration;
             r.advance(1);
             r.save("results");
-            r.tap(965, 482);
+            r.tap(1026, 546);
             if (b.starts != 4 || b.stops != 3) return 11;
-            r.tap(58, 58);
+            // Render a complete run with both hands, including near misses,
+            // to check the cached summary against full-frame redraws.
+            const auto notes = chart(level);
+            for (size_t i = 0; i < notes.size(); ++i) {
+                const auto note = notes[i];
+                if ((i + 1) % 41 == 0) continue;
+                b.position        = note.start - ((i + 1) % 9 == 0 && !note.chord ? 90 : 0);
+                const auto finger = uint8_t(note.x > 640);
+                r.home.input({Input::Down, r.now, note.x, 500, finger});
+                // The music clock completes a sustained note at its tail.
+                if (note.start == note.end) r.home.input({Input::Up, r.now, note.x, 500, finger});
+                if (i == 31 || i == 104 || i == 191) {
+                    b.position += 32;
+                    r.advance(32);
+                    r.save("play" + std::to_string(i + 1));
+                }
+            }
+            b.position = duration;
+            r.advance(1);
+            r.save("mixed");
+            const auto result = r.pixels;
+            r.event(Input::Down, 1026, 546);
+            r.advance(1);
+            r.save("replay");
+            r.event(Input::Cancel, 1026, 546);
+            r.advance(1);
+            if (b.starts != 4 || b.stops != 4 || r.pixels != result) return 16;
         }
         r.tap(58, 58);
         if (r.pixels != menu || b.stops != b.starts) return 12;

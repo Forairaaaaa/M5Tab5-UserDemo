@@ -134,7 +134,7 @@ consteval auto compile()
                 if (c == '-') notes[last[hand]].end = time + beat / 4;
                 if (c < '1' || c > '6') continue;
                 last[hand] = i;
-                notes[i++] = {int16_t(190 + (c - '1') * 180), time, time, chord};
+                notes[i++] = {int16_t(firstLane + (c - '1') * laneSpacing), time, time, chord};
             }
             time += beat / 4;
         }
@@ -165,7 +165,7 @@ int Game::score() const
     return (counts[Perfect] * 900000 + counts[Good] * 600000 + best * 100000) / _notes.size();
 }
 
-void Game::flash(int x, int time, Grade grade)
+void Game::flash(int x, int time, std::optional<Grade> grade)
 {
     flashes[_flash++ % flashes.size()] = {x, time, grade};
 }
@@ -173,6 +173,7 @@ void Game::flash(int x, int time, Grade grade)
 void Game::finish(LiveNote& note, int time, Grade grade)
 {
     note.state = LiveNote::Done;
+    note.grade = grade;
     flash(note.x, time, grade);
     ++counts[grade];
     combo = grade == Miss ? 0 : combo + 1;
@@ -183,7 +184,7 @@ void Game::advance(int time)
 {
     for (auto i = _next; i < _notes.size() && _notes[i].start <= time; ++i) {
         auto& note = _notes[i];
-        if (note.state == LiveNote::Held && time >= note.end) finish(note, note.end, note.head);
+        if (note.state == LiveNote::Held && time >= note.end) finish(note, note.end, note.grade);
         if (note.state == LiveNote::Waiting && time > note.start + goodWindow)
             finish(note, note.start + goodWindow, Miss);
     }
@@ -205,12 +206,15 @@ void Game::down(int time, int x, uint8_t finger)
             delta   = error;
         }
     }
-    if (!closest) return;
+    if (!closest) {
+        flash(x, time, std::nullopt);
+        return;
+    }
     const auto grade = delta <= perfectWindow ? Perfect : Good;
     if (closest->end == closest->start)
         finish(*closest, time, grade);
     else {
-        closest->head   = grade;
+        closest->grade  = grade;
         closest->state  = LiveNote::Held;
         closest->finger = finger;
         flash(closest->x, time, grade);
@@ -223,7 +227,7 @@ void Game::up(int time, uint8_t finger)
     for (auto i = _next; i < _notes.size() && _notes[i].start <= time + goodWindow; ++i) {
         auto& note = _notes[i];
         if (note.state == LiveNote::Held && note.finger == finger)
-            finish(note, time, time >= note.end - perfectWindow ? note.head : Miss);
+            finish(note, time, time >= note.end - perfectWindow ? note.grade : Miss);
     }
 }
 

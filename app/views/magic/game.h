@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -13,6 +14,8 @@ constexpr int perfectWindow = 80;
 constexpr int goodWindow    = 150;
 constexpr int attackOffset  = 29;  // Measured attack after each subdivision in the gapless recording.
 
+constexpr int firstLane   = 190;
+constexpr int laneSpacing = 180;
 enum Grade { Perfect, Good, Miss };
 
 struct Note {
@@ -25,9 +28,9 @@ struct Note {
 std::span<const Note> chart(int level);
 
 struct Flash {
-    int x       = 0;
-    int time    = -1000;
-    Grade grade = Perfect;
+    int x    = 0;
+    int time = -1000;
+    std::optional<Grade> grade;  // Empty taps give feedback without a judgement.
 };
 
 class Game {
@@ -38,7 +41,7 @@ public:
         }
         enum State { Waiting, Held, Done } state = Waiting;
         uint8_t finger                           = 0;
-        Grade head                               = Perfect;
+        Grade grade                              = Perfect;
     };
 
     explicit Game(int level);
@@ -46,6 +49,10 @@ public:
     void down(int time, int x, uint8_t finger);
     void up(int time, uint8_t finger);
     void cancel(int time);
+    std::span<const LiveNote> notes() const
+    {
+        return _notes;
+    }
     std::span<const LiveNote> remaining() const
     {
         return std::span(_notes).subspan(_next);
@@ -57,7 +64,7 @@ public:
     std::array<Flash, 6> flashes{};
 
 private:
-    void flash(int x, int time, Grade grade);
+    void flash(int x, int time, std::optional<Grade> grade);
     void finish(LiveNote& note, int time, Grade grade);
     std::vector<LiveNote> _notes;
     unsigned _next  = 0;

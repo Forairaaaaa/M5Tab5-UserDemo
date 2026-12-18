@@ -125,7 +125,7 @@ PanelPtr serialPanel(hal::HalBase& devices, Notices& notices, uint32_t now);
 PanelPtr micPanel(hal::HalBase& devices, Notices& notices, uint32_t now, bool headphone);
 PanelPtr musicPanel(hal::HalBase& devices, Notices& notices, uint32_t now);
 PanelPtr cameraPanel(hal::HalBase& devices, Notices& notices, uint32_t now);
-using OpenMagic = std::function<void(mcui::render::Point, uint32_t)>;
+using OpenMagic = std::function<void()>;
 PanelPtr chipPanel(hal::HalBase& devices, Notices& notices, uint32_t now, PopupStyle style, OpenMagic openMagic);
 PanelPtr imuPanel(hal::HalBase& devices, Notices& notices, uint32_t now);
 

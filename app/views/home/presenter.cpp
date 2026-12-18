@@ -140,9 +140,7 @@ void HomePresenter::activate(Control control, uint32_t now)
                                control == P4      ? p4Style
                                : control == Psram ? psramStyle
                                                   : flashStyle,
-                               [this](auto origin, uint32_t start) {
-                                   _magic = std::make_unique<MagicView>(_devices, origin, start, _reduced_motion);
-                               });
+                               [this] { _magic = std::make_unique<MagicView>(_devices, _reduced_motion); });
             break;
         case None:
         case ControlCount:
@@ -300,7 +298,7 @@ bool HomePresenter::update(uint32_t now, std::time_t wallTime)
 
 bool HomePresenter::draw(mcui::render::Canvas& canvas) const
 {
-    if (_magic && !_magic->revealing()) return _magic->draw(canvas);
+    if (_magic) return _magic->draw(canvas);
     const auto& popup    = _panel ? _panel->popup() : _wifi;
     const auto secondary = popup.secondaryDestination();
     const auto motion    = popup.motion();
@@ -319,7 +317,7 @@ bool HomePresenter::draw(mcui::render::Canvas& canvas) const
                                                [&](auto& body, auto) { return _view.draw(body, *_frozen); })
                               : _view.draw(canvas, _state);
     return home && _view.drawWifi(canvas, _wifi, _state.externalAntenna) && (!_panel || _panel->draw(canvas)) &&
-           _notices.draw(canvas) && (!_magic || _magic->draw(canvas));
+           _notices.draw(canvas);
 }
 
 }  // namespace tab5
