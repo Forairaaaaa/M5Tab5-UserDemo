@@ -38,8 +38,11 @@ constexpr Rect choice(int i)
 
 bool topButton(Canvas& c, bool pause, bool pressed)
 {
-    const auto color = Color::FromHex(pressed ? muted : white);
-    if (pause) return c.FillRect(1002, box(48, 54, 7, 29), color) && c.FillRect(1003, box(61, 54, 7, 29), color);
+    if (pause) {
+        const auto color = Color::FromHex(pressed ? muted : white);
+        return c.FillRect(1002, box(48, 54, 7, 29), color) && c.FillRect(1003, box(61, 54, 7, 29), color);
+    }
+    const auto color = Color::FromHex(pressed ? white : muted);
     return c.Line(1002, {42, 54}, {59, 37}, 5, color) && c.Line(1003, {42, 54}, {59, 71}, 5, color);
 }
 
@@ -102,6 +105,51 @@ struct Plane {
         return {640 + (x - 640) * scale + slope * distance, y - distance, scale};
     }
 };
+
+constexpr int sixteenth = beat / 4;
+
+float spread(float p)
+{
+    return 1 - (1 - p) * (1 - p);
+}
+
+void drawStrike(Stage& stage, const Flash& f, std::span<const Flash> flashes, float y, int time, bool reduced)
+{
+    const int age  = time - f.time;
+    const int life = f.grade ? 225 : 145;
+    if (age < 0 || age >= life) return;
+    const uint32_t color = f.grade ? grades[*f.grade] : muted;
+    const float p        = float(age) / life;
+    const float r        = reduced ? 0.f : spread(p);
+    if (reduced || !f.grade || f.grade == Miss) {
+        const float size = f.grade ? 1.f : .6f;
+        stage.bar(f.x, y, size * (154 + 86 * r), size * (3 + 18 * (1 - r)), color, int(255 * (1 - p)));
+        if (!reduced && !f.grade) stage.ripple(f.x, y, size * (12 + 46 * r), p, color);
+        return;
+    }
+
+    constexpr int sweepTime = 180;
+    if (age < sweepTime) {
+        // A close chord shares a single gesture across the two fingers.
+        bool left = true, right = true;
+        for (const auto& other : flashes) {
+            if (!other.grade || other.grade == Miss || std::abs(other.time - f.time) >= sixteenth) continue;
+            if (other.x == f.x - laneSpacing) left = false;
+            if (other.x == f.x + laneSpacing) right = false;
+        }
+        if (age < sixteenth) {
+            const float t           = float(age) / sixteenth;
+            const float compression = spread(std::max(0.f, (t - .12f) / .88f));
+            const float width       = 154 + (left && right ? 76 : 10) * spread(t);
+            stage.bar(f.x, y, width, 21 - 18 * compression, color, int(255 * (1 - t * t)));
+        }
+        // Follow the longer stroke with a lighter, delayed counterstroke.
+        const bool perfect = f.grade == Perfect;
+        if (right) stage.sweep(f.x, y, perfect ? 178 : 132, perfect ? 72 : 48, float(age) / sweepTime, color);
+        if (left) stage.sweep(f.x, y, perfect ? -128 : -96, perfect ? 45 : 30, float(age - 16) / 148, color);
+    }
+    stage.ripple(f.x, y, 12 + 46 * r, p, color);
+}
 
 std::string scoreText(int score)
 {
@@ -299,24 +347,18 @@ bool MagicView::drawPlay(Canvas& c) const
             const auto tail = plane.project(note.x, std::min(1330, note.end - visible));
             _stage.hold(tail.x, tail.y, 130 * tail.scale, head.x, head.y, 130 * head.scale, held, fade);
             _stage.bar(tail.x, tail.y, 130 * tail.scale, 4 * tail.scale, white, fade);
+            // Draw the wave inward as the tail arrives. It reverses into
+            // the release strike on the same audio timestamp as scoring.
+            if (held && !_reduced && note.end - _time < sixteenth) {
+                const float p = float(note.end - _time) / sixteenth;
+                _stage.ripple(note.x, plane.y, 12 + 46 * spread(p), p, grades[note.grade]);
+            }
         }
         const float w = 154 * head.scale, h = 20 * head.scale;
         _stage.bar(head.x, head.y, w, h, held ? gold : accent, fade);
         _stage.bar(head.x, head.y - h * .1f, w - 8 * head.scale, h * .51f, white, fade);
     }
-    for (const auto& f : _game.flashes) {
-        const int age  = _time - f.time;
-        const int life = f.grade ? 225 : 145;
-        if (age < 0 || age >= life) continue;
-        const uint32_t color = f.grade ? grades[*f.grade] : muted;
-        const float p        = float(age) / life;
-        const float r        = _reduced ? 0.f : 1 - (1 - p) * (1 - p);
-        // Give the full-width impact on the first frame, then let the
-        // line thin out. Empty taps stay local to the finger.
-        const float size = f.grade ? 1.f : .6f;
-        _stage.bar(f.x, plane.y, size * (154 + 86 * r), size * (3 + 18 * (1 - r)), color, int(255 * (1 - p)));
-        if (!_reduced && f.grade != Miss) _stage.ripple(f.x, plane.y, size * (12 + 46 * r), p, color);
-    }
+    for (const auto& f : _game.flashes) drawStrike(_stage, f, _game.flashes, plane.y, _time, _reduced);
     if (!_stage.submit(c)) return false;
     const int progress = std::max(1, screen.width * _time / duration);
     bool ok            = c.FillRect(1200, {0, 0, int16_t(progress), 3}, Color::FromHex(white));

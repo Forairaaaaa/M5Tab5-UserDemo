@@ -12,6 +12,7 @@ public:
     void begin(float slope, float y, int span, int pulse);
     void bar(float x, float y, float w, float h, uint32_t rgb, int alpha = 255);
     void ripple(int x, float y, float radius, float progress, uint32_t rgb);
+    void sweep(int x, float y, int reach, float lift, float progress, uint32_t rgb);
     void hold(float x0, float y0, float w0, float x1, float y1, float w1, bool held, int fade);
     bool submit(render::Canvas& canvas) const;
 

@@ -125,6 +125,13 @@ int main(int, char** argv)
     const auto menu = r.pixels;
     if (b.starts || menu == panel || menu[0] != 0) return 5;
     r.save("select");
+    constexpr int arrow = 46 * 1280 + 50;
+    r.event(Input::Down, 58, 58);
+    r.advance(1);
+    if (!menu[arrow] || menu[arrow] == 0xffff || r.pixels[arrow] != 0xffff) return 21;
+    r.event(Input::Cancel, 58, 58);
+    r.advance(1);
+    if (r.pixels != menu) return 22;
     for (int level = 0; level < 3; ++level) {
         r.tap(980 - 44 * level, 234 + 126 * level);
         if (b.starts != level + 1) return 7;
@@ -166,11 +173,49 @@ int main(int, char** argv)
         b.position += 90;
         r.advance(90);
         r.save("hit");
-        // A thin arc has travelled away from the line, leaving its interior clear.
+        // The ring stays local. Its two tapered strokes travel outwards
+        // on opposite sides of the line, clear of the centre.
         if (!pixel(0, -42) || pixel(0, -24)) return 19;
+        auto stroke = [&](int x, int side) {
+            for (int dy = 8; dy < 76; ++dy)
+                if (r.pixels[(line + dy * side) * 1280 + x]) return true;
+            return false;
+        };
+        if (!stroke(first.x + 130, -1) || !stroke(first.x - 95, 1)) return 23;
+        if (stroke(first.x + 130, 1) || stroke(first.x - 95, -1)) return 24;
         b.position += 140;
         r.advance(140);
-        if (pixel(0, -42)) return 20;
+        if (pixel(0, -42) || stroke(first.x + 130, -1) || stroke(first.x - 95, 1)) return 20;
+        if (level == 2) {
+            // The two centre lanes strike together. Only the outer sides
+            // should emit travelling lines, even with both contacts down.
+            b.position = 10 * beat + attackOffset;
+            r.home.input({Input::Down, r.now, 550, 500, 0});
+            r.home.input({Input::Down, r.now, 730, 500, 1});
+            b.position += 60;
+            r.advance(60);
+            r.save("close");
+            if (!stroke(490, 1) || !stroke(820, -1)) return 25;
+            for (int x = 634; x < 646; ++x)
+                if (stroke(x, -1) || stroke(x, 1)) return 26;
+            r.home.input({Input::Up, r.now, 550, 500, 0});
+            r.home.input({Input::Up, r.now, 730, 500, 1});
+
+            // The tail of the first bass hold draws the ring inwards
+            // before the music clock triggers the outward release.
+            b.position = 14 * beat + attackOffset;
+            r.event(Input::Down, first.x, 500);
+            b.position += 810;
+            r.advance(810);
+            if (!pixel(0, 50) || pixel(0, 28)) return 27;
+            b.position += 60;
+            r.advance(60);
+            if (pixel(0, 50) || !pixel(0, 28)) return 28;
+            b.position += 120;
+            r.advance(120);
+            if (!pixel(0, 41) || !stroke(first.x + 130, -1)) return 29;
+            r.event(Input::Up, first.x, 500);
+        }
         b.position = 10040;
         r.advance(17);
         r.save("notes" + std::to_string(level));

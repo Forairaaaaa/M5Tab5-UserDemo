@@ -170,6 +170,46 @@ void Stage::ripple(int x, float y, float radius, float progress, uint32_t rgb)
     }
 }
 
+// One side of a plucked line. The tip moves out quickly, then the
+// trailing end catches up as the curve settles back onto the plane.
+void Stage::sweep(int x, float y, int reach, float lift, float progress, uint32_t rgb)
+{
+    if (progress <= 0 || progress >= 1) return;
+    const int dir       = reach < 0 ? -1 : 1;
+    const float t       = progress;
+    const float stretch = std::max(0.f, 1 - 1.4f * t);
+    const float rise    = std::max(0.f, 1 - 3 * t);
+    const int first     = int(std::abs(reach) * t * t);
+    const int end       = int(std::abs(reach) * (1 - stretch * stretch));
+    if (first + 1 >= end) return;
+
+    // Crossfade two quadratic profiles, from a flick out of the centre
+    // to a bowed stroke with its far end resting on the judgement line.
+    const float bend   = std::min(1.f, 1.55f * t);
+    const float height = dir * lift * (1 - rise * rise) * (1 - t * t);
+    const float step   = 1.f / (end - first);
+    const int opacity  = int(32 * std::min(1.f, 2.2f * (1 - t)));
+    const auto fill    = color(rgb, 255);
+    for (int dx = first; dx < end; ++dx) {
+        const int col = x + dir * dx;
+        if (col < 0 || col >= stride) continue;
+        const float u     = (dx - first + .5f) * step;
+        const float arc   = bend + u * (1.6f * (1 - bend) - u * (.6f + .4f * bend));
+        const float taper = u * (1 - u) * (5 - 2 * u);
+        const int half    = int((4 - 2.4f * t) * 16 * taper);
+        if (!half) continue;
+        const int mid    = int(32 * (y + (col + .5f - 640) * _slope - height * arc));
+        const int top    = std::max(0, (mid - half) / 32);
+        const int bottom = std::min<int>(screen.height, (mid + half + 31) / 32);
+        if (top >= bottom) continue;
+        cover(col, top, col + 1, bottom);
+        for (int row = top; row < bottom; ++row) {
+            const int coverage = std::min(mid + half, (row + 1) * 32) - std::max(mid - half, row * 32);
+            edge(_pixels[row * stride + col], fill, coverage * opacity >> 5);
+        }
+    }
+}
+
 void Stage::hold(float x0, float y0, float w0, float x1, float y1, float w1, bool held, int fade)
 {
     if (y1 - y0 < 1) return;
