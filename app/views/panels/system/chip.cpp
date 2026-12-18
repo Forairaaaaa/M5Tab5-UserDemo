@@ -159,7 +159,7 @@ private:
         ok &= label(canvas, 213, center, box.y + 205, board, Montserrat18, muted);
         const bool down = pressed(firmware) && _popup.state() == Popup::Open;
         if (down) ok &= canvas.RoundRect(217, firmware, 12, Color::FromHex(0x39393c));
-        ok &= label(canvas, 215, center, firmwareY + (down ? 2 : 0), version, Montserrat18, down ? white : muted);
+        ok &= label(canvas, 215, center, firmwareY, version, Montserrat18, down ? white : muted);
         return ok;
     }
 
