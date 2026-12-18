@@ -4,6 +4,7 @@
 #include <graphics/theme.h>
 #include <views/format.h>
 #include <mooncake_ui/kit/builder.h>
+#include <algorithm>
 #include <cmath>
 
 namespace tab5 {
@@ -51,7 +52,10 @@ bool HomeClock::draw(mcui::render::Canvas& canvas) const
     using namespace mcui::render;
     if (!_flow.initialized) return true;
     constexpr uint32_t orange = 0xc64d21;
-    constexpr int width = Clock22Glyphs[0].x_advance, colon = Clock22Glyphs[10].x_advance;
+    constexpr auto advance    = [](uint32_t ch) {
+        return std::ranges::find(Clock22Glyphs, ch, &Glyph::codepoint)->x_advance;
+    };
+    constexpr int width = advance('0'), colon = advance(':');
     constexpr int height = Clock22.line_height, top = 111 - height / 2;
     constexpr int left = 975 - 3 * width - colon;
     bool ok            = label(canvas, 3, 975, 137, _date, Montserrat18, orange);

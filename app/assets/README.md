@@ -49,9 +49,9 @@ them with the pinned MooncakeUI font baker, use Python 3.12 with Pillow 12.2.0
 (FreeType 2.14.3 with RAQM support) and run `python3 tools/bake_fonts.py`. The script preserves
 the baseline line heights and baselines for sizes 16, 18, 22, 24, 28 and 36.
 Each size contains printable ASCII plus ° ± µ × Ω … at 4 bits per pixel.
-The home clock uses a separate [22 px subset](fonts/clock_22.h) of the same
-font with tabular figures (`tnum`) and a colon. Each digit advances 15 pixels
-so the separators stay fixed while the time changes.
+The home clock and system uptime share a [22 px subset](fonts/clock_22.h)
+with tabular figures (`tnum`), a colon, and the `d` and space used after the
+day count. Each digit advances 15 pixels so the separators stay fixed.
 The [20 px power monitor](fonts/readout_20.h) and [16 px IMU](fonts/readout_16.h)
 use the same tabular figures. The V and A suffixes share an advance, as do
 the IMU's minus sign and leading space, keeping the decimal points stationary.

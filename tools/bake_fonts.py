@@ -45,6 +45,6 @@ def bake_readout(name, size, height, baseline, extra, match_width=""):
     (fonts / f"{name.lower()}_{size}.h").write_text(notice + text, encoding="utf-8")
 
 
-bake_readout("Clock", 22, 22, 19, ":")
+bake_readout("Clock", 22, 22, 19, ":d ")
 bake_readout("Readout", 20, 22, 18, "-.AV", "AV")
 bake_readout("Readout", 16, 18, 15, " -.:XYZ", " -")

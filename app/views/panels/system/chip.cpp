@@ -1,3 +1,4 @@
+#include <assets/fonts/clock_22.h>
 #include <assets/images.h>
 #include <views/panels/panel.h>
 #include <views/panels/styles.h>
@@ -132,13 +133,14 @@ private:
         ok &= memory(canvas, 230, box.y + 128, "Internal heap", _status.internalFree, _status.internalTotal);
 
         ok &= canvas.FillRect(240, {left, box.y + 208, right - left, 1}, rule);
-        auto field = [&](uint32_t id, int y, const char* name, const std::string& value) {
+        auto field = [&](uint32_t id, int y, const char* name, const std::string& value,
+                         const BitmapFont& font = theme::body) {
             ok &= label(canvas, id, left, box.y + y, name, Montserrat18, muted, Align::Left);
-            ok &= label(canvas, id + 1, right, box.y + y, value, theme::body, white, Align::Right);
+            ok &= label(canvas, id + 1, right, box.y + y, value, font, white, Align::Right);
         };
         field(251, 238, "Flash", _chip.flashBytes ? sizeText(_chip.flashBytes) : "--");
         field(253, 274, "CPU temp", _temperature ? std::to_string(_temperature) + " °C" : "--");
-        field(255, 310, "Uptime", uptimeText(_status.uptimeSeconds));
+        field(255, 310, "Uptime", uptimeText(_status.uptimeSeconds), Clock22);
         return ok;
     }
 };

@@ -85,6 +85,24 @@ int main(int, char** argv)
     r.open(640, 523);
     if (bar() == filled || r.pixels == home) return 10;
     r.save("unavailable");
+
+    // The right-aligned HH:MM:SS must stay put as the digits and day count change.
+    auto uptime = [&](int x, int width) {
+        std::vector<uint16_t> pixels;
+        for (int y = 367; y < 389; ++y) {
+            const auto start = r.pixels.begin() + y * 1280 + x;
+            pixels.insert(pixels.end(), start, start + width);
+        }
+        return pixels;
+    };
+    const auto zero = uptime(796, 100), prefix = uptime(700, 96);
+    const auto firstColon = uptime(826, 5), secondColon = uptime(861, 5);
+    for (unsigned seconds : {59u, 60u, 3599u, 3600u, 40271u, 86399u, 86400u, UINT32_MAX}) {
+        board.status.uptimeSeconds = seconds;
+        r.advance(1000);
+        if (uptime(826, 5) != firstColon || uptime(861, 5) != secondColon) return 16;
+        if (seconds == 86400 && (uptime(796, 100) != zero || uptime(700, 96) == prefix)) return 17;
+    }
     r.dismiss();
     if (r.pixels != home) return 11;
 }
