@@ -2,7 +2,7 @@ find_package(SDL2 REQUIRED)
 find_package(Threads REQUIRED)
 find_package(OpenMP QUIET COMPONENTS CXX)
 
-tab5_add_simulator(app_desktop_build
+tab5_add_simulator(app_desktop_build "${TAB5_BOARD_TAB5X}"
     platforms/desktop/main.cpp
     platforms/desktop/hal/hal_desktop.cpp
     platforms/desktop/hal/components/hal_audio.cpp

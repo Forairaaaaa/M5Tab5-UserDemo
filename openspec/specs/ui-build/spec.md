@@ -46,15 +46,21 @@
 - **WHEN** 在无额外桌面字体的环境中显示开机、主页、文件列表、开关与鼠标指针
 - **THEN** 版面文字、单位、目录和文件标记可辨，透明区域没有黑边或色块，贴图没有字节序错误或板型混用
 
-### Requirement: 本地浏览器预览
+### Requirement: Web 构建与单板开发预览
 
-项目 SHALL 支持使用工程内的独立 Web 工具链构建两种板型的交互预览，并复用应用层和 MooncakeUI 渲染器。
+项目 SHALL 默认构建可切换 Tab5 和 Tab5X 的 Web 应用，开发者可按需构建独立的单板页面。两种模式共用工程内的工具链、应用层和 MooncakeUI 渲染器。
 
 #### Scenario: 构建和启动
 
-- **WHEN** 开发者运行 Web 构建并通过本机静态服务打开预览
+- **WHEN** 开发者运行 `./platforms/web/build.sh` 并用静态服务打开 `build/web/site/` 根目录
 - **THEN** 编译器、配置与缓存均保存在工程内，无需全局安装或修改 shell 启动文件
-- **AND** 默认打开 Tab5X，Tab5 可独立访问，两者均播放开机动画并进入对应的主页，无需桌面窗口或设备连接
+- **AND** 默认进入 Tab5，切换到 Tab5X 时才加载对应的模拟器。GitHub Pages 直接发布同一目录
+
+#### Scenario: 单板开发
+
+- **WHEN** 开发者运行 `./platforms/web/build.sh standalone`
+- **THEN** `build/web/standalone/tab5/` 和 `build/web/standalone/tab5x/` 分别提供独立的 Canvas 2D 页面，均无需 WebGL 或设备外框
+- **AND** 追加 `tab5` 或 `tab5x` 只构建对应板型，不依赖另一板型的产物，也不改动默认站点
 
 #### Scenario: 浏览器中的卡片操作
 

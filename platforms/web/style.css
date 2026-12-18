@@ -94,7 +94,7 @@ h1 {
   font-weight: 700;
 }
 
-.gallery {
+.devices {
   position: relative;
   width: var(--width);
   aspect-ratio: 128 / 80;

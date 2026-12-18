@@ -6,7 +6,7 @@
 #include <queue>
 #include <graphics/card_warp.h>
 #include "signals.h"
-#ifdef TAB5_WEB_PAGES
+#ifdef TAB5_WEBGL
 #include "webgl.h"
 #include "popup.h"
 #endif
@@ -115,7 +115,7 @@ public:
         return Surface::FromBytes(_pixels.data(), screen.width, screen.height, screen.width * 2, PixelFormat::kRgb565);
     }
 
-#ifdef TAB5_WEB_PAGES
+#ifdef TAB5_WEBGL
     WebGL gpu;
 
     bool presentDirect(const DisplayList& list) override
@@ -177,7 +177,7 @@ private:
 };
 
 WebDisplay display;
-#ifdef TAB5_WEB_PAGES
+#ifdef TAB5_WEBGL
 tab5::App* session;
 #endif
 }  // namespace
@@ -187,7 +187,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE void web_input(int kind, int x, int y, int conta
     display.push({static_cast<Input::Kind>(kind), ticks(), int16_t(x), int16_t(y), uint8_t(contact)});
 }
 
-#ifdef TAB5_WEB_PAGES
+#ifdef TAB5_WEBGL
 // The page owns the clock so it can stop scheduling an offstage board.
 extern "C" EMSCRIPTEN_KEEPALIVE void web_frame(float pitch_rad, float yaw_rad)
 {
@@ -209,7 +209,7 @@ int main()
     EM_ASM(
         { Module['magic'] = Module['bindPointer'](Module['_web_input'], $0, $1, $2, $3); }, Input::Down, Input::Move,
         Input::Up, Input::Cancel);
-#ifdef TAB5_WEB_PAGES
+#ifdef TAB5_WEBGL
     session = &app;
     // Re-evaluate display filtering even when the visible panel is otherwise idle.
     EM_ASM(

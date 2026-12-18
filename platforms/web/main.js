@@ -1,12 +1,12 @@
 const main = document.querySelector("main");
-const gallery = document.querySelector(".gallery");
+const devices = document.querySelector(".devices");
 const title = document.querySelector("h1");
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const buttons = [...document.querySelectorAll("nav button")];
 
 const themeButton = document.querySelector("#theme");
 const systemDark = matchMedia("(prefers-color-scheme: dark)");
-const themeKey = "tab5.gallery.theme";
+const themeKey = "tab5.theme";
 let preference;
 try {
   preference = localStorage.getItem(themeKey);
@@ -40,7 +40,7 @@ function createBoard(button, index) {
   const lcd = slot.querySelector(".lcd");
   const canvas = lcd.querySelector("canvas");
 
-  gallery.append(slot);
+  devices.append(slot);
   canvas.id = "lcd-" + id;
   canvas.setAttribute("aria-label", name + " touchscreen");
   const screen = bindScreen(lcd, canvas);
@@ -122,7 +122,7 @@ let pressed = false;
 let drag;
 
 function measure() {
-  bounds = gallery.getBoundingClientRect();
+  bounds = devices.getBoundingClientRect();
   width = bounds.width;
   // Share the extra space with the neighbouring board once the device stops growing.
   const margin = (innerWidth - width) / 2;

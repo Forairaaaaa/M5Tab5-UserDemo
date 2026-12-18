@@ -1,27 +1,29 @@
-// Run against the static preview server. See the Web build section of README.md.
+// Serve build/web/standalone with both boards. See README.md.
 const assert = require("node:assert/strict");
 const { readFileSync } = require("node:fs");
 const { chromium } = require("playwright-core");
 
-const base = process.argv[2] || "http://127.0.0.1:8125/";
+const base = process.argv[2] || "http://127.0.0.1:8126/";
+const boardUrl = board => new URL(board + "/", base);
 const delay = 850;
 
 async function exercise(browser, board, viewport) {
-  const newer = board === "tab5x";
+  const url = boardUrl(board);
   const page = await browser.newPage({ viewport, hasTouch: true });
   const errors = [];
   const assets = new Map();
   page.on("request", request => {
     const url = new URL(request.url());
-    assets.set(url.pathname.split("/").pop(), url.searchParams.get("v"));
+    assets.set(url.pathname, url.searchParams.get("v"));
   });
   page.on("pageerror", error => errors.push(error.message));
   page.on("console", msg => {
     if (msg.type() === "error") errors.push(msg.text());
   });
-  await page.goto(new URL(newer ? "./" : "tab5/", base).href);
-  assert.equal(await page.title(), newer ? "M5Tab5X User Demo" : "M5Tab5 User Demo");
+  await page.goto(url.href);
+  assert.equal(await page.title(), board === "tab5x" ? "M5Tab5X User Demo" : "M5Tab5 User Demo");
   const canvas = page.locator("canvas");
+  assert.equal(await canvas.count(), 1);
   const box = await canvas.boundingBox();
   assert.ok(box.width > 0 && Math.abs(box.width / box.height - 16 / 9) < 0.01);
   const xy = (x, y) => [box.x + box.width * x / 1280, box.y + box.height * y / 720];
@@ -49,10 +51,11 @@ async function exercise(browser, board, viewport) {
   const level = await imu();
   await page.waitForTimeout(350);
   assert.deepEqual(await imu(), level, "standalone IMU should stay level");
-  assert.ok(assets.get("app.wasm"));
-  assert.equal(assets.get("app.js"), assets.get("app.wasm"));
+  const revision = file => assets.get(new URL(file, url).pathname);
+  assert.ok(revision("app.wasm"));
+  assert.equal(revision("app.js"), revision("app.wasm"));
   assert.equal(await page.locator("button").count(), 0);
-  assert.ok(!assets.has("startup_sfx.mp3"));
+  assert.ok(!assets.has(new URL("startup_sfx.mp3", url).pathname));
   const corner = await pixels(1100, 5, 170, 85);
   const original = await pixels(385, 150, 24, 12);
 
@@ -355,8 +358,8 @@ async function checkShadows(browser, url, reference) {
 (async () => {
   const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL });
   try {
-    for (const path of ["./", "tab5/"]) {
-      const url = new URL(path, base).href;
+    for (const board of ["tab5", "tab5x"]) {
+      const url = boardUrl(board).href;
       const original = await checkShadows(browser, url);
       await checkShadows(browser, url, original);
       console.log(url, "original and directional shadows match");

@@ -1,7 +1,0 @@
-file(SHA256 "${site}/app.js" js_hash)
-file(SHA256 "${site}/app.wasm" wasm_hash)
-string(SHA256 revision "${js_hash}${wasm_hash}")
-string(SUBSTRING "${revision}" 0 16 revision)
-file(READ "${CMAKE_CURRENT_LIST_DIR}/screen.js" screen)
-configure_file("${CMAKE_CURRENT_LIST_DIR}/../tab5/audio/canon_in_d.mp3" "${site}/canon_in_d.mp3" COPYONLY)
-configure_file("${CMAKE_CURRENT_LIST_DIR}/index.html" "${site}/index.html" @ONLY)

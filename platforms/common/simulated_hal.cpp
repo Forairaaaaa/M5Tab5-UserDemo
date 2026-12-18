@@ -13,7 +13,7 @@ static constexpr char _tag[] = "hal";
 
 void SimulatedHal::init()
 {
-    // The gallery can start the second board long after the page loaded.
+    // The second board starts when selected, possibly long after the page loads.
     _boot_ms = millis();
 }
 
@@ -89,7 +89,7 @@ void SimulatedHal::setRtcTime(tm time)
 
 void SimulatedHal::updateImuData()
 {
-    // Desktop rests face up. The Web gallery overrides this with its live pose.
+    // Desktop rests face up. The Web app overrides this with its live pose.
     imuData = {.accelZ = 1.f};
 }
 

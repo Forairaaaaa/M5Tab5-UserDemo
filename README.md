@@ -7,7 +7,7 @@ both models in your browser with simulated peripherals.
 
 ## Build
 
-The firmware, web gallery, and desktop simulator share the same [application](app/).
+The firmware, web demo, and desktop simulator share the same [application](app/).
 Run this once from the repository root with Python 3 and Git to fetch
 the [pinned MooncakeUI version](repos.json).
 
@@ -49,23 +49,33 @@ idf.py flash
 If Wi-Fi reports a coprocessor version mismatch, update the ESP32-C6 with
 the bundled [ESP-Hosted 2.12.12 firmware](platforms/tab5/wifi_c6_fw/).
 
-### Web gallery
+### Web
 
 Requires Bash, CMake 3.21+, and Ninja. The first build installs Emscripten
 under `.cache/`.
 
 ```bash
-./platforms/web/build.sh pages
+./platforms/web/build.sh
 python3 -m http.server 8125 --bind 127.0.0.1 --directory build/web/site
 ```
 
-Open the [local gallery](http://127.0.0.1:8125/pages/) and use the dots or
-arrow keys to switch boards. For standalone previews, run
-`./platforms/web/build.sh` and open [Tab5X](http://127.0.0.1:8125/) or
-[Tab5](http://127.0.0.1:8125/tab5/).
+Open the [web demo](http://127.0.0.1:8125/) and use the dots or arrow keys
+to switch between Tab5 and Tab5X.
 
 To publish, select **GitHub Actions** under **Settings → Pages** and manually
-run the [Deploy gallery to GitHub Pages workflow](.github/workflows/pages.yml).
+run the [Deploy Web demo to GitHub Pages workflow](.github/workflows/pages.yml).
+
+#### Standalone (optional)
+
+For development, build the Canvas 2D previews without WebGL or the device frame.
+
+```bash
+./platforms/web/build.sh standalone
+python3 -m http.server 8126 --bind 127.0.0.1 --directory build/web/standalone
+```
+
+Open [Tab5](http://127.0.0.1:8126/tab5/) or [Tab5X](http://127.0.0.1:8126/tab5x/).
+Append `tab5` or `tab5x` to the build command to build just that model.
 
 ### Desktop simulator
 
@@ -94,8 +104,8 @@ ctest --test-dir build/tests --output-on-failure
 <details>
 <summary>Browser tests with Playwright</summary>
 
-Build the gallery and both standalone previews. Keep the [local server](#web-gallery)
-running and open another terminal at the repository root.
+Start the [web demo and standalone servers](#web) and run the tests in
+another terminal at the repository root.
 
 ```bash
 (
@@ -110,8 +120,8 @@ running and open another terminal at the repository root.
   else
     node .cache/web/node_modules/playwright-core/cli.js install chromium --only-shell
   fi
-  node tests/web/preview.cjs
-  node tests/web/gallery.cjs
+  node tests/web/site.cjs
+  node tests/web/standalone.cjs
 )
 ```
 

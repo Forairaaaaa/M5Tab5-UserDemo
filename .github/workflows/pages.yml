@@ -1,4 +1,4 @@
-name: Deploy gallery to GitHub Pages
+name: Deploy Web demo to GitHub Pages
 
 on:
   workflow_dispatch:
@@ -23,12 +23,12 @@ jobs:
       - name: Fetch pinned dependencies
         run: python3 fetch_repos.py
 
-      - name: Build the Tab5X and Tab5 gallery
-        run: ./platforms/web/build.sh pages
+      - name: Build Web demo
+        run: ./platforms/web/build.sh
 
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: build/web/site/pages
+          path: build/web/site
 
   deploy:
     needs: build

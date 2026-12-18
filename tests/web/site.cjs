@@ -1,8 +1,8 @@
-// Run against the self-contained Pages build. See the Web Build section of README.md.
+// Run against the default Web build. See README.md.
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright-core");
 
-const base = process.argv[2] || "http://127.0.0.1:8125/pages/";
+const base = process.argv[2] || "http://127.0.0.1:8125/";
 
 // Use a repeatable tilt and read the rendered dot, including the presenter's smoothing.
 async function checkTilt(browser) {

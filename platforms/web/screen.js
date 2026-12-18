@@ -2,7 +2,7 @@
 function bindScreen(target, canvas, ready) {
   let context, image, cancelPointer, output, pending = false;
 
-  // The gallery can be much smaller than the emulated LCD. Downsample the
+  // The on-screen device can be much smaller than the emulated LCD. Downsample the
   // completed software frame once, after all its dirty rectangles arrive.
   function present() {
     pending = false;
