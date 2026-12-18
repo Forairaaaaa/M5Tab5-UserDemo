@@ -3,7 +3,7 @@ project(tab5_tests LANGUAGES CXX)
 enable_testing()
 
 set(root "${CMAKE_CURRENT_SOURCE_DIR}/..")
-set(MCUI_ENABLE_KIT OFF)
+set(MCUI_ENABLE_KIT ON)
 include("${root}/app/sources.cmake")
 add_subdirectory("${root}/dependencies/mooncake-ui" mcui)
 include("${root}/app/assets/images.cmake")
@@ -41,7 +41,7 @@ foreach(board IN ITEMS tab5 tab5x)
         "${root}/platforms/common/card_warp.cpp"
         "${root}/platforms/desktop/sdl_display.cpp")
     target_include_directories(desktop_${board} PUBLIC "${root}/platforms/desktop" "${root}/platforms")
-    target_link_libraries(desktop_${board} PUBLIC assets_${board} mcui::core SDL2::SDL2)
+    target_link_libraries(desktop_${board} PUBLIC assets_${board} mcui::kit SDL2::SDL2)
     add_library(services_${board} OBJECT
         ${TAB5_SERVICE_SRCS}
         "${root}/platforms/common/simulated_hal.cpp"
@@ -125,7 +125,7 @@ foreach(board IN ITEMS tab5 tab5x)
     add_dependencies(device_${board} shadow_table)
     target_include_directories(device_${board} PUBLIC "${root}/platforms/tab5/main" PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
     target_compile_definitions(device_${board} PUBLIC TAB5_DEVICE_DISPLAY=1)
-    target_link_libraries(device_${board} PUBLIC assets_${board} mcui::core)
+    target_link_libraries(device_${board} PUBLIC assets_${board} mcui::kit)
     foreach(replay IN ITEMS backdrop card_warp)
         set(target "${replay}_device_${board}")
         add_executable(${target} "platform/${replay}.cpp")

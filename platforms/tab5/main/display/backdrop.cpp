@@ -22,7 +22,7 @@ namespace tab5 {
 namespace {
 using namespace mcui::render;
 constexpr int _width = screen.width, _height = screen.height;
-constexpr int _controls = 32;
+constexpr int _controls = CardShadow::firstId;
 
 struct Release {
     void operator()(uint16_t* p) const

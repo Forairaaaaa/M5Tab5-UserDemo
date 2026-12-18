@@ -9,7 +9,8 @@ namespace tab5 {
 
 using enum HomeView::Control;
 
-HomePresenter::HomePresenter(hal::HalBase& devices) : _devices(devices)
+HomePresenter::HomePresenter(hal::HalBase& devices, bool reducedMotion)
+    : _devices(devices), _reduced_motion(reducedMotion)
 {
     _state.brightness.text = std::to_string(_devices.getDisplayBrightness());
     _state.volume.text     = std::to_string(_devices.getSpeakerVolume());
@@ -222,16 +223,20 @@ bool HomePresenter::update(uint32_t now, std::time_t wallTime)
     if (_panel || _wifi.state() != Popup::Closed) {
         // A second tap during dismissal may already change a readout.
         // Keep the background and its shadow source on the same sample.
-        if (!_frozen) _frozen = _state;
+        if (!_frozen) {
+            _state.clock.update(now, wallTime, true);
+            _frozen = _state;
+        }
         return changed;
     }
+    changed |= _state.clock.update(now, wallTime, _reduced_motion || _frozen.has_value());
     if (_frozen) {
         _frozen.reset();
-        _backdrop           = {};
-        _depth              = {};
-        _last_sensor_update = now - 100;
-        _last_clock_update  = now - 1000;
-        _last_switch_update = now - 200;
+        _backdrop                = {};
+        _depth                   = {};
+        _last_sensor_update      = now - 100;
+        _last_temperature_update = now - 1000;
+        _last_switch_update      = now - 200;
     }
     changed |= _brightness_feedback.step(now, _state.brightness.offset);
     changed |= _volume_feedback.step(now, _state.volume.offset);
@@ -256,14 +261,10 @@ bool HomePresenter::update(uint32_t now, std::time_t wallTime)
         _last_sensor_update = now;
         changed             = true;
     }
-    if (_first_update || now - _last_clock_update >= 1000) {
-        if (const auto* local = std::localtime(&wallTime)) {
-            _state.time = format_time(*local);
-            _state.date = format_date(*local);
-        }
-        _state.temperature = std::to_string(_devices.getCpuTemp());
-        _last_clock_update = now;
-        changed            = true;
+    if (_first_update || now - _last_temperature_update >= 1000) {
+        _state.temperature       = std::to_string(_devices.getCpuTemp());
+        _last_temperature_update = now;
+        changed                  = true;
     }
     if (_first_update || now - _last_switch_update >= 200) {
         if (!_first_update) {

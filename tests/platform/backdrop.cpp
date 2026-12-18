@@ -139,6 +139,10 @@ int main(int, char** argv)
         }
     } board;
     Replay r(board, argv);
+    // Interrupt a clock roll. The frozen backdrop should contain complete digits.
+    ++r.wall;
+    r.advance(1000);
+    r.advance(64);
     auto home = r.pixels;
     r.tap(331, 173);
     r.advance(80);
@@ -146,6 +150,9 @@ int main(int, char** argv)
     r.advance(950);
     r.save("wifi");
     auto steady = r.pixels;
+    r.dismiss();
+    r.open(331, 173);
+    if (r.pixels != steady) return 39;
     r.wall += 180;
     r.advance(1800);
     if (steady != r.pixels || r.strips->stats().dirty_pixels) return 15;

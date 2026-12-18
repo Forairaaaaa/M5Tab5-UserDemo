@@ -360,7 +360,7 @@ bool CardShadow::Rest::draw(Canvas& canvas, bool full) const
     for (size_t i = 0; i < count; ++i) {
         const Rect r   = bands[i];
         const auto src = SurfaceView::FromRgb565(start, r.width, r.height, r.width);
-        if (!canvas.BlitSurface(32 + i, src, {r.x, r.y})) return false;
+        if (!canvas.BlitSurface(firstId + i, src, {r.x, r.y})) return false;
         start += r.Area();
     }
     return true;
@@ -508,7 +508,7 @@ bool CardShadow::draw(Canvas& canvas, Gaussian& blur, FramePool::Buffer& scratch
     for (size_t i = 0; i < _count; ++i) {
         const auto r    = _bands[i];
         const auto view = SurfaceView::FromRgb565(pixels + r.y * _stride + r.x, r.width, r.height, _stride);
-        if (!canvas.BlitSurface(32 + i, view, {r.x, r.y}, _version)) return false;
+        if (!canvas.BlitSurface(firstId + i, view, {r.x, r.y}, _version)) return false;
     }
     return true;
 }

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "clock.h"
 #include <widgets/overlay.h>
 #include <mooncake_ui/core/hit_test.h>
 #include <array>
@@ -16,8 +17,7 @@ struct HomeState {
     Readout brightness;
     Readout volume;
     std::string panelIc;
-    std::string time;
-    std::string date;
+    HomeClock clock;
     std::string temperature;
     std::string voltage;
     std::string current;

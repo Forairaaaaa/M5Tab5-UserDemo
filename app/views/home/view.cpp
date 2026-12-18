@@ -74,8 +74,7 @@ bool HomeView::draw(Canvas& canvas, const HomeState& state) const
     bool ok = canvas.BlitSurface(1, assets::launcher_bg, {});
 
     // Clock and display settings
-    ok &= label(canvas, 2, 975, 111, state.time, theme::body, 0xd86037);
-    ok &= label(canvas, 3, 975, 137, state.date, Montserrat18, 0xd86037);
+    ok &= state.clock.draw(canvas);
     ok &= label(canvas, 4, 1235, 467 + state.brightness.offset, state.brightness.text, Montserrat36, 0xfefefe);
     ok &= label(canvas, 5, 1273, 434, state.panelIc, Montserrat16, 0x55866d, Align::Right);
     ok &= label(canvas, 6, 1246, 607 + state.volume.offset, state.volume.text, Montserrat24, 0xfefefe);

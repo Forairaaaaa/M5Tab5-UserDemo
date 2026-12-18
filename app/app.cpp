@@ -54,7 +54,7 @@ void App::update_boot(uint32_t now)
         if (_preview) {
             _home = std::move(_preview);
         } else {
-            _home = std::make_unique<HomePresenter>(_devices);
+            _home = std::make_unique<HomePresenter>(_devices, _boot.reducedMotion());
             _home->update(now, _devices.wallTime());
         }
         _renderer.invalidate();

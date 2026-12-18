@@ -23,6 +23,10 @@ public:
     };
 
     Step update(uint32_t now);
+    bool reducedMotion() const
+    {
+        return _transition == ReducedMotion;
+    }
     bool draw(mcui::render::Canvas& canvas, const HomePresenter* preview);
 
 private:

@@ -8,6 +8,7 @@ set(TAB5_APP_SRCS
     widgets/scroll.cpp
     widgets/skeleton.cpp
     views/boot.cpp
+    views/home/clock.cpp
     views/home/presenter.cpp
     views/home/view.cpp
     views/home/switches.cpp

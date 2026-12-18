@@ -12,6 +12,9 @@ namespace tab5 {
 // The same RGB565 storage backs the clipped bands of both GPIO cards.
 class CardShadow {
 public:
+    // Lower IDs belong to the frozen home, including both glyphs of each rolling digit.
+    static constexpr uint32_t firstId = 40;
+
     // Only the narrow perimeter is stored. The two images share bounds
     // and are published together when the worker finishes both.
     struct Rest {

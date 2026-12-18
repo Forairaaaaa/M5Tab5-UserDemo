@@ -119,7 +119,7 @@ static bool instruments(tab5::Renderer& renderer, const tab5::render::Surface& s
     board.samples = board.temperature_reads = board.imu_reads = 0;
     tab5::HomePresenter page(board);
     const uint32_t begin = 0xffffff00U;
-    auto step            = [&](uint32_t ms) { return page.update(begin + ms, wall + 1) && draw(page); };
+    auto step            = [&](uint32_t ms) { return page.update(begin + ms, wall + ms / 1000) && draw(page); };
     if (!page.update(begin, wall) || !draw(page)) return false;
     const auto timeBefore = capture(clock), dateBefore = capture(date), tempBefore = capture(temperature);
     const auto arrowBefore = capture(arrow), voltBefore = capture(voltage), ampBefore = capture(current);
@@ -129,7 +129,7 @@ static bool instruments(tab5::Renderer& renderer, const tab5::render::Surface& s
     board.imuData.accelX                = 1.f;
     board.imuData.accelY                = -1.f;
     board.imuData.gyroZ                 = 2.f;
-    if (page.update(begin + 99, wall + 1) || board.samples != 1 || board.imu_reads != 1) return false;
+    if (page.update(begin + 99, wall) || board.samples != 1 || board.imu_reads != 1) return false;
     if (!step(100) || board.samples != 2 || board.imu_reads != 2 || capture(arrow) == arrowBefore ||
         capture(voltage) == voltBefore || capture(current) == ampBefore)
         return false;
@@ -141,9 +141,9 @@ static bool instruments(tab5::Renderer& renderer, const tab5::render::Surface& s
     if (!step(999) || capture(arrow) != arrowBefore || capture(clock) != timeBefore || capture(date) != dateBefore ||
         capture(temperature) != tempBefore || board.temperature_reads != 1)
         return false;
-    return step(1000) && capture(clock) != timeBefore && capture(date) != dateBefore &&
-           capture(temperature) != tempBefore && board.temperature_reads == 2 && board.samples == 4 &&
-           board.imu_reads == 4;
+    return step(1000) && capture(clock) == timeBefore && capture(date) != dateBefore && step(1060) &&
+           capture(clock) != timeBefore && capture(temperature) != tempBefore && board.temperature_reads == 2 &&
+           board.samples == 4 && board.imu_reads == 4;
 }
 
 static void pointer(uint32_t type, int x, int y)

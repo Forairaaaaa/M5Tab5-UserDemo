@@ -42,9 +42,12 @@ in `scripts/built_in_font` at LVGL commit
 
 The checked-in bitmap headers are sufficient for normal builds. To regenerate
 them with the pinned MooncakeUI font baker, use Python 3.12 with Pillow 12.2.0
-(FreeType 2.14.3) and run `python3 tools/bake_fonts.py`. The script preserves
+(FreeType 2.14.3 with RAQM support) and run `python3 tools/bake_fonts.py`. The script preserves
 the baseline line heights and baselines for sizes 16, 18, 22, 24, 28 and 36.
 Each size contains printable ASCII plus ° ± µ × Ω … at 4 bits per pixel.
+The home clock uses a separate [22 px subset](fonts/clock_22.h) of the same
+font with tabular figures (`tnum`) and a colon. Each digit advances 15 pixels
+so the separators stay fixed while the time changes.
 Characters outside this set fall back to a question mark. The default text
 style is Montserrat 22 on a dark panel. The file and folder icons are original
 monochrome masks in `file_icons.h`, drawn in the list's blue and yellow.

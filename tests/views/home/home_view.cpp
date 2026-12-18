@@ -49,24 +49,70 @@ static bool checkControls(const HomeView& view)
     return true;
 }
 
+static bool checkClock()
+{
+    using namespace mcui::render;
+    constexpr std::time_t midnight = 1798732800;  // 2027-01-01 in Asia/Shanghai.
+    constexpr Rect face{925, 100, 100, 22}, prefix{925, 100, 85, 22};
+    TestScreen screen;
+    tab5::HomeClock clock;
+    auto draw = [&] { return screen.renderer->frame([&](auto& canvas) { return clock.draw(canvas); }); };
+
+    // A normal tick moves only the ones digit. Replaying a pose must be idempotent.
+    constexpr uint32_t start = 0xffffffd0u;
+    if (!clock.update(start - 1000, midnight - 2, false) || !draw()) return false;
+    const auto before = screen.region(face), fixed = screen.region(prefix);
+    if (!clock.update(start, midnight - 1, false) || !draw() || screen.region(face) != before) return false;
+    if (!clock.update(start + 64, midnight - 1, false) || !draw() || screen.region(prefix) != fixed) return false;
+    const auto rolling = screen.region(face);
+    if (rolling == before || !draw() || screen.renderer->stats().dirty_pixels) return false;
+    if (!clock.update(start + 500, midnight - 1, false) || !draw() || screen.region(face) == rolling) return false;
+
+    // Carries use only valid old/new digits, including the 5 -> 0 tens and 23 -> 00 hours.
+    const auto firstColon = screen.region({955, 100, 5, 22}), secondColon = screen.region({990, 100, 5, 22});
+    for (uint32_t ms = 0; ms <= 480; ms += 16) {
+        clock.update(start + 1000 + ms, midnight, false);
+        if (!draw() || screen.region({955, 100, 5, 22}) != firstColon ||
+            screen.region({990, 100, 5, 22}) != secondColon)
+            return false;
+        StaticDisplayList<16> commands;
+        Canvas canvas(commands.List(), tab5::screen);
+        if (!clock.draw(canvas)) return false;
+        for (size_t i = 0; i < commands.List().Count(); ++i) {
+            const auto& cmd = commands.List().Data()[i];
+            if (cmd.type != CmdType::kText || cmd.payload.text.text_len != 1) continue;
+            const auto& text = cmd.payload.text;
+            if (text.text[0] == ':') continue;
+            const int column = (text.origin.x - face.x) / 15;
+            if (column < 0 || column >= 6 || (text.text[0] != '0' && text.text[0] != "235959"[column])) return false;
+        }
+    }
+    const auto settled = screen.pixels;
+    if (clock.update(start + 1500, midnight, false)) return false;
+    // A discontinuity snaps, and reduced motion skips even a single tick.
+    return clock.update(start + 1600, midnight - 1, false) && draw() && screen.pixels != settled &&
+           clock.update(start + 1700, midnight, true) && draw() && screen.pixels == settled;
+}
+
 int main()
 {
     const HomeView view;
     if (!checkControls(view)) return 1;
+    if (!checkClock()) return 7;
     TestScreen screen;
     tab5::HomeState state;
     auto draw = [&] { return screen.renderer->frame([&](auto& c) { return view.draw(c, state); }); };
     if (!draw()) return 2;
     const auto background = screen.pixels;
     const auto clock      = screen.region({900, 90, 150, 40});
-    state.time            = "12:34:56";
+    state.clock.update(0, 1735689600, false);
     if (!draw() || screen.region({900, 90, 150, 40}) == clock) return 3;
     const auto with_clock = screen.pixels;
     state.extPort1        = true;
     if (!draw()) return 4;
     const bool port_visible = screen.pixels != with_clock;
     if (port_visible != bool(TAB5_BOARD_TAB5X)) return 4;
-    state.time.clear();
+    state.clock    = {};
     state.extPort1 = false;
     if (!draw() || screen.pixels != background) return 5;
     screen.renderer->invalidate();

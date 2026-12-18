@@ -30,6 +30,11 @@ The [presenter](app/views/home/presenter.cpp) handles gestures and reads
 the HAL directly. Its [switch handlers](app/views/home/switches.cpp)
 manage device commands and connection notices.
 
+The [home clock](app/views/home/clock.cpp) uses MooncakeUI NumberFlow for
+the six digits in `HH:MM:SS`. The colons stay fixed while changed digits roll
+up. Opening a card freezes a complete reading. Closing it shows the current
+time immediately, as does the Web preview with reduced motion enabled.
+
 To add a peripheral window, implement it alongside related panels, declare
 its factory in [panel.h](app/views/panels/panel.h) and list its source in
 [sources.cmake](app/sources.cmake). Connect the touch target in the home

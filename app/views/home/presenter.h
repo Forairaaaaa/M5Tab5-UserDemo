@@ -9,7 +9,7 @@ namespace tab5 {
 
 class HomePresenter {
 public:
-    explicit HomePresenter(hal::HalBase& devices);
+    explicit HomePresenter(hal::HalBase& devices, bool reducedMotion = false);
     bool input(const hal::Input& event);
     bool update(uint32_t now, std::time_t wallTime);
     bool draw(mcui::render::Canvas& canvas) const;
@@ -32,13 +32,14 @@ private:
     mutable Backdrop _backdrop;
     mcui::core::SpringState _depth;
     mcui::render::Point _activation_point{};
-    Control _panel_control       = Control::None;
-    Control _pressed_control     = Control::None;
-    bool _first_update           = true;
-    bool _ap_requested           = false;
-    uint32_t _last_sensor_update = 0;
-    uint32_t _last_switch_update = 0;
-    uint32_t _last_clock_update  = 0;
+    Control _panel_control            = Control::None;
+    Control _pressed_control          = Control::None;
+    bool _first_update                = true;
+    bool _ap_requested                = false;
+    uint32_t _last_sensor_update      = 0;
+    uint32_t _last_switch_update      = 0;
+    uint32_t _last_temperature_update = 0;
+    bool _reduced_motion;
 
     struct Feedback {
         uint32_t changed = 0;
