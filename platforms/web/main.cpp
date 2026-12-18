@@ -37,6 +37,32 @@ public:
         return ticks();
     }
 
+    void prepareMagicMusic() override
+    {
+        EM_ASM({ Module['magic'].prepare(); });
+    }
+
+    bool startMagicMusic() override
+    {
+        EM_ASM({ Module['magic'].start($0); }, getSpeakerVolume());
+        return true;
+    }
+
+    int magicMusicMs() override
+    {
+        return EM_ASM_INT({ return Module['magic'].position(); });
+    }
+
+    void pauseMagicMusic(bool paused) override
+    {
+        EM_ASM({ Module['magic'].pause($0); }, int(paused));
+    }
+
+    void stopMagicMusic() override
+    {
+        EM_ASM({ Module['magic'].stop(); });
+    }
+
     void updatePowerMonitorData() override
     {
         const auto sample             = _signals.power(ticks(), getDisplayBrightness());
@@ -156,9 +182,9 @@ tab5::App* session;
 #endif
 }  // namespace
 
-extern "C" EMSCRIPTEN_KEEPALIVE void web_input(int kind, int x, int y)
+extern "C" EMSCRIPTEN_KEEPALIVE void web_input(int kind, int x, int y, int contact)
 {
-    display.push({static_cast<Input::Kind>(kind), ticks(), int16_t(x), int16_t(y)});
+    display.push({static_cast<Input::Kind>(kind), ticks(), int16_t(x), int16_t(y), uint8_t(contact)});
 }
 
 #ifdef TAB5_WEB_PAGES
@@ -181,14 +207,14 @@ int main()
     static tab5::App app(*GetHAL(), display, renderer,
                          reduced ? tab5::BootView::ReducedMotion : tab5::BootView::Window);
     EM_ASM(
-        { Module['bindPointer'](Module['_web_input'], $0, $1, $2, $3); }, Input::Down, Input::Move, Input::Up,
-        Input::Cancel);
+        { Module['magic'] = Module['bindPointer'](Module['_web_input'], $0, $1, $2, $3); }, Input::Down, Input::Move,
+        Input::Up, Input::Cancel);
 #ifdef TAB5_WEB_PAGES
     session = &app;
     // Re-evaluate display filtering even when the visible panel is otherwise idle.
     EM_ASM(
         {
-            const redraw = Module['_web_input'].bind(null, $0, 0, 0);
+            const redraw = Module['_web_input'].bind(null, $0, 0, 0, 0);
             Module['canvas'].addEventListener('webglcontextlost', redraw);
             window.addEventListener('resize', redraw);
         },

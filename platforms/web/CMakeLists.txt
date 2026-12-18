@@ -33,6 +33,7 @@ endif()
 # Publish the page after linking so its asset URLs identify this board's actual build.
 set(page_script "${CMAKE_CURRENT_LIST_DIR}/page.cmake")
 set_property(TARGET app_web_build APPEND PROPERTY LINK_DEPENDS
+    "${CMAKE_CURRENT_LIST_DIR}/../tab5/audio/canon_in_d.mp3"
     "${CMAKE_CURRENT_LIST_DIR}/index.html" "${CMAKE_CURRENT_LIST_DIR}/screen.js" "${page_script}")
 add_custom_command(TARGET app_web_build POST_BUILD
     COMMAND "${CMAKE_COMMAND}" "-Dsite=$<TARGET_FILE_DIR:app_web_build>" "-Dboard_name=${board_name}"

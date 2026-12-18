@@ -42,40 +42,48 @@ function bindScreen(target, canvas, ready) {
   }
 
   function bindPointer(send, down, move, up, cancel) {
-    let pointer = null;
-    function dispatch(kind, event) {
+    const pointers = [null, null];
+    const magic = magicAudio(target);
+    function dispatch(kind, event, slot) {
       // Pointer offsets are local to the captured screen, even during a perspective transition.
       const size = getComputedStyle(target);
       const x = Math.floor(event.offsetX * canvas.width / parseFloat(size.width));
       const y = Math.floor(event.offsetY * canvas.height / parseFloat(size.height));
-      send(kind, x, y);
+      send(kind, x, y, slot);
     }
 
     cancelPointer = () => {
-      if (pointer === null) return;
-      const id = pointer;
-      pointer = null;
-      if (target.hasPointerCapture(id)) target.releasePointerCapture(id);
-      send(cancel, 0, 0);
+      // An offstage board stops receiving frames, so silence it immediately.
+      if (magic.active()) magic.pause(true);
+      else if (pointers.every(id => id === null)) return;
+      for (const id of pointers) {
+        if (id !== null && target.hasPointerCapture(id)) target.releasePointerCapture(id);
+      }
+      pointers.fill(null);
+      send(cancel, 0, 0, 0);
     };
 
     target.addEventListener("pointerdown", event => {
-      if (pointer !== null || event.button !== 0 || !event.isPrimary) return;
-      pointer = event.pointerId;
-      target.setPointerCapture(pointer);
-      dispatch(down, event);
+      const slot = pointers.indexOf(null);
+      if (slot < 0 || event.button !== 0) return;
+      if ((slot || !event.isPrimary) && !magic.active()) return;
+      pointers[slot] = event.pointerId;
+      target.setPointerCapture(event.pointerId);
+      dispatch(down, event, slot);
     });
     target.addEventListener("pointermove", event => {
-      if (event.pointerId === pointer) dispatch(move, event);
+      const slot = pointers.indexOf(event.pointerId);
+      if (slot >= 0) dispatch(move, event, slot);
     });
     target.addEventListener("pointerup", event => {
-      if (event.pointerId !== pointer) return;
-      pointer = null;
-      dispatch(up, event);
+      const slot = pointers.indexOf(event.pointerId);
+      if (slot < 0) return;
+      pointers[slot] = null;
+      dispatch(up, event, slot);
     });
     for (const kind of ["lostpointercapture", "pointercancel"]) {
       target.addEventListener(kind, event => {
-        if (event.pointerId === pointer) cancelPointer();
+        if (pointers.includes(event.pointerId)) cancelPointer();
       });
     }
     target.addEventListener("contextmenu", event => event.preventDefault());
@@ -83,7 +91,66 @@ function bindScreen(target, canvas, ready) {
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) cancelPointer();
     });
+    return magic;
   }
 
   return { bindPointer, paint, cancel: () => cancelPointer?.() };
+}
+
+function magicAudio(target) {
+  let context, buffer, track;
+  function unlock() {
+    context ??= new AudioContext({ latencyHint: "interactive" });
+    context.resume();
+  }
+  return {
+    prepare() {
+      // WASM consumes queued touches in the next animation frame. Unlock
+      // within the actual gesture on the difficulty picker for mobile Safari.
+      target.addEventListener("pointerup", unlock, { once: true });
+    },
+    active: () => !!track,
+    async start(volume) {
+      const current = track = {};
+      try {
+        unlock();
+        if (!buffer) {
+          const response = await fetch("./canon_in_d.mp3");
+          if (!response.ok) throw new Error(response.statusText);
+          const decoded = await context.decodeAudioData(await response.arrayBuffer());
+          if (track !== current) return;
+          buffer = decoded;
+        }
+        const gain = context.createGain();
+        gain.gain.value = volume / 100;
+        gain.connect(context.destination);
+        const source = current.source = context.createBufferSource();
+        source.buffer = buffer;
+        source.connect(gain);
+        current.start = context.currentTime;
+        source.start();
+      } catch (error) {
+        current.failed = true;
+        console.error(error);
+      }
+    },
+    position() {
+      if (!track || track.failed) return -1;
+      if (!track.source) return 0;
+      const stamp = context.getOutputTimestamp?.();
+      const output = stamp?.performanceTime > 0
+        ? stamp.contextTime + (performance.now() - stamp.performanceTime) / 1000
+        : context.currentTime - (context.outputLatency || 0);
+      return Math.max(0, (Math.min(context.currentTime, output) - track.start) * 1000);
+    },
+    pause(paused) {
+      if (paused) context?.suspend();
+      else context?.resume();
+    },
+    stop() {
+      track?.source?.stop();
+      track = null;
+      context?.suspend();
+    }
+  };
 }

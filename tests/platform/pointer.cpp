@@ -62,4 +62,18 @@ int main()
     if (!expect(Input::Cancel)) return 11;
     while (source.poll(event))
         if (event.kind != Input::Cursor) return 12;
+
+    using Contact = tab5::PointerInput::Contact;
+    Contact left{210, 500, true}, right{920, 410, true}, released{};
+    source.contacts(300, {left, right});
+    source.contacts(309, {right, left});
+    source.contacts(340, {right, released});
+    source.contacts(387, {left, right});
+    source.contacts(414, {left, released});
+    source.contacts(440, {released, released});
+    if (!expect(Input::Down, 210, 500) || event.contact != 0 || !expect(Input::Down, 920, 410) || event.contact != 1 ||
+        !expect(Input::Up, 210, 500) || event.contact != 0 || !expect(Input::Down, 210, 500) || event.contact != 0 ||
+        !expect(Input::Up, 920, 410) || event.contact != 1 || !expect(Input::Up, 210, 500) || event.contact != 0 ||
+        source.poll(event))
+        return 13;
 }

@@ -184,6 +184,7 @@ With both previews and the gallery served, run these from the project root.
 #### Tool Chains
 
 Use CMake 3.21 or later, a C++20 compiler, Python 3 and SDL2.
+Optional FFmpeg support converts the bundled music to a WAV next to the desktop executable at build time.
 
 ```bash
 sudo apt install build-essential cmake libsdl2-dev python3

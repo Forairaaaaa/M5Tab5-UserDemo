@@ -1,0 +1,67 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <span>
+#include <vector>
+
+namespace tab5::magic {
+
+constexpr int beat          = 600;  // Canon in D, 100 BPM
+constexpr int duration      = 24 * 4 * beat;
+constexpr int perfectWindow = 80;
+constexpr int goodWindow    = 150;
+constexpr int attackOffset  = 29;  // Measured attack after each subdivision in the gapless recording.
+
+enum Grade { Perfect, Good, Miss };
+
+struct Note {
+    int16_t x;
+    uint16_t start;
+    uint16_t end;
+    bool chord = false;
+};
+
+std::span<const Note> chart(int level);
+
+struct Flash {
+    int x       = 0;
+    int time    = -1000;
+    Grade grade = Perfect;
+};
+
+class Game {
+public:
+    struct LiveNote : Note {
+        explicit LiveNote(Note note) : Note(note)
+        {
+        }
+        enum State { Waiting, Held, Done } state = Waiting;
+        uint8_t finger                           = 0;
+        Grade head                               = Perfect;
+    };
+
+    explicit Game(int level);
+    void advance(int time);
+    void down(int time, int x, uint8_t finger);
+    void up(int time, uint8_t finger);
+    void cancel(int time);
+    std::span<const LiveNote> remaining() const
+    {
+        return std::span(_notes).subspan(_next);
+    }
+    int score() const;
+    int combo = 0;
+    int best  = 0;
+    std::array<int, 3> counts{};
+    std::array<Flash, 6> flashes{};
+
+private:
+    void flash(int x, int time, Grade grade);
+    void finish(LiveNote& note, int time, Grade grade);
+    std::vector<LiveNote> _notes;
+    unsigned _next  = 0;
+    unsigned _flash = 0;
+};
+
+}  // namespace tab5::magic

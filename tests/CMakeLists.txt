@@ -66,7 +66,7 @@ foreach(board IN ITEMS tab5 tab5x)
             panels/opening panels/interrupt panels/audio/mic panels/audio/music
             panels/media/preview panels/media/sd
             panels/ports/gpio panels/ports/i2c panels/ports/serial
-            panels/system/chip panels/system/imu panels/system/power panels/system/rtc)
+            panels/system/chip panels/system/magic panels/system/imu panels/system/power panels/system/rtc)
         get_filename_component(name "${replay}" NAME)
         set(target "${name}_${board}")
         add_executable(${target} "views/${replay}.cpp")

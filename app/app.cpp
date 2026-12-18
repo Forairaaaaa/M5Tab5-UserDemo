@@ -17,6 +17,7 @@ App::~App() = default;
 
 bool App::poll_input()
 {
+    _input.setMultiTouch(_home && _home->multiTouch());
     hal::Input event{};
     while (_input.poll(event)) {
         if (event.kind == hal::Input::Quit) {

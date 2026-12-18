@@ -5,7 +5,8 @@ foreach(board IN ITEMS tab5 tab5x)
     string(SUBSTRING "${hash}" 0 16 ${board}_version)
 endforeach()
 
-# Only the board modules are fetched separately. Keep all paths relative to the Pages root.
+# Both boards share a single lazy-loaded track.
+configure_file("${CMAKE_CURRENT_LIST_DIR}/../../tab5/audio/canon_in_d.mp3" "${site}/canon_in_d.mp3" COPYONLY)
 file(READ "${CMAKE_CURRENT_LIST_DIR}/gallery.css" style)
 file(READ "${CMAKE_CURRENT_LIST_DIR}/gallery.js" gallery)
 file(READ "${CMAKE_CURRENT_LIST_DIR}/../screen.js" screen)
