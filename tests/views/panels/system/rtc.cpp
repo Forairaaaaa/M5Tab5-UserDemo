@@ -23,7 +23,7 @@ int main(int, char** argv)
     if (r.pixels != idle) return 2;
     r.swipe(997, 447, 357);
     r.dismiss();
-    if (!board.writes.empty() || progressions != 2) return 3;
+    if (!board.writes.empty() || progressions != 1) return 3;
 
     r.wall = 1769875140;  // 2026-01-31 23:59:00
     r.open(1062, 132);

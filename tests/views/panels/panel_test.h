@@ -7,6 +7,7 @@
 #include <cstdlib>
 
 static int progressions;
+static int random_tones;
 static std::vector<int> tones;
 void audio::play_tone_from_midi(int note, double)
 {
@@ -14,6 +15,7 @@ void audio::play_tone_from_midi(int note, double)
 }
 void audio::play_random_tone(int, double)
 {
+    ++random_tones;
 }
 void audio::play_next_tone_progression(double)
 {

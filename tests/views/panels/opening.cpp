@@ -126,7 +126,15 @@ int main(int, char** argv)
             }
             return blocks && cards == (name == "gpio" ? 2u : 1u);
         };
-        replay.tap(entry.x, entry.y);
+        // Wi-Fi uses switch feedback. Every card should sound once at the start of each opening.
+        auto sounds  = [] { return progressions + random_tones; };
+        int expected = sounds();
+        auto open    = [&] {
+            replay.tap(entry.x, entry.y);
+            ++expected;
+            return sounds() == expected;
+        };
+        if (!open()) return 12;
         replay.advance(39);
         replay.save("early-" + name);
         if (!preview()) return 1;
@@ -141,20 +149,20 @@ int main(int, char** argv)
         replay.save("closing-" + name);
         if (!skeleton() || board.starts) return 4;
         replay.advance(600);
-        if (replay.pixels != home || board.starts) return 5;
+        if (replay.pixels != home || board.starts || sounds() != expected) return 5;
 
         if (name == "rtc" || name == "gpio") {
-            replay.tap(entry.x, entry.y);
+            if (!open()) return 13;
             replay.advance(22);
             replay.save("fade-" + name);
             if (!skeleton() || board.starts) return 10;
             replay.tap(entry.x, entry.y);
             replay.advance(800);
-            if (replay.pixels != home || board.starts) return 11;
+            if (replay.pixels != home || board.starts || sounds() != expected) return 11;
         }
 
         // The expanding body can cover its own launcher on the second press.
-        replay.tap(entry.x, entry.y);
+        if (!open()) return 14;
         replay.advance(39);
         const auto moving = replay.pixels;
         replay.event(hal::Input::Down, entry.x + 3, entry.y + 2);
@@ -168,15 +176,16 @@ int main(int, char** argv)
         replay.advance(40);
         if (!skeleton() || board.starts) return 7;
         replay.advance(800);
-        if (replay.pixels != home || board.starts) {
+        if (replay.pixels != home || board.starts || sounds() != expected) {
             std::fprintf(stderr, "Double tap did not retract %s\n", entry.name);
             return 8;
         }
 
-        replay.tap(entry.x, entry.y);
+        if (!open()) return 15;
         replay.advance(1400);
         replay.tap(10, 12);
         replay.advance(60);
+        if (sounds() != expected) return 16;
         replay.save("settled-closing-" + name);
         if (!skeleton()) {
             std::fprintf(stderr, "Missing skeleton after dismissing %s\n", entry.name);

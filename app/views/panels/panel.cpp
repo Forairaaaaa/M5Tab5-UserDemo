@@ -3,8 +3,8 @@
 
 namespace tab5 {
 
-Panel::Panel(hal::HalBase& devices, Notices& notices, PopupStyle style, uint32_t now, const char* title, bool closeTone)
-    : _devices(devices), _notices(notices), _title(title), _play_close_tone(closeTone)
+Panel::Panel(hal::HalBase& devices, Notices& notices, PopupStyle style, uint32_t now, const char* title)
+    : _devices(devices), _notices(notices), _title(title)
 {
     _popup.open(style, now);
     audio::play_next_tone_progression();
@@ -14,9 +14,6 @@ void Panel::dismiss(uint32_t now)
 {
     _is_pressed = false;
     onClose(now);
-    if (_play_close_tone) {
-        audio::play_next_tone_progression();
-    }
 }
 
 void Panel::close(uint32_t now)

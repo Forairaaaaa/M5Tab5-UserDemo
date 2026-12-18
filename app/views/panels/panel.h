@@ -17,8 +17,7 @@ inline bool inside(mcui::render::Rect box, const hal::Input& event)
 // A closing panel can still draw, but no longer owns the pointer.
 class Panel {
 public:
-    Panel(hal::HalBase& devices, Notices& notices, PopupStyle style, uint32_t now, const char* title,
-          bool closeTone = true);
+    Panel(hal::HalBase& devices, Notices& notices, PopupStyle style, uint32_t now, const char* title);
     virtual ~Panel() = default;
     void input(const hal::Input& event, bool repeat = false);
     virtual bool update(uint32_t now, std::time_t wallTime);
@@ -106,7 +105,6 @@ private:
     void dismiss(uint32_t now);
 
     const char* _title;
-    bool _play_close_tone;
     mcui::render::Point _press_offset{};
     std::time_t _wall_time = 0;
     bool _started          = false;

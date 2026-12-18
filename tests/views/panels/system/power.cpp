@@ -60,7 +60,7 @@ int main(int, char** argv)
         r.advance(50);
         if (r.pixels != idle || board.calls.size() != size_t(i + 1)) return 10;
         r.dismiss(608, button[i]);
-        if (board.calls.size() != size_t(i + 1) || progressions != sounds + (i == 3 ? 1 : 2)) return 5;
+        if (board.calls.size() != size_t(i + 1) || progressions != sounds + 1) return 5;
         r.open(1202, entry[i]);
         r.event(hal::Input::Down, 919, button[i]);
         r.advance(50);
@@ -68,6 +68,7 @@ int main(int, char** argv)
         r.event(hal::Input::Up, 919, button[i]);
         r.tap(970, button[i]);
         r.advance(20000);
+        if (progressions != sounds + 2) return 11;
     }
     if (board.calls != "OOTSR") return 7;
 }

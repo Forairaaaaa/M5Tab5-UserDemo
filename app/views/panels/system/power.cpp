@@ -22,10 +22,7 @@ constexpr Dialog _dialogs[] = {
 class PowerWindow final : public Panel {
 public:
     PowerWindow(hal::HalBase& devices, Notices& notices, uint32_t now, PowerAction action, const Dialog& dialog)
-        : Panel(devices, notices, dialog.style, now, nullptr, action != PowerAction::Alarm),
-          _action(action),
-          _dialog(dialog),
-          _start_time(now)
+        : Panel(devices, notices, dialog.style, now, nullptr), _action(action), _dialog(dialog), _start_time(now)
     {
     }
 

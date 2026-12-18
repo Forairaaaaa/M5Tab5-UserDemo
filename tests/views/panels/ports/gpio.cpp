@@ -105,7 +105,7 @@ int main(int, char** argv)
         r.dismiss(442, 326);
         auto twice = pins;
         twice.insert(twice.end(), pins.begin(), pins.end());
-        if (progressions != 2 || b.resets != twice || before != r.pixels) return 4;
+        if (progressions != 1 || b.resets != twice || before != r.pixels) return 4;
         r.open(1053, 245);
         if (r.pixels != idle) return 14;
         b.levels.clear();

@@ -14,8 +14,7 @@ constexpr uint32_t _pending_delay_ms = 250;
 
 class MusicTestWindow final : public Panel {
 public:
-    MusicTestWindow(Board& devices, Notices& notices, uint32_t now)
-        : Panel(devices, notices, musicStyle, now, nullptr, false)
+    MusicTestWindow(Board& devices, Notices& notices, uint32_t now) : Panel(devices, notices, musicStyle, now, nullptr)
     {
     }
 

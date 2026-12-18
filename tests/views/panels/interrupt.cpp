@@ -150,12 +150,13 @@ int main(int, char** argv)
     r.advance(900);
 
     // Reopen before the reversal finishes. Only the final opening can initialize GPIO.
+    const int before = progressions;
     r.tap(1053, 245);
     r.advance(149);
     r.tap(1053, 245);
     r.advance(40);
-    if (b.pins != 48 || b.toggles != 1) return 11;
+    if (b.pins != 48 || b.toggles != 1 || progressions != before + 1) return 11;
     r.tap(1053, 245);
     r.advance(1000);
-    if (b.pins != 72 || b.toggles != 1) return 12;
+    if (b.pins != 72 || b.toggles != 1 || progressions != before + 2) return 12;
 }
