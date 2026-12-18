@@ -55,6 +55,8 @@ set_source_files_properties(
     "${CMAKE_CURRENT_LIST_DIR}/../../../app/graphics/card_warp.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/../../../app/graphics/entrance.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/../../../app/views/magic/stage.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/../../../app/views/magic/view.cpp"
+    display/dsi_display.cpp
     display/backdrop.cpp display/card_warp.cpp display/gaussian.cpp display/shadow.cpp display/warp_rows.cpp
     PROPERTIES COMPILE_OPTIONS "-O3")
 

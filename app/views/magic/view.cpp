@@ -386,8 +386,12 @@ bool MagicView::drawPlay(Canvas& c) const
     }
     for (const auto& f : _game.flashes) drawStrike(_stage, f, _game.flashes, plane.y, _time, _reduced);
     if (!_stage.submit(c)) return false;
-    const int progress = std::max(1, screen.width * _time / duration);
-    bool ok            = c.FillRect(1200, {0, 0, int16_t(progress), 3}, Color::FromHex(white));
+    // The LCD flushes aligned strips. Keep the completed part of the bar
+    // stable so a one-pixel advance only invalidates the leading segment.
+    const int progress   = std::max(1, screen.width * _time / duration);
+    const int16_t prefix = (progress - 1) / 64 * 64;
+    bool ok              = !prefix || c.FillRect(1200, {0, 0, prefix, 3}, Color::FromHex(white));
+    ok &= c.FillRect(1204, {prefix, 0, int16_t(progress - prefix), 3}, Color::FromHex(white));
     ok &= label(c, 1201, 1236, 54, scoreText(_game.score()), Clock22, white, Align::Right);
     if (_game.combo >= 2) {
         ok &= label(c, 1202, 640, 60, std::to_string(_game.combo), Readout56, white);

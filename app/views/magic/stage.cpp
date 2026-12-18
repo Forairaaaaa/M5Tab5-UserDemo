@@ -102,14 +102,26 @@ void Stage::cover(int x0, int y0, int x1, int y1)
     const int last      = (x1 - 1) / tileWidth;
     const uint16_t bits = ((2u << last) - 1) ^ ((1u << first) - 1);
     for (int row = y0 / tileHeight; row * tileHeight < y1; ++row) {
-        int clear = bits & ~_tiles[row];
+        const int fresh = bits & ~_tiles[row];
         _tiles[row] |= bits;
         _lineOnly[row] &= ~bits;
-        while (clear) {
-            const int col = __builtin_ctz(clear);
-            auto p        = _pixels.data() + row * tileHeight * stride + col * tileWidth;
-            for (int i = 0; i < tileHeight; ++i) std::memset(p + i * stride, 0, tileWidth * 2);
-            clear &= clear - 1;
+        for (int col = first; col <= last; ++col) {
+            auto& used          = _used[row][col];
+            const uint8_t left  = std::max(x0, col * tileWidth) / alignment;
+            const uint8_t right = (std::min(x1, (col + 1) * tileWidth) + alignment - 1) / alignment;
+            if (fresh & (1 << col)) {
+                // The buffer starts black. On reuse only clear columns painted
+                // the last time this tile was visible, even after a gap.
+                if (used.right > used.left) {
+                    auto p          = _pixels.data() + row * tileHeight * stride + used.left * alignment;
+                    const int bytes = (used.right - used.left) * alignment * sizeof(*p);
+                    for (int i = 0; i < tileHeight; ++i) std::memset(p + i * stride, 0, bytes);
+                }
+                used = {left, right};
+            } else {
+                used.left  = std::min(used.left, left);
+                used.right = std::max(used.right, right);
+            }
         }
     }
 }
@@ -280,12 +292,15 @@ bool Stage::submit(Canvas& canvas) const
             while (end < columns && (group(row) & (1 << end))) ++end;
             const int bits = (1 << end) - (1 << first);
             int bottom     = row;
+            int left = stride / alignment, right = 0;
             do {
+                left  = std::min<int>(left, _used[bottom][first].left);
+                right = std::max<int>(right, _used[bottom][end - 1].right);
                 pending[bottom++] &= ~bits;
             } while (bottom < rows && (group(bottom) & bits) == bits);
-            const Point pos{int16_t(first * tileWidth), int16_t(row * tileHeight)};
-            const auto src = SurfaceView::FromRgb565(_pixels.data() + pos.y * stride + pos.x, (end - first) * tileWidth,
-                                                     (bottom - row) * tileHeight, stride);
+            const Point pos{int16_t(left * alignment), int16_t(row * tileHeight)};
+            const auto src = SurfaceView::FromRgb565(_pixels.data() + pos.y * stride + pos.x,
+                                                     (right - left) * alignment, (bottom - row) * tileHeight, stride);
             if (!canvas.BlitSurface(2000 + row * columns + first, src, pos, fixed ? _lineRevision : _revision))
                 return false;
         }

@@ -18,12 +18,19 @@ public:
     bool submit(render::Canvas& canvas) const;
 
 private:
-    static constexpr int tileWidth = 80, tileHeight = 16;
+    static constexpr int alignment = 16;
+    static constexpr int tileWidth = 5 * alignment, tileHeight = alignment;
     static constexpr int columns = screen.width / tileWidth;
     static constexpr int rows    = screen.height / tileHeight;
     static_assert(columns <= 16 && columns * tileWidth == screen.width && rows * tileHeight == screen.height);
     void cover(int x0, int y0, int x1, int y1);
     std::array<uint16_t, rows> _tiles{}, _lineOnly{};
+    // Horizontal span within a tile, in LCD-aligned blocks from the left
+    // edge of the screen. The end is exclusive.
+    struct Extent {
+        uint8_t left, right;
+    };
+    Extent _used[rows][columns]{};
     std::vector<uint16_t> _pixels;
     uint32_t _revision = 0, _lineRevision = 0;
     float _slope = 0, _lineY = -1;

@@ -1,5 +1,6 @@
 #include "panel_test.h"
 #include <views/magic/game.h>
+#include <views/magic/stage.h>
 
 using namespace tab5::magic;
 using hal::Input;
@@ -88,6 +89,38 @@ bool charts()
         if (test.counts[Perfect] != 1 + (early == 80)) return false;
     }
     return true;
+}
+
+bool stageDamage(Replay& r)
+{
+    Stage stage;
+    auto frame = [&] {
+        auto draw = [&](auto& c) {
+            return c.FillRect(1, tab5::screen, mcui::render::Color::FromHex(0)) && stage.submit(c);
+        };
+        r.renderer->invalidate();
+        return r.renderer->frame(draw) && r.strips->frame(draw) && r.partial == r.pixels;
+    };
+    auto pixel = [&](int x) { return r.pixels[88 * tab5::screen.width + x]; };
+
+    // Reuse the same tile after an empty frame. A span joining two marks
+    // at opposite edges must not bring the old centre pixel back.
+    stage.begin(0, 0, 0, 0);
+    stage.bar(360, 88, 8, 4, 0xffffff);
+    if (!frame() || !pixel(360)) return false;
+    stage.begin(0, 0, 0, 0);
+    if (!frame() || pixel(360)) return false;
+    stage.begin(0, 0, 0, 0);
+    for (int x : {328, 392}) stage.bar(x, 88, 8, 4, 0xffffff);
+    if (!frame() || !pixel(328) || pixel(360) || !pixel(392)) return false;
+
+    // Once the span shrinks, a colour change only touches one LCD block.
+    stage.begin(0, 0, 0, 0);
+    stage.bar(392, 88, 8, 4, 0xffffff);
+    if (!frame() || pixel(328) || !pixel(392)) return false;
+    stage.begin(0, 0, 0, 0);
+    stage.bar(392, 88, 8, 4, 0xff0000);
+    return frame() && pixel(392) == 0xf800 && r.strips->stats().dirty_pixels == 16 * 16;
 }
 
 int main(int, char** argv)
@@ -270,6 +303,14 @@ int main(int, char** argv)
                     r.save("play" + std::to_string(i + 1));
                 }
             }
+            // After the last strike fades, only the tip of the progress bar moves.
+            constexpr int step = duration / tab5::screen.width;
+            b.position         = duration - 3 * step;
+            r.advance(1);
+            if (r.pixels[tab5::screen.width - 3]) return 33;
+            b.position += step;
+            r.advance(step);
+            if (!r.pixels[tab5::screen.width - 3] || r.strips->stats().dirty_pixels > 64 * 3) return 34;
             b.position = duration;
             r.advance(1);
             r.save("mixed");
@@ -288,5 +329,6 @@ int main(int, char** argv)
     if (r.pixels != panel) return 13;
     taps(1);
     r.advance(450);
-    return r.pixels == panel ? 0 : 14;
+    if (r.pixels != panel) return 14;
+    return stageDamage(r) ? 0 : 32;
 }
