@@ -150,11 +150,27 @@ int main(int, char** argv)
             r.advance(50);
         }
         const auto first = chart(level).front();
-        b.position       = first.start;
+        // The first head has a bright centre all the way across. On
+        // contact its entire width must respond in the very first frame.
+        constexpr int line = 542;
+        auto pixel         = [&](int dx, int dy) { return r.pixels[(line + dy) * 1280 + first.x + dx]; };
+        b.position         = first.start - 16;
+        r.advance(17);
+        for (int dx : {-64, 0, 64})
+            if (pixel(dx, -2) != 0xffff) return 17;
+        b.position = first.start;
         r.tap(first.x, 560);
+        r.save("impact");
+        for (int dx : {-64, 0, 64})
+            if (!pixel(dx, -6) || pixel(dx, -6) != pixel(0, -6)) return 18;
         b.position += 90;
         r.advance(90);
         r.save("hit");
+        // A thin arc has travelled away from the line, leaving its interior clear.
+        if (!pixel(0, -42) || pixel(0, -24)) return 19;
+        b.position += 140;
+        r.advance(140);
+        if (pixel(0, -42)) return 20;
         b.position = 10040;
         r.advance(17);
         r.save("notes" + std::to_string(level));

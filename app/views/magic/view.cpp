@@ -14,17 +14,16 @@ namespace {
 using namespace mcui::render;
 using namespace magic;
 
-constexpr uint32_t ink   = 0x000000;
-constexpr uint32_t white = 0xf9f5eb;
-constexpr uint32_t muted = 0xb1b2b8;
-constexpr Paper blue{0xb2e4f1, 0x6297b9};
-constexpr Paper amber{0xffd89c, 0xe6936c};
-constexpr Paper ivory{white, 0xcbbfb1};
-constexpr Paper neutral{0xb2b5c0, 0x646679};
-constexpr Paper grades[]      = {amber, blue, {0xf0868a, 0x9d485d}};
-constexpr Paper tint[]        = {{0xbde1d3, 0x83b8ab}, blue, {0xf2ab9f, 0xce7978}};
+constexpr uint32_t ink        = 0x000000;
+constexpr uint32_t white      = 0xffffff;
+constexpr uint32_t muted      = 0xa4a9b2;
+constexpr uint32_t ice        = 0x63d7ff;
+constexpr uint32_t gold       = 0xffdb88;
+constexpr uint32_t coral      = 0xff6878;
+constexpr uint32_t tint[]     = {0x69e1b1, ice, coral};
 constexpr const char* names[] = {"Easy", "Normal", "Hard"};
 constexpr Rect corner{0, 0, 108, 108};
+constexpr uint32_t grades[] = {gold, ice, coral};
 constexpr Rect action{880, 499, 292, 94};
 
 constexpr Rect box(int x, int y, int w, int h)
@@ -44,36 +43,35 @@ bool topButton(Canvas& c, bool pause, bool pressed)
     return c.Line(1002, {42, 54}, {59, 37}, 5, color) && c.Line(1003, {42, 54}, {59, 71}, 5, color);
 }
 
-// Bake the two button cuts and the crease once for all menus.
-template <int Width>
-consteval auto cutMask(bool reverse = false)
+// A parallel cut on both sides, with one pixel of coverage at each edge.
+// Reuse the same mask at either end of the full-width face.
+bool key(Canvas& c, uint32_t id, Rect rect, uint32_t accent, const char* name, bool pressed)
 {
-    constexpr int h = action.height;
-    std::array<uint8_t, Width * h> mask{};
-    for (int y = 0; y < h; ++y) {
-        const int edge = (2 * h - 1 - 2 * y) * Width * 255 / (2 * h);
-        for (int x = 0; x < Width; ++x) {
-            const int coverage  = std::clamp((x + 1) * 255 - edge, 0, 255);
-            mask[y * Width + x] = reverse ? 255 - coverage : coverage;
-        }
-    }
-    return mask;
-}
-
-bool key(Canvas& c, uint32_t id, Rect rect, Paper paper, const char* name, bool pressed)
-{
-    constexpr int cut = 32, crease = 82, h = action.height;
-    static constexpr auto left = cutMask<cut>(), right = cutMask<cut>(true);
-    static constexpr auto cornerMask = cutMask<crease>();
-    const int16_t x = rect.x, y = rect.y + (pressed ? 5 : 0);
+    constexpr int cut          = 32;
+    static constexpr auto edge = [] {
+        std::array<uint8_t, cut * 94> mask{};
+        for (int y = 0; y < 94; ++y)
+            for (int x = 0; x < cut; ++x)
+                mask[y * cut + x] = std::clamp((x + 1) * 255 - (187 - 2 * y) * cut * 255 / 188, 0, 255);
+        return mask;
+    }();
+    const int16_t x = rect.x;
+    const int16_t y = rect.y + (pressed ? 6 : 0);
     const int16_t w = rect.width - cut;
-    const auto face = Color::FromHex(pressed ? paper.fold : paper.face);
-    const auto fold = Color::FromHex(paper.fold);
-    return c.AlphaMask(id, {x, y}, left.data(), cut, h, cut, 8, face) &&
-           c.FillRect(id + 1, {int16_t(x + cut), y, int16_t(w - cut), h}, face) &&
-           c.AlphaMask(id + 2, {int16_t(x + w), y}, right.data(), cut, h, cut, 8, fold) &&
-           c.AlphaMask(id + 4, {int16_t(x + w - crease), y}, cornerMask.data(), crease, h, crease, 8, fold) &&
-           label(c, id + 3, x + rect.width / 2 - 22, y + h / 2, name, Montserrat28, ink);
+    const int16_t h = rect.height;
+    const auto face = Color::FromHex(pressed ? accent : 0x1b1e23);
+    const auto src  = SurfaceView::FromAlpha8(edge.data(), cut, 94, cut);
+    auto left       = Matrix2D::Translate(x, y);
+    auto right      = Matrix2D::Translate(x + rect.width, y + h);
+    right.a = right.d = -1;
+    bool ok           = c.AlphaMaskTransform(id, src, left, Color::FromHex(accent));
+    ok &= c.FillRect(id + 5, {int16_t(x + cut), y, 10, h}, Color::FromHex(accent));
+    ok &= c.FillRect(id + 1, {int16_t(x + cut + 10), y, int16_t(w - cut - 10), h}, face);
+    ok &= c.AlphaMaskTransform(id + 2, src, right, face);
+    left.tx += 10;
+    ok &= c.AlphaMaskTransform(id + 3, src, left, face);
+    ok &= label(c, id + 4, x + 70, y + h / 2, name, Montserrat36, pressed ? ink : white, Align::Left);
+    return ok;
 }
 
 // Screen-space coordinates of the judgement plane. Height and roll follow
@@ -255,8 +253,8 @@ void MagicView::summarize(State state)
         const float x     = 110 + (note.start - notes.front().start) * scale;
         const float y     = 418 - lane * 22 - (lane >= 3 ? 14 : 0);
         const float width = std::max(4.f, (note.end - note.start) * scale);
-        const auto paper  = note.state == Game::LiveNote::Done ? grades[note.grade] : Paper{0x494951, 0x33333a};
-        _stage.stamp(Stage::Key, x + width / 2, y, width, 16, paper);
+        const auto color  = note.state == Game::LiveNote::Done ? grades[note.grade] : 0x494951;
+        _stage.bar(x + width / 2, y, width, 16, color);
     }
 }
 
@@ -265,16 +263,16 @@ bool MagicView::drawSummary(Canvas& c) const
     const bool pause = _state == Paused;
     bool ok          = _stage.submit(c);
     ok &= label(c, 1200, 106, 159, "Canon in D", Readout56, white, Align::Left);
-    ok &= label(c, 1201, 110, 215, names[_level], Montserrat24, tint[_level].face, Align::Left);
+    ok &= label(c, 1201, 110, 215, names[_level], Montserrat24, tint[_level], Align::Left);
     ok &= label(c, 1202, 1176, 183, scoreText(_game.score()), Readout88, white, Align::Right);
     constexpr const char* stats[] = {"Perfect", "Good", "Miss", "Max combo"};
     for (int i = 0; i < 4; ++i) {
         const int x     = 110 + 180 * i;
         const int count = i == 3 ? _game.best : _game.counts[i];
-        ok &= label(c, 1210 + i * 2, x, 578, stats[i], Montserrat22, i == 3 ? muted : grades[i].face, Align::Left);
+        ok &= label(c, 1210 + i * 2, x, 578, stats[i], Montserrat22, i == 3 ? muted : grades[i], Align::Left);
         ok &= label(c, 1211 + i * 2, x - 2, 529, std::to_string(count), Readout56, white, Align::Left);
     }
-    return ok && key(c, 1230, action, ivory, pause ? "Resume" : "Replay", _pressed == Resume || _pressed == Replay);
+    return ok && key(c, 1230, action, white, pause ? "Resume" : "Replay", _pressed == Resume || _pressed == Replay);
 }
 
 bool MagicView::drawPlay(Canvas& c) const
@@ -295,27 +293,29 @@ bool MagicView::drawPlay(Canvas& c) const
         const auto head = plane.project(note.x, lead);
         const int fade  = std::clamp(std::min((1330 - lead) * 2, int(head.y - 95) * 5), 0, 255);
         if (!fade) continue;
-        const Paper paper = held ? grades[note.grade] : note.chord ? amber : blue;
-        if (note.start != note.end) {
-            const auto tail   = plane.project(note.x, std::min(1330, note.end - visible));
-            const auto ribbon = held ? Paper{0xc48162, 0x844954} : Paper{0x456d88, 0x243953};
-            _stage.hold(tail.x, tail.y, 134 * tail.scale, head.x, head.y, 134 * head.scale, ribbon, fade);
+        const bool hold       = note.start != note.end;
+        const uint32_t accent = note.chord ? gold : 0x46cafa;
+        if (hold) {
+            const auto tail = plane.project(note.x, std::min(1330, note.end - visible));
+            _stage.hold(tail.x, tail.y, 130 * tail.scale, head.x, head.y, 130 * head.scale, held, fade);
+            _stage.bar(tail.x, tail.y, 130 * tail.scale, 4 * tail.scale, white, fade);
         }
-        _stage.stamp(held ? Stage::Strike : Stage::Key, head.x, head.y, 158 * head.scale, (held ? 32 : 24) * head.scale,
-                     paper, fade);
+        const float w = 154 * head.scale, h = 20 * head.scale;
+        _stage.bar(head.x, head.y, w, h, held ? gold : accent, fade);
+        _stage.bar(head.x, head.y - h * .1f, w - 8 * head.scale, h * .51f, white, fade);
     }
     for (const auto& f : _game.flashes) {
         const int age  = _time - f.time;
-        const int life = f.grade ? 205 : 145;
+        const int life = f.grade ? 225 : 145;
         if (age < 0 || age >= life) continue;
-        const Paper paper   = f.grade ? grades[*f.grade] : neutral;
-        const float p       = float(age) / life;
-        const float closing = float(life - age) / (life - 33);
-        const float open    = _reduced ? .45f : age < 33 ? .55f + age * .45f / 33 : closing * closing;
-        const float width   = f.grade ? 158.f : 92.f;
-        const float height  = !f.grade ? 34.f : *f.grade == Miss ? 38.f : 72.f;
-        _stage.stamp(Stage::Strike, f.x, plane.y, width * (_reduced ? 1 : 1 + .4f * p), height * open, paper,
-                     std::min(255, (life - age) * 4));
+        const uint32_t color = f.grade ? grades[*f.grade] : muted;
+        const float p        = float(age) / life;
+        const float r        = _reduced ? 0.f : 1 - (1 - p) * (1 - p);
+        // Give the full-width impact on the first frame, then let the
+        // line thin out. Empty taps stay local to the finger.
+        const float size = f.grade ? 1.f : .6f;
+        _stage.bar(f.x, plane.y, size * (154 + 86 * r), size * (3 + 18 * (1 - r)), color, int(255 * (1 - p)));
+        if (!_reduced && f.grade != Miss) _stage.ripple(f.x, plane.y, size * (12 + 46 * r), p, color);
     }
     if (!_stage.submit(c)) return false;
     const int progress = std::max(1, screen.width * _time / duration);

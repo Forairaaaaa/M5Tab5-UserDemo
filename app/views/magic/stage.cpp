@@ -25,42 +25,34 @@ void edge(uint16_t& pixel, uint16_t fill, int coverage)
     pixel                   = mixed | (mixed >> 16);
 }
 
-// Bake the two faces as column spans. Heights are in 1/1024 of the
-// original shape, so scaling and rolling a note need no polygon clipping.
-struct Column {
-    int16_t top, fold, bottom;
-};
-constexpr auto profiles = [] {
-    std::array<std::array<Column, 512>, 2> shapes{};
-    for (int i = 0; i < 512; ++i) {
-        float u               = (i + .5f) / 512;
-        auto height           = [](float t) { return int16_t(1024 * (std::clamp(t, 0.f, 1.f) - .5f)); };
-        const auto top        = height(1 - 10 * u);
-        const auto bottom     = height(10 * (1 - u));
-        shapes[Stage::Key][i] = {top, std::clamp(height((.9f - u) * 2.5f), top, bottom), bottom};
-        // The same crease opens out into a diamond at the judgement line.
-        const float a            = std::min(u / .58f, (1 - u) / .42f);
-        const float b            = std::min(u / .42f, (1 - u) / .58f);
-        shapes[Stage::Strike][i] = {int16_t(-512 * a), 0, int16_t(512 * b)};
+// Radius in 1/32-pixel units. Both arc bounds and coverage use this
+// table, so a strike only visits the thin stroke, without per-pixel sqrt.
+constexpr int limit     = 64;
+constexpr auto distance = [] {
+    std::array<uint16_t, limit * limit + 1> table{};
+    int r = 0;
+    for (int i = 0; i <= limit * limit; ++i) {
+        while ((r + 1) * (r + 1) <= i * 1024) ++r;
+        table[i] = r;
     }
-    return shapes;
+    return table;
 }();
 
-// Vertical span in 1/32 px units, including partial coverage at both ends.
-void column(uint16_t* dst, int a, int b, uint16_t fill)
+// Projected bars and the judgement line share the same subpixel edges.
+void column(uint16_t* p, float top, int height, uint16_t fill, int opacity)
 {
-    if (b <= a) return;
-    dst += (a >> 5) * stride;
-    if ((a >> 5) == (b >> 5)) {
-        edge(*dst, fill, b - a);
-        return;
+    const int row = int(top);
+    if (top < 0 || row + height >= screen.height) return;
+    const int sub = int((top - row) * 32);
+    p += row * stride;
+    edge(*p, fill, ((32 - sub) * opacity) >> 5);
+    for (int j = 1; j < height; ++j) {
+        if (opacity == 32)
+            p[j * stride] = fill;
+        else
+            edge(p[j * stride], fill, opacity);
     }
-    edge(*dst, fill, 32 - (a & 31));
-    for (int n = (b >> 5) - (a >> 5) - 1; n > 0; --n) {
-        dst += stride;
-        *dst = fill;
-    }
-    if (b & 31) edge(dst[stride], fill, b & 31);
+    edge(p[height * stride], fill, (sub * opacity) >> 5);
 }
 }  // namespace
 
@@ -75,12 +67,13 @@ void Stage::begin(float slope, float y, int span, int pulse)
         _lineOnly.fill(0);
         _lineRevision = _revision;
     }
-    _slope          = slope;
-    _lineY          = steady ? y : -1;
-    _tiles          = _lineOnly;
-    const auto fill = color(0xf4f0e8, 255 - pulse / 2);
-    const int h     = 3 + pulse / 48;
-    const int end   = (stride + span) / 2;
+    _slope            = slope;
+    _lineY            = steady ? y : -1;
+    _tiles            = _lineOnly;
+    const auto fill   = color(0xffffff, 255);
+    const int opacity = (255 - pulse / 2 + 4) / 8;
+    const int h       = 3 + pulse / 48;
+    const int end     = (stride + span) / 2;
     for (int x = (stride - span) / 2; x < end;) {
         const int right = std::min(end, (x / tileWidth + 1) * tileWidth);
         float top       = y - h * .5f + (x + .5f - 640) * slope;
@@ -97,8 +90,7 @@ void Stage::begin(float slope, float y, int span, int pulse)
         for (int row = y0 / tileHeight; row * tileHeight < y1; ++row) _tiles[row] &= ~bit;
         cover(x, y0, right, y1);
         for (; x < right; ++x, top += slope) {
-            const int a = int(top * 32);
-            column(_pixels.data() + x, a, a + h * 32, fill);
+            column(_pixels.data() + x, top, h, fill, opacity);
         }
     }
     _lineOnly = _tiles;
@@ -122,36 +114,63 @@ void Stage::cover(int x0, int y0, int x1, int y1)
     }
 }
 
-void Stage::stamp(Shape shape, float x, float y, float w, float h, Paper paper, int fade)
+void Stage::bar(float x, float y, float w, float h, uint32_t rgb, int alpha)
 {
-    const int width = std::max(1, int(w + .5f));
-    const int left  = int(std::floor(x - width * .5f + .5f));
-    const int first = std::max(0, left), last = std::min(stride, left + width);
-    if (first >= last) return;
-    const float base = y + (first + .5f - 640) * _slope;
-    const float far  = base + (last - first) * _slope;
-    const int top    = std::max(0, int(std::min(base, far) - h / 2) - 1);
-    const int bottom = std::min<int>(screen.height, int(std::max(base, far) + h / 2) + 2);
-    if (top >= bottom) return;
-    cover(first, top, last, bottom);
-    const auto face = color(paper.face, fade), fold = color(paper.fold, fade);
-    const int step   = (512 << 12) / width;
-    int u            = (first - left) * step + step / 2;
-    const int height = int(h * 32);
-    int center = int(base * 65536), roll = int(_slope * 65536);
-    for (int i = first; i < last; ++i, u += step, center += roll) {
-        const auto& slice = profiles[shape][u >> 12];
-        auto at     = [&](int t) { return std::clamp((center >> 11) + ((height * t) >> 10), 0, screen.height * 32); };
-        const int a = at(slice.top), b = at(slice.fold), c = at(slice.bottom);
-        auto dst = _pixels.data() + i;
-        // Underpaint the shared edge once, so the background cannot
-        // leak through the two fractional spans at the crease.
-        column(dst, a, a < b ? std::min(c, (b + 31) & ~31) : b, face);
-        column(dst, b, c, fold);
+    const int start   = std::max(0, int(x - w * .5f + .5f));
+    const int end     = std::min(stride, int(x + w * .5f + .5f));
+    const auto fill   = color(rgb, 255);
+    const int opacity = (alpha + 4) / 8;
+    const int height  = std::max(1, int(h + .5f));
+    // Split a tilted line at tile boundaries to keep its damage local.
+    for (int left = start; left < end;) {
+        const int right = std::min(end, (left / tileWidth + 1) * tileWidth);
+        float top       = y - height * .5f + (left + .5f - 640) * _slope;
+        const float far = top + (right - left) * _slope;
+        const int y0    = std::max(0, int(std::min(top, far)) - 1);
+        const int y1    = std::min<int>(screen.height, int(std::max(top, far)) + height + 2);
+        if (y1 > y0) cover(left, y0, right, y1);
+        for (; left < right; ++left, top += _slope) {
+            column(_pixels.data() + left, top, height, fill, opacity);
+        }
     }
 }
 
-void Stage::hold(float x0, float y0, float w0, float x1, float y1, float w1, Paper paper, int fade)
+void Stage::ripple(int x, float y, float radius, float progress, uint32_t rgb)
+{
+    if (x < 0 || x >= stride) return;
+    const int center  = int(y + (x - 640) * _slope + .5f);
+    const int r       = std::clamp(int(radius * 32), 0, limit * 32);
+    const int half    = int(48 - 30 * progress);
+    const int outer   = std::min(limit, (r + half + 47) / 32);
+    const int inner   = std::max(0, (r - half - 16) / 32);
+    const int opacity = int(32 * (1 - progress * progress));
+    const auto fill   = color(rgb, 255);
+    const int first = std::max(0, x - outer), last = std::min(stride, x + outer);
+    // Open the ring along the rolling judgement line as it fades.
+    const int gap   = int(outer * progress * progress * 32);
+    const int slope = int(_slope * 1024);
+    for (int dy = 0; dy < outer; ++dy) {
+        const int yy    = dy * (dy + 1);
+        const int start = distance[std::max(0, inner * inner - yy)] / 32;
+        const int end   = (distance[outer * outer - yy] + 31) / 32;
+        for (int row : {center - dy - 1, center + dy}) {
+            if (row < 0 || row >= screen.height) continue;
+            const int offset = (row - center) * 32 + 16;
+            if (std::abs(offset) + (std::abs(slope) * end >> 5) < gap) continue;
+            cover(first, row, last, row + 1);
+            auto p = _pixels.data() + row * stride;
+            for (int dx = start; dx < end; ++dx) {
+                const int d     = distance[std::min(limit * limit, yy + dx * (dx + 1) + 1)];
+                const int alpha = std::clamp(half + 16 - std::abs(d - r), 0, 32) * opacity >> 5;
+                const int roll  = (slope * (2 * dx + 1)) >> 6;
+                if (x - dx > 0 && std::abs(offset + roll) >= gap) edge(p[x - dx - 1], fill, alpha);
+                if (x + dx < stride && std::abs(offset - roll) >= gap) edge(p[x + dx], fill, alpha);
+            }
+        }
+    }
+}
+
+void Stage::hold(float x0, float y0, float w0, float x1, float y1, float w1, bool held, int fade)
 {
     if (y1 - y0 < 1) return;
     // Upper and lower cross sections lie in the same tilted plane.
@@ -167,10 +186,8 @@ void Stage::hold(float x0, float y0, float w0, float x1, float y1, float w1, Pap
     for (int i = 0, j = 3; i < 4; j = i++) {
         if (y[j] != y[i]) step[i] = (x[j] - x[i]) / (y[j] - y[i]);
     }
-    const auto face = color(paper.face, fade), fold = color(paper.fold, fade);
-    // Across the long diagonal of the ribbon, the two panels meet at
-    // exactly the same subpixel position on every scanline.
-    const float dx = (x[2] - x[0]) / std::max(1.f, y[2] - y[0]);
+    constexpr uint32_t blue = 0x63d7ff;
+    const auto border       = color(blue, fade);
     for (int row = top; row < bottom; ++row) {
         float a = last, b = first;
         for (int i = 0, j = 3; i < 4; j = i++) {
@@ -184,14 +201,12 @@ void Stage::hold(float x0, float y0, float w0, float x1, float y1, float w1, Pap
         if (b - a < 2) continue;
         const int left = int(a), right = int(b);
         cover(left, row, right + 1, row + 1);
-        auto p             = _pixels.data() + stride * row;
-        const float crease = std::clamp(x[0] + (row + .5f - y[0]) * dx, float(left + 1), float(right));
-        const int mid      = int(crease);
-        std::fill(p + left + 1, p + mid, face);
-        std::fill(p + mid, p + right, fold);
-        if (mid < right) edge(p[mid], face, int((crease - mid) * 32));
-        edge(p[left], face, int((left + 1 - a) * 32));
-        edge(p[right], fold, int((b - right) * 32));
+        auto p          = _pixels.data() + stride * row;
+        const int level = (held ? 90 : 44) + (held ? 106 : 62) * (row - top) / (bottom - top);
+        std::fill(p + left + 1, p + right, color(blue, level * fade / 255));
+        edge(p[left], border, int((left + 1 - a) * 32));
+        edge(p[right], border, int((b - right) * 32));
+        p[left + 1] = p[right - 1] = border;
     }
 }
 

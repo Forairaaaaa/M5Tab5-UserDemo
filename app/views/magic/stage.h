@@ -6,18 +6,13 @@
 
 namespace tab5::magic {
 
-struct Paper {
-    uint32_t face, fold;
-};
-
-// Projected notes use only straight edges. Resolve their coverage once
-// in RGB565 instead of sampling transformed textures on every LCD strip.
+// Resolve coverage once in RGB565, before the display is split into LCD strips.
 class Stage {
 public:
-    enum Shape { Key, Strike };
     void begin(float slope, float y, int span, int pulse);
-    void stamp(Shape shape, float x, float y, float w, float h, Paper paper, int fade = 255);
-    void hold(float x0, float y0, float w0, float x1, float y1, float w1, Paper paper, int fade);
+    void bar(float x, float y, float w, float h, uint32_t rgb, int alpha = 255);
+    void ripple(int x, float y, float radius, float progress, uint32_t rgb);
+    void hold(float x0, float y0, float w0, float x1, float y1, float w1, bool held, int fade);
     bool submit(render::Canvas& canvas) const;
 
 private:
