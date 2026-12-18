@@ -1,4 +1,6 @@
 #include "view.h"
+#include <assets/fonts/readout_16.h>
+#include <assets/fonts/readout_20.h>
 #include <assets/images.h>
 #include <graphics/text.h>
 #include <graphics/theme.h>
@@ -80,14 +82,14 @@ bool HomeView::draw(Canvas& canvas, const HomeState& state) const
     ok &= label(canvas, 6, 1246, 607 + state.volume.offset, state.volume.text, Montserrat24, 0xfefefe);
 
     // Power monitor and temperature
-    ok &= label(canvas, 7, 838, 25, state.voltage, theme::body, 0x333333, Align::Right);
-    ok &= label(canvas, 8, 838, 57, state.current, theme::body, 0x333333, Align::Right);
+    ok &= label(canvas, 7, 840, 25, state.voltage, Readout20, 0x333333, Align::Right);
+    ok &= label(canvas, 8, 840, 57, state.current, Readout20, 0x333333, Align::Right);
     ok &= label(canvas, 9, 615, 442, state.temperature, Montserrat18, 0x535353);
 
     // IMU
-    ok &= label(canvas, 10, 1019, 513 + newer, state.axes[0], Montserrat16, 0x606060, Align::Left);
-    ok &= label(canvas, 11, 951, 578 + newer, state.axes[1], Montserrat16, 0x606060, Align::Left);
-    ok &= label(canvas, 12, 1019, 605 + newer, state.axes[2], Montserrat16, 0x606060, Align::Left);
+    ok &= label(canvas, 10, 1019, 513 + newer, state.axes[0], Readout16, 0x606060, Align::Left);
+    ok &= label(canvas, 11, 951, 578 + newer, state.axes[1], Readout16, 0x606060, Align::Left);
+    ok &= label(canvas, 12, 1019, 605 + newer, state.axes[2], Readout16, 0x606060, Align::Left);
     ok &= canvas.RoundRect(13, dot, diameter / 2, Color::FromHex(0xff589d));
 
     // Power and antenna switches

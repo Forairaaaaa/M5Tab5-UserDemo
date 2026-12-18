@@ -1,4 +1,5 @@
 #include <views/home/view.h>
+#include <views/format.h>
 #include "screen.h"
 #include <cstdio>
 
@@ -47,6 +48,31 @@ static bool checkControls(const HomeView& view)
         }
     }
     return true;
+}
+
+static bool checkReadouts(const HomeView& view)
+{
+    using tab5::format_axis;
+    if (format_axis('X', -0.04f) != "X: 0.0" || format_axis('X', -0.05f) != "X:-0.1") return false;
+    TestScreen screen;
+    tab5::HomeState state;
+    auto draw = [&](float value) {
+        state.voltage = tab5::format_power(std::abs(value), 'V');
+        state.current = tab5::format_power(value, 'A');
+        state.axes    = {format_axis('X', value), format_axis('Y', value), format_axis('Z', value)};
+        return screen.renderer->frame([&](auto& canvas) { return view.draw(canvas, state); });
+    };
+    // Compare the decimal points and units across both a sign change and narrow/wide digits.
+    auto fixed = [&] {
+        return std::array{screen.region({792, 14, 5, 54}), screen.region({825, 14, 15, 54}),
+                          screen.region({1051, 504, 4, 19}), screen.region({982, 569, 4, 19}),
+                          screen.region({1051, 596, 4, 19})};
+    };
+    if (!draw(-1.11f)) return false;
+    const auto markers = fixed();
+    const auto amps = screen.region({768, 46, 57, 22}), x = screen.region({1019, 504, 47, 19});
+    return draw(8.88f) && fixed() == markers && screen.region({768, 46, 57, 22}) != amps &&
+           screen.region({1019, 504, 47, 19}) != x;
 }
 
 static bool checkClock()
@@ -99,6 +125,7 @@ int main()
     const HomeView view;
     if (!checkControls(view)) return 1;
     if (!checkClock()) return 7;
+    if (!checkReadouts(view)) return 8;
     TestScreen screen;
     tab5::HomeState state;
     auto draw = [&] { return screen.renderer->frame([&](auto& c) { return view.draw(c, state); }); };

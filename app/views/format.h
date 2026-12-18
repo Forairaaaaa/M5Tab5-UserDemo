@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <ctime>
@@ -31,7 +32,10 @@ inline std::string format_power(float value, char unit)
 inline std::string format_axis(char axis, float value)
 {
     char text[48];
-    std::snprintf(text, sizeof(text), "%c:%.1f", axis, static_cast<double>(value));
+    // Suppress the flickering sign of readings that round to zero.
+    if (std::abs(value) < 0.05f) value = 0.f;
+    // The IMU font gives a leading space the same advance as a minus sign.
+    std::snprintf(text, sizeof(text), "%c:% .1f", axis, static_cast<double>(value));
     return text;
 }
 

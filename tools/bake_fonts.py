@@ -22,8 +22,8 @@ for size, (height, baseline) in metrics.items():
     text = bake_font.generate(f"Montserrat{size}", 4, height, baseline, glyphs)
     (fonts / f"montserrat_{size}.h").write_text(notice + text, encoding="utf-8")
 
-# Use Montserrat's tabular figures only on the clock. Keep proportional labels elsewhere.
-class ClockFont(ImageFont.FreeTypeFont):
+# Keep proportional labels elsewhere and bake just the glyphs used by each readout.
+class TabularFont(ImageFont.FreeTypeFont):
     def getmask2(self, *args, **kwargs):
         return super().getmask2(*args, features=["tnum"], **kwargs)
 
@@ -31,9 +31,20 @@ class ClockFont(ImageFont.FreeTypeFont):
         return super().getlength(*args, features=["tnum"], **kwargs)
 
 
-clock = ClockFont(str(source), 22, layout_engine=ImageFont.Layout.RAQM)
-_, _, digits = bake_font.rasterize_font(clock, range(ord("0"), ord(":") + 1))
-if len({digit.advance for digit in digits[:10]}) != 1:
-    sys.exit("Clock digits need Pillow with RAQM support")
-text = bake_font.generate("Clock22", 4, 22, 19, digits)
-(fonts / "clock_22.h").write_text(notice + text, encoding="utf-8")
+def bake_readout(name, size, height, baseline, extra, match_width=""):
+    font = TabularFont(str(source), size, layout_engine=ImageFont.Layout.RAQM)
+    _, _, glyphs = bake_font.rasterize_font(font, map(ord, "0123456789" + extra))
+    chars = {chr(g.codepoint): g for g in glyphs}
+    if len({g.advance for ch, g in chars.items() if ch.isdigit()}) != 1:
+        sys.exit("Tabular figures need Pillow with RAQM support")
+    if match_width:
+        width = max(chars[ch].advance for ch in match_width)
+        for ch in match_width:
+            chars[ch].advance = width
+    text = bake_font.generate(f"{name}{size}", 4, height, baseline, glyphs)
+    (fonts / f"{name.lower()}_{size}.h").write_text(notice + text, encoding="utf-8")
+
+
+bake_readout("Clock", 22, 22, 19, ":")
+bake_readout("Readout", 20, 22, 18, "-.AV", "AV")
+bake_readout("Readout", 16, 18, 15, " -.:XYZ", " -")

@@ -48,6 +48,9 @@ Each size contains printable ASCII plus ° ± µ × Ω … at 4 bits per pixel.
 The home clock uses a separate [22 px subset](fonts/clock_22.h) of the same
 font with tabular figures (`tnum`) and a colon. Each digit advances 15 pixels
 so the separators stay fixed while the time changes.
+The [20 px power monitor](fonts/readout_20.h) and [16 px IMU](fonts/readout_16.h)
+use the same tabular figures. The V and A suffixes share an advance, as do
+the IMU's minus sign and leading space, keeping the decimal points stationary.
 Characters outside this set fall back to a question mark. The default text
 style is Montserrat 22 on a dark panel. The file and folder icons are original
 monochrome masks in `file_icons.h`, drawn in the list's blue and yellow.
