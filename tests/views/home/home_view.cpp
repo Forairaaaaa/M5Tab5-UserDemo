@@ -69,6 +69,22 @@ static bool checkReadouts(const HomeView& view)
                           screen.region({1051, 596, 4, 19})};
     };
     if (!draw(-1.11f)) return false;
+    // The printed V: and A: sit at different heights on the two launcher backgrounds.
+    for (int top : {14, 45}) {
+        auto inkBottom = [&](int left, int right) {
+            for (int y = top + 21; y >= top; --y) {
+                for (int x = left; x < right; ++x) {
+                    if (screen.pixels[y * tab5::screen.width + x] != 0xffff) return y;
+                }
+            }
+            return -1;
+        };
+        const int prefix = inkBottom(744, 762), digits = inkBottom(770, 825), unit = inkBottom(825, 840);
+        if (prefix < 0 || digits != prefix || unit != prefix) {
+            std::fprintf(stderr, "Power monitor ink bottoms: label %d, value %d, unit %d\n", prefix, digits, unit);
+            return false;
+        }
+    }
     const auto markers = fixed();
     const auto amps = screen.region({768, 46, 57, 22}), x = screen.region({1019, 504, 47, 19});
     return draw(8.88f) && fixed() == markers && screen.region({768, 46, 57, 22}) != amps &&

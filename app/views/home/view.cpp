@@ -81,9 +81,11 @@ bool HomeView::draw(Canvas& canvas, const HomeState& state) const
     ok &= label(canvas, 5, 1273, 434, state.panelIc, Montserrat16, 0x55866d, Align::Right);
     ok &= label(canvas, 6, 1246, 607 + state.volume.offset, state.volume.text, Montserrat24, 0xfefefe);
 
-    // Power monitor and temperature
-    ok &= label(canvas, 7, 840, 25, state.voltage, Readout20, 0x333333, Align::Right);
-    ok &= label(canvas, 8, 840, 57, state.current, Readout20, 0x333333, Align::Right);
+    // The printed V: and A: baselines are 31 px apart and 1 px lower on Tab5X.
+    constexpr int voltageBaseline = 33 + newer;
+    constexpr int voltageY        = voltageBaseline - Readout20.baseline + Readout20.line_height / 2;
+    ok &= label(canvas, 7, 840, voltageY, state.voltage, Readout20, 0x333333, Align::Right);
+    ok &= label(canvas, 8, 840, voltageY + 31, state.current, Readout20, 0x333333, Align::Right);
     ok &= label(canvas, 9, 615, 442, state.temperature, Montserrat18, 0x535353);
 
     // IMU
