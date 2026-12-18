@@ -148,7 +148,7 @@ bool DsiDisplay::scale(const render::SurfaceView& src, float factor)
 
 bool DsiDisplay::rotate(const render::SurfaceView& src, render::Rect target, float factor, SemaphoreHandle_t done)
 {
-    // IDF 5.5.5 SRM writes back the input and invalidates the aligned output rows.
+    // The IDF SRM driver writes back the input and invalidates the aligned output rows.
     ppa_srm_oper_config_t op{};
     op.in.buffer = src.data;
     op.in.pic_w = op.in.block_w = src.width;

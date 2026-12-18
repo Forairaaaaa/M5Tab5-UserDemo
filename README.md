@@ -17,19 +17,9 @@ python3 fetch_repos.py
 
 ### Firmware
 
-Load the **ESP-IDF v5.5.5** environment. ESP-IDF 6.x is unsupported due to a
+Load the [ESP-IDF v5.5.7](https://github.com/espressif/esp-idf/releases/tag/v5.5.7) environment.
+ESP-IDF 6.x is unsupported due to a
 [camera initialization issue](https://github.com/espressif/esp-video-components/issues/99).
-
-Apply the [PPA rotation](patches/esp-idf-e106b16-ppa-rotation.patch) and
-[MPLL calibration](patches/esp-idf-f957936-mpll-calibration.patch) fixes once
-per SDK checkout. To check an existing SDK, add `--reverse --check` after
-`apply` and skip each patch whose check succeeds.
-
-```bash
-git -C "$IDF_PATH" apply --include='components/esp_driver_ppa/src/ppa_srm.c' \
-  "$PWD/patches/esp-idf-e106b16-ppa-rotation.patch"
-git -C "$IDF_PATH" apply "$PWD/patches/esp-idf-f957936-mpll-calibration.patch"
-```
 
 Build separate firmware for each board with a fresh `sdkconfig`. In
 `idf.py menuconfig`, go to **Component config → Hardware settings → Chip revision**.
