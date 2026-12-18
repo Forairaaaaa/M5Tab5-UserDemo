@@ -1,3 +1,6 @@
+// These charts follow the Tab5 speaker test recording of Johann Pachelbel's Canon in D.
+// platforms/tab5/audio/canon_in_d.mp3
+
 #include "game.h"
 #include <algorithm>
 #include <cstdlib>

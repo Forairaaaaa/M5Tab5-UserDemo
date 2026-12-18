@@ -1,3 +1,11 @@
+// Thanks to Pigeon Games for the moving judgement line reference.
+// Phigros
+// https://play.google.com/store/apps/details?id=com.PigeonGames.Phigros
+//
+// Thanks to Nomada Studio for the geometric animation reference.
+// GRIS
+// https://nomada.studio/gris-game/
+
 #include "view.h"
 #include <assets/fonts/clock_22.h>
 #include <assets/fonts/readout_56.h>
@@ -38,12 +46,11 @@ constexpr Rect choice(int i)
 
 bool topButton(Canvas& c, bool pause, bool pressed)
 {
+    const auto color = Color::FromHex(pressed ? muted : white);
     if (pause) {
-        const auto color = Color::FromHex(pressed ? muted : white);
         return c.FillRect(1002, box(48, 54, 7, 29), color) && c.FillRect(1003, box(61, 54, 7, 29), color);
     }
-    const auto color = Color::FromHex(pressed ? white : muted);
-    return c.Line(1002, {42, 54}, {59, 37}, 5, color) && c.Line(1003, {42, 54}, {59, 71}, 5, color);
+    return c.Line(1002, {49, 54}, {61, 43}, 7, color) && c.Line(1003, {49, 54}, {61, 65}, 7, color);
 }
 
 // A parallel cut on both sides, with one pixel of coverage at each edge.

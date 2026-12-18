@@ -125,10 +125,13 @@ int main(int, char** argv)
     const auto menu = r.pixels;
     if (b.starts || menu == panel || menu[0] != 0) return 5;
     r.save("select");
-    constexpr int arrow = 46 * 1280 + 50;
+    // The back tip and left pause bar share an interior pixel in both states.
+    constexpr int icon = 54 * 1280 + 49;
     r.event(Input::Down, 58, 58);
     r.advance(1);
-    if (!menu[arrow] || menu[arrow] == 0xffff || r.pixels[arrow] != 0xffff) return 21;
+    r.save("back-down");
+    const auto pressed = r.pixels[icon];
+    if (menu[icon] != 0xffff || !pressed || pressed == menu[icon]) return 21;
     r.event(Input::Cancel, 58, 58);
     r.advance(1);
     if (r.pixels != menu) return 22;
@@ -230,9 +233,15 @@ int main(int, char** argv)
         r.advance(17);
         r.save("hold" + std::to_string(level));
         r.event(Input::Up, 370, 510);
-        r.tap(58, 58);
+        if (r.pixels[icon] != menu[icon]) return 30;
+        r.event(Input::Down, 58, 58);
+        r.advance(1);
+        r.save("pause-down");
+        if (r.pixels[icon] != pressed) return 31;
+        r.event(Input::Up, 58, 58);
+        r.advance(1);
         r.save("pause");
-        if (!b.paused) return 8;
+        if (!b.paused || r.pixels[icon] != menu[icon]) return 8;
         r.tap(1026, 546);
         if (b.paused) return 9;
         if (level < 2) {
