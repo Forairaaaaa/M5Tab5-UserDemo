@@ -31,6 +31,7 @@ struct Flash {
     int x    = 0;
     int time = -1000;
     std::optional<Grade> grade;  // Empty taps give feedback without a judgement.
+    uint32_t variation = 0;
 };
 
 class Game {

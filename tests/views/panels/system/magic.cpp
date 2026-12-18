@@ -157,14 +157,17 @@ int main(int, char** argv)
             r.advance(50);
         }
         const auto first = chart(level).front();
-        // The first head has a bright centre all the way across. On
-        // contact its entire width must respond in the very first frame.
+        // A note has a single solid face, even over the judgement line.
+        // Its entire width responds on the very first frame of contact.
         constexpr int line = 542;
         auto pixel         = [&](int dx, int dy) { return r.pixels[(line + dy) * 1280 + first.x + dx]; };
         b.position         = first.start - 16;
         r.advance(17);
+        const auto face = pixel(0, 0);
+        if (!face || face == 0xffff) return 17;
         for (int dx : {-64, 0, 64})
-            if (pixel(dx, -2) != 0xffff) return 17;
+            for (int dy = -8; dy <= 8; ++dy)
+                if (pixel(dx, dy) != face) return 17;
         b.position = first.start;
         r.tap(first.x, 560);
         r.save("impact");
@@ -173,19 +176,23 @@ int main(int, char** argv)
         b.position += 90;
         r.advance(90);
         r.save("hit");
-        // The ring stays local. Its two tapered strokes travel outwards
-        // on opposite sides of the line, clear of the centre.
-        if (!pixel(0, -42) || pixel(0, -24)) return 19;
-        auto stroke = [&](int x, int side) {
-            for (int dy = 8; dy < 76; ++dy)
-                if (r.pixels[(line + dy * side) * 1280 + x]) return true;
+        // Random outlines must travel outside the bar and redraw
+        // identically while the music clock is stationary.
+        auto stroke = [&](int x0, int x1) {
+            for (int x = x0; x < x1; ++x)
+                for (int dy = 12; dy < 76; ++dy)
+                    if (r.pixels[(line + dy) * 1280 + x] || r.pixels[(line - dy) * 1280 + x]) return true;
             return false;
         };
-        if (!stroke(first.x + 130, -1) || !stroke(first.x - 95, 1)) return 23;
-        if (stroke(first.x + 130, 1) || stroke(first.x - 95, -1)) return 24;
+        if (!stroke(first.x - 150, first.x - 45) || !stroke(first.x + 45, first.x + 150)) return 19;
+        const auto hit = r.pixels;
+        r.advance(1);
+        if (r.pixels != hit) return 23;
         b.position += 140;
         r.advance(140);
-        if (pixel(0, -42) || stroke(first.x + 130, -1) || stroke(first.x - 95, 1)) return 20;
+        for (int dy = 12; dy < 110; ++dy)
+            for (int dx = -160; dx < 160; ++dx)
+                if (pixel(dx, dy)) return 20;
         if (level == 2) {
             // The two centre lanes strike together. Only the outer sides
             // should emit travelling lines, even with both contacts down.
@@ -195,9 +202,8 @@ int main(int, char** argv)
             b.position += 60;
             r.advance(60);
             r.save("close");
-            if (!stroke(490, 1) || !stroke(820, -1)) return 25;
-            for (int x = 634; x < 646; ++x)
-                if (stroke(x, -1) || stroke(x, 1)) return 26;
+            if (!stroke(410, 530) || !stroke(750, 870)) return 25;
+            if (stroke(634, 646)) return 26;
             r.home.input({Input::Up, r.now, 550, 500, 0});
             r.home.input({Input::Up, r.now, 730, 500, 1});
 
@@ -213,7 +219,7 @@ int main(int, char** argv)
             if (pixel(0, 50) || !pixel(0, 28)) return 28;
             b.position += 120;
             r.advance(120);
-            if (!pixel(0, 41) || !stroke(first.x + 130, -1)) return 29;
+            if (!stroke(first.x - 150, first.x - 45) || !stroke(first.x + 45, first.x + 150)) return 29;
             r.event(Input::Up, first.x, 500);
         }
         b.position = 10040;

@@ -135,7 +135,7 @@ void Stage::bar(float x, float y, float w, float h, uint32_t rgb, int alpha)
     }
 }
 
-void Stage::ripple(int x, float y, float radius, float progress, uint32_t rgb)
+void Stage::ripple(int x, float y, float radius, float progress, uint32_t rgb, bool open)
 {
     if (x < 0 || x >= stride) return;
     const int center  = int(y + (x - 640) * _slope + .5f);
@@ -147,7 +147,7 @@ void Stage::ripple(int x, float y, float radius, float progress, uint32_t rgb)
     const auto fill   = color(rgb, 255);
     const int first = std::max(0, x - outer), last = std::min(stride, x + outer);
     // Open the ring along the rolling judgement line as it fades.
-    const int gap   = int(outer * progress * progress * 32);
+    const int gap   = open ? int(outer * progress * progress * 32) : 0;
     const int slope = int(_slope * 1024);
     for (int dy = 0; dy < outer; ++dy) {
         const int yy    = dy * (dy + 1);
@@ -170,43 +170,59 @@ void Stage::ripple(int x, float y, float radius, float progress, uint32_t rgb)
     }
 }
 
-// One side of a plucked line. The tip moves out quickly, then the
-// trailing end catches up as the curve settles back onto the plane.
-void Stage::sweep(int x, float y, int reach, float lift, float progress, uint32_t rgb)
+void Stage::outline(Shape shape, int x, float y, float radius, float angle, float progress, uint32_t rgb)
 {
-    if (progress <= 0 || progress >= 1) return;
-    const int dir       = reach < 0 ? -1 : 1;
-    const float t       = progress;
-    const float stretch = std::max(0.f, 1 - 1.4f * t);
-    const float rise    = std::max(0.f, 1 - 3 * t);
-    const int first     = int(std::abs(reach) * t * t);
-    const int end       = int(std::abs(reach) * (1 - stretch * stretch));
-    if (first + 1 >= end) return;
+    if (shape == Circle) {
+        ripple(x, y, radius, progress, rgb, false);
+        return;
+    }
+    const float cosine = std::cos(angle) * radius, sine = std::sin(angle) * radius;
+    const float center = y + (x - 640) * _slope;
+    struct Vertex {
+        float x, y;
+    };
+    auto point = [&](float u, float v) { return Vertex{x + u * cosine - v * sine, center + u * sine + v * cosine}; };
+    const auto fill   = color(rgb, 255);
+    const int opacity = int(32 * (1 - progress * progress));
 
-    // Crossfade two quadratic profiles, from a flick out of the centre
-    // to a bowed stroke with its far end resting on the judgement line.
-    const float bend   = std::min(1.f, 1.55f * t);
-    const float height = dir * lift * (1 - rise * rise) * (1 - t * t);
-    const float step   = 1.f / (end - first);
-    const int opacity  = int(32 * std::min(1.f, 2.2f * (1 - t)));
-    const auto fill    = color(rgb, 255);
-    for (int dx = first; dx < end; ++dx) {
-        const int col = x + dir * dx;
-        if (col < 0 || col >= stride) continue;
-        const float u     = (dx - first + .5f) * step;
-        const float arc   = bend + u * (1.6f * (1 - bend) - u * (.6f + .4f * bend));
-        const float taper = u * (1 - u) * (5 - 2 * u);
-        const int half    = int((4 - 2.4f * t) * 16 * taper);
-        if (!half) continue;
-        const int mid    = int(32 * (y + (col + .5f - 640) * _slope - height * arc));
-        const int top    = std::max(0, (mid - half) / 32);
-        const int bottom = std::min<int>(screen.height, (mid + half + 31) / 32);
-        if (top >= bottom) continue;
-        cover(col, top, col + 1, bottom);
-        for (int row = top; row < bottom; ++row) {
-            const int coverage = std::min(mid + half, (row + 1) * 32) - std::max(mid - half, row * 32);
-            edge(_pixels[row * stride + col], fill, coverage * opacity >> 5);
+    // Walk the longer axis of each edge. Only blend the narrow stroke,
+    // never the bounding box of a rotating shape.
+    auto line = [&](Vertex a, Vertex b) {
+        const bool steep = std::abs(b.y - a.y) > std::abs(b.x - a.x);
+        if (steep) {
+            std::swap(a.x, a.y);
+            std::swap(b.x, b.y);
         }
+        if (a.x > b.x) std::swap(a, b);
+        const float slope = (b.y - a.y) / (b.x - a.x);
+        const int half    = int((48 - 30 * progress) * std::sqrt(1 + slope * slope));
+        const int end     = std::min(int(b.x + 1), steep ? int(screen.height) : stride);
+        for (int i = std::max(0, int(a.x)); i < end; ++i) {
+            const int mid = int(32 * (a.y + (i + .5f - a.x) * slope));
+            const int lo  = std::max(0, (mid - half) / 32);
+            const int hi  = std::min((mid + half + 31) / 32, steep ? stride : int(screen.height));
+            if (lo >= hi) continue;
+            if (steep)
+                cover(lo, i, hi, i + 1);
+            else
+                cover(i, lo, i + 1, hi);
+            for (int j = lo; j < hi; ++j) {
+                const int alpha = std::min(mid + half, 32 * (j + 1)) - std::max(mid - half, 32 * j);
+                edge(_pixels[steep ? i * stride + j : j * stride + i], fill, alpha * opacity >> 5);
+            }
+        }
+    };
+    if (shape == Triangle) {
+        const auto a = point(0, -1), b = point(.866f, .5f), c = point(-.866f, .5f);
+        line(a, b);
+        line(b, c);
+        line(c, a);
+    } else {
+        const auto a = point(-.92f, -.64f), b = point(.92f, -.64f), c = point(.92f, .64f), d = point(-.92f, .64f);
+        line(a, b);
+        line(b, c);
+        line(c, d);
+        line(d, a);
     }
 }
 

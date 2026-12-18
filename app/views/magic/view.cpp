@@ -128,27 +128,48 @@ void drawStrike(Stage& stage, const Flash& f, std::span<const Flash> flashes, fl
         return;
     }
 
-    constexpr int sweepTime = 180;
-    if (age < sweepTime) {
-        // A close chord shares a single gesture across the two fingers.
-        bool left = true, right = true;
-        for (const auto& other : flashes) {
-            if (!other.grade || other.grade == Miss || std::abs(other.time - f.time) >= sixteenth) continue;
-            if (other.x == f.x - laneSpacing) left = false;
-            if (other.x == f.x + laneSpacing) right = false;
-        }
-        if (age < sixteenth) {
-            const float t           = float(age) / sixteenth;
-            const float compression = spread(std::max(0.f, (t - .12f) / .88f));
-            const float width       = 154 + (left && right ? 76 : 10) * spread(t);
-            stage.bar(f.x, y, width, 21 - 18 * compression, color, int(255 * (1 - t * t)));
-        }
-        // Follow the longer stroke with a lighter, delayed counterstroke.
-        const bool perfect = f.grade == Perfect;
-        if (right) stage.sweep(f.x, y, perfect ? 178 : 132, perfect ? 72 : 48, float(age) / sweepTime, color);
-        if (left) stage.sweep(f.x, y, perfect ? -128 : -96, perfect ? 45 : 30, float(age - 16) / 148, color);
+    // Keep the space between two adjacent contacts clear.
+    bool left = true, right = true;
+    for (const auto& other : flashes) {
+        if (!other.grade || other.grade == Miss || std::abs(other.time - f.time) >= sixteenth) continue;
+        if (other.x == f.x - laneSpacing) left = false;
+        if (other.x == f.x + laneSpacing) right = false;
     }
-    stage.ripple(f.x, y, 12 + 46 * r, p, color);
+    if (age < sixteenth) {
+        const float t           = float(age) / sixteenth;
+        const float compression = spread(std::max(0.f, (t - .12f) / .88f));
+        const float width       = 154 + (left && right ? 76 : 10) * spread(t);
+        stage.bar(f.x, y, width, 21 - 18 * compression, color, int(255 * (1 - t * t)));
+    }
+
+    // The hit owns its random seed. Redrawing a frame, including a partial
+    // LCD update, must reproduce exactly the same shapes and trajectories.
+    uint32_t seed = f.variation;
+    auto sample   = [&] {
+        seed = seed * 1664525u + 1013904223u;
+        return float(seed >> 16) / 65536;
+    };
+    const int first = int(sample() * 3), order = sample() < .5f ? 1 : 2;
+    const float scale = f.grade == Perfect ? 1.f : .78f;
+    for (int i = 0; i < 3; ++i) {
+        const auto shape     = Stage::Shape((first + order * i) % 3);
+        const int delay      = i ? int(sample() * 26) : 0;
+        const int lifetime   = i ? 145 + int(sample() * 50) : life;
+        const float dx       = i ? (i == 1 ? -1 : 1) * (82 + sample() * 62) : (sample() - .5f) * 42;
+        const float vertical = sample() - .5f;
+        const float dy       = i ? (vertical < 0 ? -1 : 1) * (28 + sample() * 54) : vertical * 40;
+        const float size     = i ? 11 + sample() * 15 : 48 + sample() * 12;
+        const float angle    = sample() * 3.14f;
+        const float spin     = (sample() - .5f) * (i ? 3.8f : 1.9f);
+        if ((i == 1 && !left) || (i == 2 && !right) || age <= delay || age >= delay + lifetime) continue;
+        const float t      = float(age - delay) / lifetime;
+        const float travel = spread(t);
+        const float radius =
+            scale * (i ? size * spread(std::min(1.f, 4 * t)) * (1 - .65f * t * t) : 12 + (size - 12) * travel);
+        if (radius < 2) continue;
+        stage.outline(shape, f.x + int(dx * travel), y + dy * travel + (i ? 24 : 8) * t * (t - 1), radius,
+                      angle + spin * travel, t, color);
+    }
 }
 
 std::string scoreText(int score)
@@ -346,7 +367,7 @@ bool MagicView::drawPlay(Canvas& c) const
         if (hold) {
             const auto tail = plane.project(note.x, std::min(1330, note.end - visible));
             _stage.hold(tail.x, tail.y, 130 * tail.scale, head.x, head.y, 130 * head.scale, held, fade);
-            _stage.bar(tail.x, tail.y, 130 * tail.scale, 4 * tail.scale, white, fade);
+            _stage.bar(tail.x, tail.y, 130 * tail.scale, 4 * tail.scale, held ? gold : accent, fade);
             // Draw the wave inward as the tail arrives. It reverses into
             // the release strike on the same audio timestamp as scoring.
             if (held && !_reduced && note.end - _time < sixteenth) {
@@ -354,9 +375,7 @@ bool MagicView::drawPlay(Canvas& c) const
                 _stage.ripple(note.x, plane.y, 12 + 46 * spread(p), p, grades[note.grade]);
             }
         }
-        const float w = 154 * head.scale, h = 20 * head.scale;
-        _stage.bar(head.x, head.y, w, h, held ? gold : accent, fade);
-        _stage.bar(head.x, head.y - h * .1f, w - 8 * head.scale, h * .51f, white, fade);
+        _stage.bar(head.x, head.y, 154 * head.scale, 20 * head.scale, held ? gold : accent, fade);
     }
     for (const auto& f : _game.flashes) drawStrike(_stage, f, _game.flashes, plane.y, _time, _reduced);
     if (!_stage.submit(c)) return false;

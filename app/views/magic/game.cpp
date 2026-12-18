@@ -167,7 +167,9 @@ int Game::score() const
 
 void Game::flash(int x, int time, std::optional<Grade> grade)
 {
-    flashes[_flash++ % flashes.size()] = {x, time, grade};
+    auto& hit = flashes[_flash++ % flashes.size()];
+    hit       = {x, time, grade};
+    if (grade && grade != Miss) hit.variation = std::rand();
 }
 
 void Game::finish(LiveNote& note, int time, Grade grade)
