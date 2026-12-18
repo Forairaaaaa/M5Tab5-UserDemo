@@ -1,4 +1,7 @@
 #include "stage.h"
+#ifdef TAB5_DEVICE_DISPLAY
+#include <display/warp_work.h>
+#endif
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -24,19 +27,6 @@ void edge(uint16_t& pixel, uint16_t fill, int coverage)
     const uint32_t mixed    = (a + (((b - a) * coverage) >> 5)) & mask;
     pixel                   = mixed | (mixed >> 16);
 }
-
-// Radius in 1/32-pixel units. Both arc bounds and coverage use this
-// table, so a strike only visits the thin stroke, without per-pixel sqrt.
-constexpr int limit     = 64;
-constexpr auto distance = [] {
-    std::array<uint16_t, limit * limit + 1> table{};
-    int r = 0;
-    for (int i = 0; i <= limit * limit; ++i) {
-        while ((r + 1) * (r + 1) <= i * 1024) ++r;
-        table[i] = r;
-    }
-    return table;
-}();
 
 // Projected bars and the judgement line share the same subpixel edges.
 void column(uint16_t* p, float top, int height, uint16_t fill, int opacity)
@@ -147,95 +137,78 @@ void Stage::bar(float x, float y, float w, float h, uint32_t rgb, int alpha)
     }
 }
 
-void Stage::ripple(int x, float y, float radius, float progress, uint32_t rgb, bool open)
+// Use the same centre and dimensions as the note bar. A zero stroke fills
+// the rectangle, and the angle is relative to the judgement line.
+void Stage::rect(float x, float y, float w, float h, float stroke, uint32_t rgb, int alpha, float angle)
 {
-    if (x < 0 || x >= stride) return;
-    const int center  = int(y + (x - 640) * _slope + .5f);
-    const int r       = std::clamp(int(radius * 32), 0, limit * 32);
-    const int half    = int(48 - 30 * progress);
-    const int outer   = std::min(limit, (r + half + 47) / 32);
-    const int inner   = std::max(0, (r - half - 16) / 32);
-    const int opacity = int(32 * (1 - progress * progress));
-    const auto fill   = color(rgb, 255);
-    const int first = std::max(0, x - outer), last = std::min(stride, x + outer);
-    // Open the ring along the rolling judgement line as it fades.
-    const int gap   = open ? int(outer * progress * progress * 32) : 0;
-    const int slope = int(_slope * 1024);
-    for (int dy = 0; dy < outer; ++dy) {
-        const int yy    = dy * (dy + 1);
-        const int start = distance[std::max(0, inner * inner - yy)] / 32;
-        const int end   = (distance[outer * outer - yy] + 31) / 32;
-        for (int row : {center - dy - 1, center + dy}) {
-            if (row < 0 || row >= screen.height) continue;
-            const int offset = (row - center) * 32 + 16;
-            if (std::abs(offset) + (std::abs(slope) * end >> 5) < gap) continue;
-            cover(first, row, last, row + 1);
-            auto p = _pixels.data() + row * stride;
-            for (int dx = start; dx < end; ++dx) {
-                const int d     = distance[std::min(limit * limit, yy + dx * (dx + 1) + 1)];
-                const int alpha = std::clamp(half + 16 - std::abs(d - r), 0, 32) * opacity >> 5;
-                const int roll  = (slope * (2 * dx + 1)) >> 6;
-                if (x - dx > 0 && std::abs(offset + roll) >= gap) edge(p[x - dx - 1], fill, alpha);
-                if (x + dx < stride && std::abs(offset - roll) >= gap) edge(p[x + dx], fill, alpha);
-            }
-        }
-    }
-}
+    if (alpha < 4 || w <= 0 || h <= 0) return;
+    const float cy = y + (x - 640) * _slope;
+    angle += std::atan(_slope);
+    const float c = std::cos(angle), s = std::sin(angle);
+    const float rx = .5f * (w + 1), ry = .5f * (h + 1);
+    const float extentX = rx * std::abs(c) + ry * std::abs(s);
+    const float extentY = rx * std::abs(s) + ry * std::abs(c);
+    const int left = std::max(0, int(x - extentX)), right = std::min<int>(stride, x + extentX + 1);
+    const int top = std::max(0, int(cy - extentY)), bottom = std::min<int>(screen.height, cy + extentY + 1);
+    if (left >= right || top >= bottom) return;
 
-void Stage::outline(Shape shape, int x, float y, float radius, float angle, float progress, uint32_t rgb)
-{
-    if (shape == Circle) {
-        ripple(x, y, radius, progress, rgb, false);
-        return;
-    }
-    const float cosine = std::cos(angle) * radius, sine = std::sin(angle) * radius;
-    const float center = y + (x - 640) * _slope;
-    struct Vertex {
-        float x, y;
-    };
-    auto point = [&](float u, float v) { return Vertex{x + u * cosine - v * sine, center + u * sine + v * cosine}; };
     const auto fill   = color(rgb, 255);
-    const int opacity = int(32 * (1 - progress * progress));
-
-    // Walk the longer axis of each edge. Only blend the narrow stroke,
-    // never the bounding box of a rotating shape.
-    auto line = [&](Vertex a, Vertex b) {
-        const bool steep = std::abs(b.y - a.y) > std::abs(b.x - a.x);
-        if (steep) {
-            std::swap(a.x, a.y);
-            std::swap(b.x, b.y);
-        }
-        if (a.x > b.x) std::swap(a, b);
-        const float slope = (b.y - a.y) / (b.x - a.x);
-        const int half    = int((48 - 30 * progress) * std::sqrt(1 + slope * slope));
-        const int end     = std::min(int(b.x + 1), steep ? int(screen.height) : stride);
-        for (int i = std::max(0, int(a.x)); i < end; ++i) {
-            const int mid = int(32 * (a.y + (i + .5f - a.x) * slope));
-            const int lo  = std::max(0, (mid - half) / 32);
-            const int hi  = std::min((mid + half + 31) / 32, steep ? stride : int(screen.height));
-            if (lo >= hi) continue;
-            if (steep)
-                cover(lo, i, hi, i + 1);
-            else
-                cover(i, lo, i + 1, hi);
-            for (int j = lo; j < hi; ++j) {
-                const int alpha = std::min(mid + half, 32 * (j + 1)) - std::max(mid - half, 32 * j);
-                edge(_pixels[steep ? i * stride + j : j * stride + i], fill, alpha * opacity >> 5);
-            }
-        }
-    };
-    if (shape == Triangle) {
-        const auto a = point(0, -1), b = point(.866f, .5f), c = point(-.866f, .5f);
-        line(a, b);
-        line(b, c);
-        line(c, a);
+    const int opacity = (alpha + 4) / 8;
+    const bool solid  = stroke <= 0 || 2 * stroke >= std::min(w, h);
+    // Exclude a conservative axis-aligned hole from the tiles we have to
+    // clear and upload. The tilted edges still get their full AA fringe.
+    const float gapX = rx - stroke - 1 - ry * std::abs(s);
+    const float gapY = ry - stroke - 1 - rx * std::abs(s);
+    if (!solid && gapX >= tileWidth && gapY >= tileHeight && left < x - gapX && right > x + gapX && top < cy - gapY &&
+        bottom > cy + gapY) {
+        const int y0 = int(cy - gapY) + 1, y1 = int(cy + gapY);
+        cover(left, top, right, y0);
+        cover(left, y0, int(x - gapX) + 1, y1);
+        cover(int(x + gapX), y0, right, y1);
+        cover(left, y1, right, bottom);
     } else {
-        const auto a = point(-.92f, -.64f), b = point(.92f, -.64f), c = point(.92f, .64f), d = point(-.92f, .64f);
-        line(a, b);
-        line(b, c);
-        line(c, d);
-        line(d, a);
+        cover(left, top, right, bottom);
     }
+    // Distance to each pair of edges changes by |cos| or |sin| per
+    // horizontal pixel. Cap the reciprocals to keep nearly level lines safe.
+    const float stepX = 1.f / std::max(std::abs(c), .001f);
+    const float stepY = 1.f / std::max(std::abs(s), .001f);
+    auto paint        = [=, this](int start, int end) {
+        for (int row = start; row < end; ++row) {
+            auto* dst      = _pixels.data() + row * stride;
+            const float dy = row + .5f - cy;
+            for (int col = left; col < right;) {
+                const float dx    = col + .5f - x;
+                const float edgeX = rx - std::abs(dx * c + dy * s);
+                const float edgeY = ry - std::abs(dy * c - dx * s);
+                const float outer = std::min(edgeX, edgeY);
+                if (outer <= 0) {
+                    col += 1 + int(std::max(-edgeX * stepX, -edgeY * stepY));
+                    continue;
+                }
+                if (!solid && outer >= stroke + 1) {
+                    col += 1 + int(std::min((edgeX - stroke - 1) * stepX, (edgeY - stroke - 1) * stepY));
+                    continue;
+                }
+                // Along the long edges, blend a run at constant opacity.
+                // Stop before either antialiased boundary or the next corner.
+                if (edgeX > 5 && edgeY >= 1 && edgeY <= stroke) {
+                    const float flat = std::min(edgeY - 1, stroke - edgeY) * stepY;
+                    const int stop   = std::min(right, col + 1 + int(std::min(edgeX - 1, flat)));
+                    while (col < stop) edge(dst[col++], fill, opacity);
+                    continue;
+                }
+                const float coverage = solid ? outer : std::min(outer, stroke + 1 - outer);
+                edge(dst[col++], fill, int(opacity * std::min(1.f, coverage) + .5f));
+            }
+        }
+    };
+#ifdef TAB5_DEVICE_DISPLAY
+    // Both halves write disjoint rows. Join before blending the next outline.
+    WarpWork::split(top, bottom, 1, paint, 64);
+#else
+    paint(top, bottom);
+#endif
 }
 
 void Stage::hold(float x0, float y0, float w0, float x1, float y1, float w1, bool held, int fade)

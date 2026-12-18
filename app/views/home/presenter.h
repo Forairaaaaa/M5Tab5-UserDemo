@@ -12,7 +12,7 @@ class HomePresenter {
 public:
     explicit HomePresenter(hal::HalBase& devices, bool reducedMotion = false);
     bool input(const hal::Input& event);
-    bool multiTouch() const
+    bool playingMagic() const
     {
         return _magic && _magic->playing();
     }

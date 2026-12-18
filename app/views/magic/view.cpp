@@ -1,10 +1,6 @@
-// Thanks to Pigeon Games for the moving judgement line reference.
+// Thanks to Pigeon Games for the moving judgement line and hit feedback references.
 // Phigros
-// https://play.google.com/store/apps/details?id=com.PigeonGames.Phigros
-//
-// Thanks to Nomada Studio for the geometric animation reference.
-// GRIS
-// https://nomada.studio/gris-game/
+// https://youtu.be/4pP9rKbYANs?t=10
 
 #include "view.h"
 #include <assets/fonts/clock_22.h>
@@ -66,7 +62,7 @@ bool key(Canvas& c, uint32_t id, Rect rect, uint32_t accent, const char* name, b
         return mask;
     }();
     const int16_t x = rect.x;
-    const int16_t y = rect.y + (pressed ? 6 : 0);
+    const int16_t y = rect.y;
     const int16_t w = rect.width - cut;
     const int16_t h = rect.height;
     const auto face = Color::FromHex(pressed ? accent : 0x1b1e23);
@@ -113,70 +109,81 @@ struct Plane {
     }
 };
 
-constexpr int sixteenth = beat / 4;
+constexpr int strikeTime  = beat / 2;
+constexpr float noteWidth = 154, noteHeight = 20;
 
 float spread(float p)
 {
     return 1 - (1 - p) * (1 - p);
 }
 
-void drawStrike(Stage& stage, const Flash& f, std::span<const Flash> flashes, float y, int time, bool reduced)
+void innerFrame(Stage& stage, float x, float y, float t, float scale, uint32_t rgb, int alpha)
 {
-    const int age  = time - f.time;
-    const int life = f.grade ? 225 : 145;
-    if (age < 0 || age >= life) return;
-    const uint32_t color = f.grade ? grades[*f.grade] : muted;
-    const float p        = float(age) / life;
-    const float r        = reduced ? 0.f : spread(p);
+    const float p = 1 - (1 - t) * (1 - t) * (1 - t);
+    stage.rect(x, y, 86 + 100 * p * scale, noteHeight + 76 * p * scale, 3.5f + 5 * (1 - p) * (1 - p) - 1.5f * t, rgb,
+               int(alpha * (1 - t * t)));
+}
+
+// The pieces leave different parts of the key, independently of the frames.
+void fragments(Stage& stage, const Flash& f, float y, int age, float scale, uint32_t rgb)
+{
+    struct Piece {
+        float startX, endX, endY, w, h, stroke, turn;
+        int delay, life;
+    };
+    static constexpr Piece pieces[] = {
+        {-36, -96, -89, 16, 13, 0, .46f, 0, 272}, {57, 153, -51, 15, 12, 2.5f, -.36f, 8, 243},
+        {-61, -157, 64, 19, 15, 3, .32f, 4, 286}, {34, 103, 84, 12, 8, 0, -.55f, 22, 207},
+        {-9, -33, 94, 9, 7, 0, .68f, 14, 258},
+    };
+    // Keep the scatter stable across repeated draws of the same audio sample.
+    const float side     = (f.variation & 1) ? 1.f : -1.f;
+    const float vertical = (f.variation & 2) ? 1.f : -1.f;
+    unsigned seed        = f.variation >> 2;
+    for (const auto& piece : pieces) {
+        const float jitter = (int(seed & 31) - 15.5f) / 15.5f;
+        seed >>= 5;
+        const float t = float(age - piece.delay) / piece.life;
+        if (t <= 0 || t >= 1) continue;
+        const float p      = spread(spread(t));
+        const float travel = p + (.15f + .36f * jitter) * p * (1 - p);
+        const float endX   = side * (piece.endX + jitter * 8);
+        const float endY   = vertical * (piece.endY + jitter * 9);
+        const float dx     = std::lerp(side * piece.startX, endX, travel);
+        const float dy     = std::lerp(std::copysign(noteHeight / 2, endY), endY, travel);
+        const float size   = scale * spread(std::min(1.f, t * 7)) * (1 - .25f * t);
+        const float turn   = side * (piece.turn * spread(t) + jitter * .24f);
+        stage.rect(f.x + dx * scale, y + dy * scale - 20 * t * (1 - t), piece.w * size, piece.h * size,
+                   piece.stroke * size, rgb, int(255 * (1 - t * t)), turn);
+    }
+}
+
+void drawStrike(Stage& stage, const Flash& f, float y, int time, bool reduced)
+{
+    const int age = time - f.time;
+    if (age < 0) return;
+    const uint32_t rgb = f.grade ? grades[*f.grade] : muted;
     if (reduced || !f.grade || f.grade == Miss) {
+        const int life = f.grade ? 225 : 145;
+        if (age >= life) return;
+        const float p    = float(age) / life;
+        const float r    = reduced ? 0.f : spread(p);
         const float size = f.grade ? 1.f : .6f;
-        stage.bar(f.x, y, size * (154 + 86 * r), size * (3 + 18 * (1 - r)), color, int(255 * (1 - p)));
-        if (!reduced && !f.grade) stage.ripple(f.x, y, size * (12 + 46 * r), p, color);
+        stage.bar(f.x, y, size * (noteWidth + 86 * r), size * (3 + 18 * (1 - r)), rgb, int(255 * (1 - p)));
+        if (!reduced && !f.grade) stage.rect(f.x, y, 45 + 34 * r, 10 + 32 * r, 2, rgb, int(160 * (1 - p)));
         return;
     }
 
-    // Keep the space between two adjacent contacts clear.
-    bool left = true, right = true;
-    for (const auto& other : flashes) {
-        if (!other.grade || other.grade == Miss || std::abs(other.time - f.time) >= sixteenth) continue;
-        if (other.x == f.x - laneSpacing) left = false;
-        if (other.x == f.x + laneSpacing) right = false;
-    }
-    if (age < sixteenth) {
-        const float t           = float(age) / sixteenth;
-        const float compression = spread(std::max(0.f, (t - .12f) / .88f));
-        const float width       = 154 + (left && right ? 76 : 10) * spread(t);
-        stage.bar(f.x, y, width, 21 - 18 * compression, color, int(255 * (1 - t * t)));
-    }
-
-    // The hit owns its random seed. Redrawing a frame, including a partial
-    // LCD update, must reproduce exactly the same shapes and trajectories.
-    uint32_t seed = f.variation;
-    auto sample   = [&] {
-        seed = seed * 1664525u + 1013904223u;
-        return float(seed >> 16) / 65536;
-    };
-    const int first = int(sample() * 3), order = sample() < .5f ? 1 : 2;
-    const float scale = f.grade == Perfect ? 1.f : .78f;
-    for (int i = 0; i < 3; ++i) {
-        const auto shape     = Stage::Shape((first + order * i) % 3);
-        const int delay      = i ? int(sample() * 26) : 0;
-        const int lifetime   = i ? 145 + int(sample() * 50) : life;
-        const float dx       = i ? (i == 1 ? -1 : 1) * (82 + sample() * 62) : (sample() - .5f) * 42;
-        const float vertical = sample() - .5f;
-        const float dy       = i ? (vertical < 0 ? -1 : 1) * (28 + sample() * 54) : vertical * 40;
-        const float size     = i ? 11 + sample() * 15 : 48 + sample() * 12;
-        const float angle    = sample() * 3.14f;
-        const float spin     = (sample() - .5f) * (i ? 3.8f : 1.9f);
-        if ((i == 1 && !left) || (i == 2 && !right) || age <= delay || age >= delay + lifetime) continue;
-        const float t      = float(age - delay) / lifetime;
-        const float travel = spread(t);
-        const float radius =
-            scale * (i ? size * spread(std::min(1.f, 4 * t)) * (1 - .65f * t * t) : 12 + (size - 12) * travel);
-        if (radius < 2) continue;
-        stage.outline(shape, f.x + int(dx * travel), y + dy * travel + (i ? 24 : 8) * t * (t - 1), radius,
-                      angle + spin * travel, t, color);
-    }
+    if (age >= strikeTime) return;
+    // The face bursts out equally far on both axes. The brighter core
+    // trails it and remains visible as the outer frame fades.
+    const float t      = float(age) / strikeTime;
+    const float scale  = f.grade == Perfect ? 1.f : .84f;
+    const float growth = 124 * spread(spread(t)) * scale;
+    const float stroke = std::lerp(noteHeight / 2, 3.f - 1.5f * t, spread(std::min(1.f, t * 10)));
+    stage.rect(f.x, y, noteWidth + growth, noteHeight + growth, stroke, rgb, int(255 * (1 - t) * (1 - t)));
+    innerFrame(stage, f.x, y, t, scale, rgb, 255);
+    fragments(stage, f, y, age, scale, rgb);
 }
 
 std::string scoreText(int score)
@@ -281,6 +288,10 @@ bool MagicView::input(const hal::Input& event)
 
 bool MagicView::update(uint32_t now)
 {
+    if (_state == Select && !_reduced && now - _splashTime >= 32) {
+        _splashTime = now;
+        return true;
+    }
     if (_state != Playing) return false;
     if (!_music) _music = _devices.startMagicMusic();
     const int position = _music ? _devices.magicMusicMs() : 0;
@@ -312,6 +323,23 @@ bool MagicView::draw(Canvas& c) const
 bool MagicView::drawSelect(Canvas& c) const
 {
     bool ok = label(c, 1200, 146, 360, "Canon in D", Readout56, white, Align::Left);
+    // Float the splash over two beats, with a small pulse on each beat.
+    static constexpr char tribute[] = "A tiny Phigros tribute. Go play it!";
+    static const auto size          = Montserrat28.MeasureText(tribute, sizeof(tribute) - 1);
+    const Rect bounds{0, 0, size.width, size.height};
+    const auto* pixels = _splash.freeze(c, bounds, ink, [](Canvas& text, Rect) {
+        return text.Text(1, {}, tribute, Montserrat28, Color::FromHex(gold));
+    });
+    if (pixels) {
+        const float phase = (_splashTime % (beat * 2)) * (3.14159265f / beat);
+        const float scale = .84f + .038f * std::sin(2 * phase);
+        auto m            = Matrix2D::Multiply(Matrix2D::Rotate(-.23f), Matrix2D::Scale(scale, scale));
+        m.tx              = 435 - (m.a * size.width + m.c * size.height) * .5f;
+        m.ty              = 423 - 6 * std::sin(phase) - (m.b * size.width + m.d * size.height) * .5f;
+        ok &= c.BlitTransform(1201, SurfaceView::FromRgb565(pixels, size.width, size.height, size.width), m);
+    } else {
+        ok &= label(c, 1201, 400, 420, tribute, Montserrat22, gold);
+    }
     for (int i = 0; i < 3; ++i) ok &= key(c, 1210 + i * 10, choice(i), tint[i], names[i], _pressed == Easy + i);
     return ok;
 }
@@ -375,16 +403,16 @@ bool MagicView::drawPlay(Canvas& c) const
             const auto tail = plane.project(note.x, std::min(1330, note.end - visible));
             _stage.hold(tail.x, tail.y, 130 * tail.scale, head.x, head.y, 130 * head.scale, held, fade);
             _stage.bar(tail.x, tail.y, 130 * tail.scale, 4 * tail.scale, held ? gold : accent, fade);
-            // Draw the wave inward as the tail arrives. It reverses into
-            // the release strike on the same audio timestamp as scoring.
-            if (held && !_reduced && note.end - _time < sixteenth) {
-                const float p = float(note.end - _time) / sixteenth;
-                _stage.ripple(note.x, plane.y, 12 + 46 * spread(p), p, grades[note.grade]);
+            // Echo the inner frame on sustained beats without replaying the strike.
+            const int elapsed = _time - note.start;
+            if (held && !_reduced && elapsed >= strikeTime) {
+                const float t = float(elapsed % strikeTime) / strikeTime;
+                innerFrame(_stage, note.x, plane.y, t, 1.f, grades[note.grade], 200);
             }
         }
-        _stage.bar(head.x, head.y, 154 * head.scale, 20 * head.scale, held ? gold : accent, fade);
+        _stage.bar(head.x, head.y, noteWidth * head.scale, noteHeight * head.scale, held ? gold : accent, fade);
     }
-    for (const auto& f : _game.flashes) drawStrike(_stage, f, _game.flashes, plane.y, _time, _reduced);
+    for (const auto& f : _game.flashes) drawStrike(_stage, f, plane.y, _time, _reduced);
     if (!_stage.submit(c)) return false;
     // The LCD flushes aligned strips. Keep the completed part of the bar
     // stable so a one-pixel advance only invalidates the leading segment.

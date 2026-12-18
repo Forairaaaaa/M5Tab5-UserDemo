@@ -2,6 +2,7 @@
 
 #include "game.h"
 #include "stage.h"
+#include <graphics/snapshot.h>
 #include <hal/devices.h>
 #include <hal/input.h>
 #include <mooncake_ui/render/canvas.h>
@@ -32,7 +33,8 @@ private:
     bool drawSummary(mcui::render::Canvas& canvas) const;
 
     hal::HalBase& _devices;
-    uint32_t _start = 0;
+    uint32_t _start      = 0;
+    uint32_t _splashTime = 0;
     bool _reduced;
     State _state    = Select;
     Button _pressed = None;
@@ -40,6 +42,7 @@ private:
     int _level      = 0;
     bool _music     = false;
     magic::Game _game{0};
+    mutable Snapshot _splash;
     mutable magic::Stage _stage;
 };
 

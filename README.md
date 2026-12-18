@@ -131,7 +131,6 @@ another terminal at the repository root.
 
 - [The Apple Doesn't Fall Far From the Tree](https://www.raphaelsalaja.com/work/apple) by Raphael Salaja
 - [Phigros](https://play.google.com/store/apps/details?id=com.PigeonGames.Phigros) by Pigeon Games
-- [GRIS](https://nomada.studio/gris-game/) by Nomada Studio
 - [HeroUI v2](https://v2.heroui.com/)
 - [MooncakeUI](https://github.com/Forairaaaaa/mooncake-ui)
 - [RX8130](https://github.com/alexreinert/piVCCU/blob/master/kernel/rtc-rx8130.c)

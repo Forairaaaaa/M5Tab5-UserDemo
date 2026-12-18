@@ -103,6 +103,13 @@ bool stageDamage(Replay& r)
     };
     auto pixel = [&](int x) { return r.pixels[88 * tab5::screen.width + x]; };
 
+    // The outline has a clear centre. A filled chip can touch the edge
+    // of the screen, even when its corner extends beyond the last column.
+    stage.begin(0, 0, 0, 0);
+    stage.rect(360, 88, 48, 24, 4, 0xffdb88, 255);
+    stage.rect(1278, 88, 14, 10, 0, 0xffdb88, 255, .3f);
+    if (!frame() || !pixel(336) || pixel(336) != pixel(383) || pixel(360) || !pixel(1279)) return false;
+
     // Reuse the same tile after an empty frame. A span joining two marks
     // at opposite edges must not bring the old centre pixel back.
     stage.begin(0, 0, 0, 0);
@@ -158,6 +165,27 @@ int main(int, char** argv)
     const auto menu = r.pixels;
     if (b.starts || menu == panel || menu[0] != 0) return 5;
     r.save("select");
+    // Only the gold splash moves. Its full loop takes two beats.
+    auto sameMenu = [&] {
+        int gold = 0;
+        for (int y = 0; y < 720; ++y) {
+            for (int x = 0; x < 1280; ++x) {
+                const auto i = y * 1280 + x;
+                if (x >= 200 && x < 670 && y >= 340 && y < 510) {
+                    gold += (r.pixels[i] >> 11) > (r.pixels[i] & 31);
+                } else if (menu[i] != r.pixels[i]) {
+                    return false;
+                }
+            }
+        }
+        return gold > 300;
+    };
+    r.advance(beat / 2);
+    if (r.pixels == menu || !sameMenu()) return 39;
+    r.advance(beat * 3 / 2);
+    if (r.pixels != menu) return 40;
+    tab5::MagicView reduced(b, true);
+    if (reduced.update(beat / 2) || reduced.update(beat)) return 41;
     // The back tip and left pause bar share an interior pixel in both states.
     constexpr int icon = 54 * 1280 + 49;
     r.event(Input::Down, 58, 58);
@@ -169,7 +197,19 @@ int main(int, char** argv)
     r.advance(1);
     if (r.pixels != menu) return 22;
     for (int level = 0; level < 3; ++level) {
-        r.tap(980 - 44 * level, 234 + 126 * level);
+        const int x = 980 - 44 * level, y = 234 + 126 * level;
+        r.event(Input::Down, x, y);
+        r.advance(1);
+        // Pressing a key inverts its label in place. Check the fully
+        // covered glyph pixels, leaving the antialiased edges alone.
+        for (int row = y - 24; row < y + 24; ++row) {
+            for (int col = x - 140; col < x; ++col) {
+                const int i = row * 1280 + col;
+                if (menu[i] == 0xffff && r.pixels[i] != 0) return 42;
+            }
+        }
+        r.event(Input::Up, x, y);
+        r.advance(1);
         if (b.starts != level + 1) return 7;
         // Both edges of the screen should show an empty tap immediately,
         // including a second finger, and leave the line clean afterwards.
@@ -209,29 +249,44 @@ int main(int, char** argv)
         r.save("impact");
         for (int dx : {-64, 0, 64})
             if (!pixel(dx, -6) || pixel(dx, -6) != pixel(0, -6)) return 18;
-        b.position += 90;
-        r.advance(90);
-        r.save("hit");
-        // Random outlines must travel outside the bar and redraw
-        // identically while the music clock is stationary.
-        auto stroke = [&](int x0, int x1) {
-            for (int x = x0; x < x1; ++x)
-                for (int dy = 12; dy < 76; ++dy)
-                    if (r.pixels[(line + dy) * 1280 + x] || r.pixels[(line - dy) * 1280 + x]) return true;
+        // Both sides pass the ends of the key in the first frame.
+        auto sides = [&](int from, int to) {
+            for (int dx = from; dx < to; ++dx)
+                if (pixel(-dx - 1, 6) && pixel(dx, 6)) return true;
             return false;
         };
-        if (!stroke(first.x - 150, first.x - 45) || !stroke(first.x + 45, first.x + 150)) return 19;
+        b.position += 17;
+        r.advance(17);
+        if (!sides(82, 100) || !sides(40, 60) || pixel(0, 4)) return 37;
+        b.position += 73;
+        r.advance(73);
+        r.save("hit");
+        // Both frames expand horizontally as well as vertically.
+        int frames = 0;
+        for (int dy = 12; dy < 84; ++dy)
+            if (pixel(0, dy) && !pixel(0, dy - 1)) ++frames;
+        if (frames != 2 || !sides(110, 140) || !sides(65, 85) || pixel(0, 64)) return 36;
+        // A blue note enters the left side of the burst on Hard. Only
+        // count gold pixels (more red than blue in RGB565).
+        auto gold   = [](uint16_t p) { return (p >> 11) > (p & 31); };
+        auto stroke = [&](int x0, int x1) {
+            for (int x = x0; x < x1; ++x)
+                for (int dy = 12; dy < 110; ++dy)
+                    if (gold(pixel(x - first.x, dy)) || gold(pixel(x - first.x, -dy))) return true;
+            return false;
+        };
         const auto hit = r.pixels;
         r.advance(1);
         if (r.pixels != hit) return 23;
+        // Fragments move beyond the frame on both sides.
+        b.position += 80;
+        r.advance(80);
+        if (!stroke(first.x - 180, first.x - 140) || !stroke(first.x + 140, first.x + 180)) return 35;
         b.position += 140;
         r.advance(140);
-        for (int dy = 12; dy < 110; ++dy)
-            for (int dx = -160; dx < 160; ++dx)
-                if (pixel(dx, dy)) return 20;
+        if (stroke(first.x - laneSpacing, first.x + laneSpacing)) return 20;
         if (level == 2) {
-            // The two centre lanes strike together. Only the outer sides
-            // should emit travelling lines, even with both contacts down.
+            // Adjacent strikes overlap across the centre of the playfield.
             b.position = 10 * beat + attackOffset;
             r.home.input({Input::Down, r.now, 550, 500, 0});
             r.home.input({Input::Down, r.now, 730, 500, 1});
@@ -239,23 +294,26 @@ int main(int, char** argv)
             r.advance(60);
             r.save("close");
             if (!stroke(410, 530) || !stroke(750, 870)) return 25;
-            if (stroke(634, 646)) return 26;
+            if (!stroke(640, 641)) return 26;
+            b.position += 110;
+            r.advance(110);
+            if (!stroke(640, 641)) return 38;
             r.home.input({Input::Up, r.now, 550, 500, 0});
             r.home.input({Input::Up, r.now, 730, 500, 1});
 
-            // The tail of the first bass hold draws the ring inwards
-            // before the music clock triggers the outward release.
+            // A held note repeats the inner frame every half beat, then
+            // the music clock triggers a full strike at release.
             b.position = 14 * beat + attackOffset;
             r.event(Input::Down, first.x, 500);
-            b.position += 810;
-            r.advance(810);
-            if (!pixel(0, 50) || pixel(0, 28)) return 27;
-            b.position += 60;
-            r.advance(60);
-            if (pixel(0, 50) || !pixel(0, 28)) return 28;
-            b.position += 120;
-            r.advance(120);
-            if (!stroke(first.x - 150, first.x - 45) || !stroke(first.x + 45, first.x + 150)) return 29;
+            b.position += 450;
+            r.advance(450);
+            if (!pixel(0, 42) || pixel(0, 12)) return 27;
+            b.position += 170;
+            r.advance(170);
+            if (pixel(0, 42) || !pixel(0, 12)) return 28;
+            b.position += 370;
+            r.advance(370);
+            if (!sides(110, 140) || !sides(65, 85)) return 29;
             r.event(Input::Up, first.x, 500);
         }
         b.position = 10040;
@@ -323,7 +381,7 @@ int main(int, char** argv)
             if (b.starts != 4 || b.stops != 4 || r.pixels != result) return 16;
         }
         r.tap(58, 58);
-        if (r.pixels != menu || b.stops != b.starts) return 12;
+        if (!sameMenu() || b.stops != b.starts) return 12;
     }
     r.tap(58, 58);
     if (r.pixels != panel) return 13;
